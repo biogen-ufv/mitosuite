@@ -1,6 +1,5 @@
-import io
+import base64
 import os
-import re
 import tempfile
 from io import StringIO
 
@@ -196,6 +195,169 @@ def extract_clean_features(gbk_obj, category, strand):
     return filtered
 
 
+LABEL_FONTS = ["Liberation Sans", "Noto Sans", "DejaVu Sans", "Ubuntu", "Ubuntu Condensed", "Liberation Serif"]
+_R_EDGE = 105.0          # pycirclize: radius at the edge of the figure (MAX_R 100 + R_PLOT_MARGIN 5)
+
+
+def heavy_strand(fwd_groups: dict, rev_groups: dict) -> int:
+    """The strand carrying most of the genes (by length): the heavy strand in vertebrate mitogenomes (12 PCGs,
+    2 rRNAs, 14 tRNAs). 1 or -1."""
+    size = lambda groups: sum(int(f.location.end) - int(f.location.start) for fs in groups.values() for f in fs)
+    return 1 if size(fwd_groups) >= size(rev_groups) else -1
+
+
+def _text_width_pt(text: str, size: float, font: str, bold: bool = False) -> float:
+    from matplotlib.font_manager import FontProperties
+    from matplotlib.textpath import TextPath
+    try:
+        tp = TextPath((0, 0), text, size=size, prop=FontProperties(family=font, weight="bold" if bold else "normal"))
+        return float(tp.get_extents().width)
+    except Exception:
+        return len(text) * size * (0.66 if bold else 0.6)
+
+
+def render_map(gbk, species_name: str, o: dict, class_colors: dict, dpi: int):
+    """(PNG bytes, SVG bytes, heavy strand) of the circular map. Fonts are resolved while saving, so the drawing
+    and the export happen under the chosen font."""
+    import matplotlib
+    import matplotlib.pyplot as plt
+    with matplotlib.rc_context({"font.family": "sans-serif",
+                                "font.sans-serif": [o["font"], "DejaVu Sans"],
+                                "font.serif": [o["font"], "DejaVu Serif"], "svg.fonttype": "path"}):
+        if "Serif" in o["font"]:
+            matplotlib.rcParams["font.family"] = "serif"
+        fig, heavy = draw_map(gbk, species_name, o, class_colors)
+        png = fig_to_bytes(fig, "png", dpi=dpi)
+        svg = fig_to_bytes(fig, "svg")
+        plt.close(fig)
+    return png, svg, heavy
+
+
+def draw_map(gbk, species_name: str, o: dict, class_colors: dict):
+    """Circular map of one genome. o: the settings of the page (see render_genome_viewer).
+    label_place 'outside' (radial labels around the circle) or 'inside' (inside the gene when it fits, as in the
+    Gene Order figure; tRNAs and genes too short for their name stay outside). label_black: outside labels in black
+    instead of the gene colour; labels inside are always black."""
+    S = float(o["fig_size"])
+    circos = Circos(sectors={gbk.name: gbk.genome_length}, start=o["start_angle"])
+    sector = circos.get_sector(gbk.name)
+    glen = float(gbk.genome_length)
+
+    gc_str = ""
+    try:
+        _, gc_arr = gbk.calc_gc_content()
+        if len(gc_arr) > 0:
+            mean_gc = np.mean(gc_arr)
+            if mean_gc <= 1.0:
+                mean_gc *= 100.0
+            gc_str = f"\nGC: {mean_gc:.2f}%"
+    except Exception:
+        pass
+    formatted_species = species_name.replace(" ", r"\ ")
+    sector.text(f"$\\mathit{{{formatted_species}}}$\n{gbk.genome_length:,} bp{gc_str}", r=0,
+                size=o["center_font_size"], ha="center", va="center", linespacing=1.2)
+
+    fwd_center, rev_center, half_h = o["fwd_center"], o["rev_center"], o["gene_height"] / 2.0
+
+    def strand_groups(strand):
+        cds = extract_clean_features(gbk, "CDS", strand=strand)
+        groups = {k: [] for k in ("COX", "CYTB", "ATP", "ND", "CDS")}
+        for f in cds:
+            groups[cds_class(f)].append(f)
+        groups["TRNA"] = extract_clean_features(gbk, "tRNA", strand=strand)
+        groups["RRNA"] = extract_clean_features(gbk, "rRNA", strand=strand)
+        groups["DLOOP"] = extract_clean_features(gbk, "DLOOP", strand=strand)
+        return groups
+
+    fwd_groups, rev_groups = strand_groups(1), strand_groups(-1)
+    heavy = heavy_strand(fwd_groups, rev_groups)
+    spacers = compute_spacers(list(fwd_groups.values()) + list(rev_groups.values()), gbk.genome_length) \
+        if o["show_spacers"] else []
+
+    fwd_track = sector.add_track((fwd_center - half_h, fwd_center + half_h))
+    rev_track = sector.add_track((rev_center - half_h, rev_center + half_h))
+    for strand, track, groups in ((1, fwd_track, fwd_groups), (-1, rev_track, rev_groups)):
+        if spacers and strand == heavy:              # non-coding gaps: on the heavy strand only
+            track.genomic_features(spacers, fc=class_colors["SPACER"], ec=class_colors["SPACER"], lw=0,
+                                   plotstyle="box", alpha=o["alpha"])
+        for cls, feats in groups.items():
+            if feats:
+                track.genomic_features(feats, fc=class_colors[cls], ec="#111111", lw=o["lw"],
+                                       plotstyle=o["plotstyle"], alpha=o["alpha"])
+
+    if o["show_labels"]:
+        pt_per_r = S / 2.0 / _R_EDGE * 72.0                  # points per radius unit
+        thick_pt = o["gene_height"] * pt_per_r
+        for strand, groups, center in ((1, fwd_groups, fwd_center), (-1, rev_groups, rev_center)):
+            for cls, feats in groups.items():
+                colour = class_colors[cls]
+                for f in feats:
+                    try:
+                        name = get_feature_label_text(f)
+                        if not name or (o["ignore_hypothetical"] and "hypothetical" in name.lower()):
+                            continue
+                        if len(name) > o["max_label_length"] and name != "OL":
+                            name = name[:o["max_label_length"]] + "…"
+                        mid = max(0.0, min(float(f.location.start + f.location.end) / 2.0, glen))
+                        inside = None
+                        if o["label_place"] == "inside" and cls != "TRNA":
+                            flen = float(f.location.end - f.location.start)
+                            body = flen * (0.82 if o["plotstyle"] == "arrow" else 0.95)   # without the arrow head
+                            arc_pt = body / glen * 2 * np.pi * center * pt_per_r
+                            for fs in (o["label_size"], o["label_size"] - 1, o["label_size"] - 1.5):
+                                if fs >= 4 and arc_pt >= _text_width_pt(name, fs, o["font"], True) + 4 \
+                                        and thick_pt >= fs * 1.15:
+                                    inside = fs
+                                    break
+                        if inside:
+                            sector.text(name, x=mid, r=center, size=inside, orientation="horizontal",
+                                        color="black", fontweight="bold", va="center", ha="center")
+                            continue
+                        lab_colour = "black" if o["label_black"] else colour
+                        start_r = center + half_h
+                        if o["label_r"] > start_r:
+                            sector.line(r=(start_r, o["label_r"] - 1), start=mid, end=mid,
+                                        color="#6b7280" if o["label_black"] else colour, lw=0.5)
+                        sector.text(name, x=mid, r=o["label_r"], size=o["label_size"], orientation="vertical",
+                                    color=lab_colour)
+                    except Exception:
+                        continue
+
+    gcp, gcn, skp, skn = o["gc_colors"]
+    if o["show_gc_content"]:
+        try:
+            pos_list, gc_contents = gbk.calc_gc_content()
+            genome_gc = gbk.calc_genome_gc_content() if hasattr(gbk, "calc_genome_gc_content") \
+                else np.mean(gc_contents)
+            norm_gc = gc_contents - genome_gc
+            abs_max = max(np.abs(norm_gc)) if len(norm_gc) > 0 else 1.0
+            gc_track = sector.add_track(o["gc_r"])
+            gc_track.fill_between(pos_list, np.where(norm_gc > 0, norm_gc, 0), 0, vmin=-abs_max, vmax=abs_max,
+                                  color=gcp)
+            gc_track.fill_between(pos_list, np.where(norm_gc < 0, norm_gc, 0), 0, vmin=-abs_max, vmax=abs_max,
+                                  color=gcn)
+        except Exception:
+            pass
+    if o["show_gc_skew"]:
+        try:
+            pos_list, gc_skews = gbk.calc_gc_skew()
+            abs_max = max(np.abs(gc_skews)) if len(gc_skews) > 0 else 1.0
+            skew_track = sector.add_track(o["skew_r"])
+            skew_track.fill_between(pos_list, np.where(gc_skews > 0, gc_skews, 0), 0, vmin=-abs_max,
+                                    vmax=abs_max, color=skp)
+            skew_track.fill_between(pos_list, np.where(gc_skews < 0, gc_skews, 0), 0, vmin=-abs_max,
+                                    vmax=abs_max, color=skn)
+        except Exception:
+            pass
+
+    ticks_track = sector.add_track((o["tick_r"], o["tick_r"]))
+    ticks_track.xticks_by_interval(interval=o["tick_interval"], label_size=o["tick_label_size"],
+                                   label_margin=o["label_margin"],
+                                   show_endlabel=glen % o["tick_interval"] > o["tick_interval"] / 2)
+    fig = circos.plotfig(figsize=(S, S), dpi=PREVIEW_DPI)
+    return fig, heavy
+
+
 def render_genome_viewer():
     """Main rendering function to be imported into larger Streamlit applications."""
     st.title("🧬 Circular Genome Viewer (pyCirclize)")
@@ -272,6 +434,16 @@ def render_genome_viewer():
                 pyc_label_r_offset = st.slider("Label Radius Offset (r)", 95, 150, 100, step=1, key="pyc_lro")
                 pyc_feature_label_size = st.slider("Label Font Size", 4, 20, 7, step=1, key="pyc_fls")
                 pyc_max_label_length = st.slider("Truncate Name At", 10, 60, 20, step=5, key="pyc_mll")
+                label_place = st.radio("Gene names", ["outside", "inside"], horizontal=True, key="pyc_lplace",
+                                       format_func={"outside": "Around the circle",
+                                                    "inside": "Inside the genes (tRNAs outside)"}.get,
+                                       help="Inside: in the gene itself, in black, as in the Gene Order figure; a "
+                                            "gene too short for its name keeps it outside.")
+                label_black = st.radio("Names outside the circle", ["colour", "black"], horizontal=True,
+                                       key="pyc_lcolour", format_func={"colour": "Gene colours",
+                                                                        "black": "Black"}.get) == "black"
+                label_font = st.selectbox("Font", LABEL_FONTS, key="pyc_font",
+                                          help="Liberation Sans has the metrics of Arial / Helvetica.")
 
             with col_c3:
                 st.markdown("**📊 GC Content & GC Skew**")
@@ -352,166 +524,24 @@ def render_genome_viewer():
                     st.markdown(f"### 🧬 Sequence {idx+1}: **{species_name}** ({gbk.genome_length:,} bp)")
 
                     try:
-                        circos = Circos(sectors={gbk.name: gbk.genome_length}, start=pyc_start_angle)
-                        sector = circos.get_sector(gbk.name)
-
-                        gc_str = ""
-                        try:
-                            _, gc_arr = gbk.calc_gc_content()
-                            if len(gc_arr) > 0:
-                                mean_gc = np.mean(gc_arr)
-                                if mean_gc <= 1.0:
-                                    mean_gc *= 100.0
-                                gc_str = f"\nGC: {mean_gc:.2f}%"
-                        except Exception:
-                            pass
-
-                        # Format species name in italics using Matplotlib mathtext
-                        formatted_species = species_name.replace(" ", r"\ ")
-                        italic_species_name = f"$\\mathit{{{formatted_species}}}$"
-                        center_text = f"{italic_species_name}\n{gbk.genome_length:,} bp{gc_str}"
-
-                        # Position center text at exact circular origin (r=0) with center alignment
-                        sector.text(
-                            center_text,
-                            r=0,
-                            size=pyc_center_font_size,
-                            ha="center",
-                            va="center",
-                            linespacing=1.2,
-                        )
-
-                        fwd_center = pyc_fwd_center
-                        rev_center = pyc_rev_center
-                        half_h = pyc_gene_height / 2.0
-
-                        # Features per strand, split into coloured classes
-                        def strand_groups(strand):
-                            cds = extract_clean_features(gbk, "CDS", strand=strand)
-                            groups = {k: [] for k in ("COX", "CYTB", "ATP", "ND", "CDS")}
-                            for f in cds:
-                                groups[cds_class(f)].append(f)
-                            groups["TRNA"] = extract_clean_features(gbk, "tRNA", strand=strand)
-                            groups["RRNA"] = extract_clean_features(gbk, "rRNA", strand=strand)
-                            groups["DLOOP"] = extract_clean_features(gbk, "DLOOP", strand=strand)
-                            return groups
-
-                        fwd_groups = strand_groups(1)
-                        rev_groups = strand_groups(-1)
-
-                        spacers = []
+                        opts = dict(start_angle=pyc_start_angle, fwd_center=pyc_fwd_center, rev_center=pyc_rev_center,
+                                    plotstyle=pyc_plotstyle, gene_height=pyc_gene_height, alpha=pyc_alpha, lw=pyc_lw,
+                                    fig_size=pyc_fig_size, tick_interval=pyc_tick_interval, tick_r=pyc_tick_r,
+                                    tick_label_size=pyc_tick_label_size, center_font_size=pyc_center_font_size,
+                                    label_margin=pyc_label_margin, show_labels=show_feature_labels,
+                                    ignore_hypothetical=ignore_hypothetical, label_r=pyc_label_r_offset,
+                                    label_size=pyc_feature_label_size, max_label_length=pyc_max_label_length,
+                                    label_place=label_place, label_black=label_black, font=label_font,
+                                    show_gc_content=show_gc_content, gc_r=pyc_gc_r, show_gc_skew=show_gc_skew,
+                                    skew_r=pyc_skew_r, show_spacers=show_spacers,
+                                    gc_colors=(color_gc_pos, color_gc_neg, color_skew_pos, color_skew_neg))
+                        buf_png, buf_svg, heavy = render_map(gbk, species_name, opts, class_colors, pyc_dpi)
+                        b64 = base64.b64encode(buf_svg).decode()
+                        st.markdown(f'<img src="data:image/svg+xml;base64,{b64}" style="width:100%;max-width:'
+                                    f'{min(1100, 96 * pyc_fig_size)}px;background:white">', unsafe_allow_html=True)
                         if show_spacers:
-                            spacers = compute_spacers(
-                                list(fwd_groups.values()) + list(rev_groups.values()), gbk.genome_length
-                            )
-
-                        # TRACK 1: FORWARD (+) and TRACK 2: REVERSE (-)
-                        fwd_track = sector.add_track((fwd_center - half_h, fwd_center + half_h))
-                        rev_track = sector.add_track((rev_center - half_h, rev_center + half_h))
-                        for track, groups in ((fwd_track, fwd_groups), (rev_track, rev_groups)):
-                            if spacers:  # non-coding gaps, drawn under the genes on both strands
-                                track.genomic_features(spacers, fc=class_colors["SPACER"], ec=class_colors["SPACER"],
-                                                       lw=0, plotstyle="box", alpha=pyc_alpha)
-                            for cls, feats in groups.items():
-                                if feats:
-                                    track.genomic_features(feats, fc=class_colors[cls], ec="#111111", lw=pyc_lw,
-                                                           plotstyle=pyc_plotstyle, alpha=pyc_alpha)
-
-                        # TRACK 3: LABELS & CONNECTOR LINES
-                        if show_feature_labels:
-                            feature_groups = (
-                                [(feats, class_colors[cls], fwd_center + half_h) for cls, feats in fwd_groups.items()]
-                                + [(feats, class_colors[cls], rev_center + half_h) for cls, feats in rev_groups.items()]
-                            )
-
-                            for feat_list, feat_color, line_start_r in feature_groups:
-                                for f in feat_list:
-                                    try:
-                                        label_name = get_feature_label_text(f)
-                                        if not label_name:
-                                            continue
-                                        if ignore_hypothetical and "hypothetical" in label_name.lower():
-                                            continue
-                                        if len(label_name) > pyc_max_label_length and label_name != "OL":
-                                            label_name = label_name[:pyc_max_label_length] + "…"
-
-                                        mid_pos = float(f.location.start + f.location.end) / 2.0
-                                        mid_pos = max(0.0, min(mid_pos, float(gbk.genome_length)))
-
-                                        if pyc_label_r_offset > line_start_r:
-                                            sector.line(
-                                                r=(line_start_r, pyc_label_r_offset - 1),
-                                                start=mid_pos,
-                                                end=mid_pos,
-                                                color=feat_color,
-                                                lw=0.5,
-                                            )
-
-                                        sector.text(
-                                            label_name,
-                                            x=mid_pos,
-                                            r=pyc_label_r_offset,
-                                            size=pyc_feature_label_size,
-                                            orientation="vertical",
-                                            color=feat_color,
-                                        )
-                                    except Exception:
-                                        continue
-
-                        # TRACK 4: GC CONTENT
-                        if show_gc_content:
-                            try:
-                                pos_list, gc_contents = gbk.calc_gc_content()
-                                genome_gc = (
-                                    gbk.calc_genome_gc_content()
-                                    if hasattr(gbk, "calc_genome_gc_content")
-                                    else np.mean(gc_contents)
-                                )
-                                norm_gc = gc_contents - genome_gc
-                                pos_gc = np.where(norm_gc > 0, norm_gc, 0)
-                                neg_gc = np.where(norm_gc < 0, norm_gc, 0)
-
-                                abs_max = max(np.abs(norm_gc)) if len(norm_gc) > 0 else 1.0
-                                vmin, vmax = -abs_max, abs_max
-
-                                gc_track = sector.add_track(pyc_gc_r)
-                                gc_track.fill_between(pos_list, pos_gc, 0, vmin=vmin, vmax=vmax, color=color_gc_pos)
-                                gc_track.fill_between(pos_list, neg_gc, 0, vmin=vmin, vmax=vmax, color=color_gc_neg)
-                            except Exception:
-                                pass
-
-                        # TRACK 5: GC SKEW
-                        if show_gc_skew:
-                            try:
-                                pos_list, gc_skews = gbk.calc_gc_skew()
-                                pos_skew = np.where(gc_skews > 0, gc_skews, 0)
-                                neg_skew = np.where(gc_skews < 0, gc_skews, 0)
-
-                                abs_max = max(np.abs(gc_skews)) if len(gc_skews) > 0 else 1.0
-                                vmin, vmax = -abs_max, abs_max
-
-                                skew_track = sector.add_track(pyc_skew_r)
-                                skew_track.fill_between(pos_list, pos_skew, 0, vmin=vmin, vmax=vmax, color=color_skew_pos)
-                                skew_track.fill_between(pos_list, neg_skew, 0, vmin=vmin, vmax=vmax, color=color_skew_neg)
-                            except Exception:
-                                pass
-
-                        # TICKS
-                        ticks_track = sector.add_track((pyc_tick_r, pyc_tick_r))
-                        ticks_track.xticks_by_interval(
-                            interval=pyc_tick_interval,
-                            label_size=pyc_tick_label_size,
-                            label_margin=pyc_label_margin,
-                        )
-
-                        fig = circos.plotfig()
-                        fig.set_size_inches(pyc_fig_size, pyc_fig_size)
-                        fig.set_dpi(PREVIEW_DPI)
-
-                        buf_png = fig_to_bytes(fig, "png", dpi=pyc_dpi)
-                        buf_svg = fig_to_bytes(fig, "svg")
-
-                        st.pyplot(fig, clear_figure=True)
+                            st.caption(f"Intergenic spacers drawn on the heavy strand ({'+' if heavy == 1 else '−'}"
+                                       ", the one carrying most of the genes).")
 
                         c_btn1, c_btn2 = st.columns(2)
                         with c_btn1:
