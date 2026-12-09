@@ -1,0 +1,474 @@
+mutation,disease
+m.1555A>G,"DEAF,  autism spectrum intellectual disability,  possibly antiatherosclerotic"
+m.4435A>G,"LHON / LHON modulator / hypertension,  autism spectrum,  intellectual disability / hearing loss"
+m.7501T>A,"Cardiovascular disease,  renal disease patient"
+m.8328G>A,"Encephalopathy / EXIT with myopathy and ptosis,  multi-symptom pt"
+m.4388A>G,"Poss. hypertension factor,  intellectual disability"
+m.8344A>G,"MERRF,  Other - LD / depressive mood disorder / leukoencephalopathy / HiCM / lipomas"
+m.14687A>G,"Mito myopathy w respiratory failure,  intellectual disability"
+m.10000G>A,Multisystem mitochondrial disorder
+m.10003T>C,Hypertension / maternally inherited diabetes / hearing loss
+m.10005A>G,Hearing loss patient
+m.10006A>G,CIPO / Encephalopathy
+m.10010T>C,PEM
+m.10014G>A,Myopathy
+m.10019C>T,Hearing loss patient
+m.10044A>G,SIDS
+m.10055A>G,Tic disorder patient / hearing loss patient
+m.10057T>C,Hearing loss patient
+m.1005T>C,DEAF
+m.1027A>G,DEAF-associated
+m.10406G>A,Mitochondrial myopathy
+m.10408T>C,Unspecified patient from clinical lab
+m.10410T>C,Possible maternally inherited hypertension risk factor
+m.10411A>T,Dilated Cardiomyopathy
+m.10415T>C,Dilated Cardiomyopathy
+m.10437G>A,Mitochondrial myopathy
+m.10438A>G,Progressive Encephalopathy
+m.10438A>T,Non-dystrophic myopathy
+m.10450A>G,Combined OXPHOS defects & severe multisystem disorder
+m.10454T>C,Possible deafness or maternally inherited hypertension risk factor
+m.10460T>C,Unspecified patient from clinical lab
+m.1095T>C,SNHL
+m.1116A>G,DEAF
+m.1119T>C,Possible role in high altitude sickness
+m.1180T>G,Possibly DEAF-associated
+m.1192C>A,DEAF-associated
+m.1192C>T,DEAF-associated
+m.12141A>G,Reported in tic disorder patient
+m.12146A>G,MELAS
+m.12147G>A,MERRF-MELAS / Encephalopathy
+m.12148T>C,"Developmental delay, optic atrophy, cataract, hearing loss, myopathy"
+m.12158A>G,MELAS
+m.12167T>C,Hearing loss patient
+m.12182A>G,Sclerosis-like symptoms + white matter alterations
+m.12183G>A,RP + DEAF
+m.12187C>A,Asthenozoospermia
+m.12188T>C,Hearing loss patient
+m.12192G>A,MICM / possible G15927A deafness modulator
+m.12197C>T,Congenital sideroblastic anemia (CSA) +SNHL +motor delay
+m.12198T>C,Congenital sideroblastic anemia (CSA)
+m.12201T>C,Maternally inherited non-syndromic deafness
+m.12206C>T,MELAS-like  encephalopathy+bilateral optic atrophy
+m.12207G>A,Myopathy / Encephalopathy
+m.12224C>T,DEAF helper mutation
+m.12235T>C,Hearing loss patient
+m.12236G>A,DEAF / PCOS patient
+m.12246C>A,CIPO
+m.12258C>A,DMDF / RP+SNHL
+m.12258C>T,Unspecified patient from clinical lab
+m.12261T>C,Myopathy+epilepsy+retinal degeneration+DEAF
+m.12262C>A,Progressive MM+Deafness+Seizures
+m.12264C>T,Multisystem Disease with Cataracts / Myopathy+epilepsy+DEAF+atypical autism
+m.1226C>G,Possibly DEAF-associated
+m.12271T>C,Unspecified mitochondrial disease
+m.12276G>A,CPEO
+m.12278T>C,MODY diabetes mellitus
+m.12279A>G,Reported in tic disorder patient
+m.1227G>A,Translation disruption in cancer cells
+m.12280A>G,Hypertension
+m.12283G>A,CPEO
+m.12293G>A,Axial mitochondrial myopathy / EXIT+myalgia+ptosis
+m.12294G>A,CPEO / EXIT+Ophthalmoplegia
+m.12297T>C,Dilated Cardiomyopathy / Leigh Syndrome / Failure to Thrive & LA
+m.12299A>C,MELAS
+m.12300G>A,3243 suppressor mutant
+m.12308A>G,CPEO / Stroke / CM / Breast & Renal & Prostate Cancer Risk / Altered brain pH /sCJD
+m.12311T>C,CPEO
+m.12313T>C,FSHD
+m.12315G>A,"CPEO / KSS / possible carotid atherosclerosis risk, trend toward myocardial infarction risk"
+m.12316G>A,CPEO / mitochondrial myopathy
+m.12317T>C,CPEO+ptosis+myopathy+exercise intolerance+diabetes
+m.12320A>G,MM
+m.12334G>A,CPEO
+m.12335T>C,Unspecified patient from clinical lab
+m.1291T>C,DEAF
+m.1310C>T,DEAF-associated
+m.1331A>G,DEAF-associated
+m.1349T>G,DEAF
+m.1374A>G,DEAF-associated
+m.1382A>C,Longevity / T2D susceptibility
+m.1391T>C,found in 1 HCM patient
+m.1413T>C,DEAF-associated
+m.1420T>G,DEAF
+m.1438A>A,SZ-associated
+m.1452T>C,DEAF-associated
+m.1453A>G,Possible DEAF risk factor
+m.14674T>C,Reversible COX deficiency myopathy
+m.14674T>G,Reversible COX deficiency myopathy
+m.14680C>A,Mitochondrial encephalomyopathy
+m.14685G>A,Cataracts w spastic paraparesis & ataxia
+m.14692A>G,LHON helper / Maternally inherited diabetes & deafness /tic disorder
+m.14693A>G,MELAS / LHON / DEAF / hypertension helper
+m.14696A>G,Progressive Encephalopathy
+m.14701C>T,Reversible infantile respiratory chain deficiency (RIRCD)
+m.14709T>C,MM+DMDF / Encephalomyopathy / Dementia+diabetes+ophthalmoplegia
+m.14710G>A,Encephalomyopathy + Retinopathy
+m.14721G>A,Isolated complex I deficiency
+m.14723T>C,CPEO + Myopathy
+m.14724G>A,Mito Leukoencephalopathy
+m.14728T>C,Late-onset mitochondrial encephalomyopathy
+m.14739G>A,EXIT
+m.1492A>C,DEAF
+m.1494C>T,DEAF
+m.1517A>C,DEAF
+m.1544A>T,DEAF
+m.1546A>T,DEAF
+m.1554G>A,DEAF
+m.1556C>T,found in 1 HCM patient
+m.1575T>G,DEAF
+m.1577T>G,DEAF
+m.15894G>A,Gout
+m.15897G>A,Maternally inherited diabetes (MID)
+m.15901A>G,Hearing loss patient
+m.15902A>G,Hearing loss patient
+m.15904C>T,Protective factor for stroke risk (hg V)
+m.15908T>C,DEAF helper mutation
+m.15909A>G,Hypertension
+m.15910C>T,Tic disorder patient / hearing loss patient / coronary heart disease
+m.15915G>A,Encephalomyopathy
+m.15923A>G,LIMM / MERRF / mito disease
+m.15924A>G,LIMM / PCOS patients
+m.15926C>T,Hearing loss patient
+m.15927G>A,LHON / Multiple Sclerosis / DEAF1555 increased penetrance / CHD
+m.15928G>A,Multiple Sclerosis / idiopathic repeat miscarriage / AD protection
+m.15930G>A,Possible DEAF risk factor / PCOS patients
+m.15933G>A,Suspected mito disease
+m.15942T>C,Possibly LVNC-associated
+m.15948A>G,Reported in tic disorder patient
+m.15950G>A,LHON / LHON-MS / dopaminergic nerve cell death (PD) / tic disorder
+m.15951A>G,LHON / LHON modulator
+m.15952C>T,Reported in tic disorder patient
+m.15958A>T,Severe myopathy / EXIT
+m.15965A>G,Dopaminergic nerve cell death (PD)
+m.15967G>A,MERRF-like disease
+m.15975C>T,Ataxia+RP+deafness
+m.15990C>T,MM / PEO
+m.15992A>G,Maternally inherited hypertension / tic disorder patient / hearing loss patient
+m.15992A>T,Exercise-induced muscle swelling and fatigue
+m.15995G>A,Mitochondrial cytopathy
+m.15997T>C,Hearing loss patient
+m.15998A>T,Mitochondrial myopathy
+m.16002T>C,Mitochondrial cytopathy
+m.16015T>C,Mitochondrial myopathy
+m.16023G>A,"Migraine /pigmentary retinopathy /deafness /leukoarilosis; seizures / failure to thrive, neutropenia /anemia"
+m.1606G>A,AMDF / retinal degeneration
+m.1607T>C,Suspected mito disease
+m.1608G>A,Leigh Sydrome / Parkinsonism with dystonia
+m.1612C>T,LVNC (left ventricular noncompaction)
+m.1616A>G,MELAS
+m.1624C>T,Leigh Syndrome
+m.1630A>G,MNGIE-like disease / MELAS
+m.1636A>G,"Global developmental delay, CMT disease, progressive myoclonic epilepsy, paroxysmal arrhythmia, and brain atrophy"
+m.1640A>G,MELAS
+m.1642G>A,MELAS
+m.1643A>G,Late infantile onset fatal mito disease
+m.1644G>A,Leigh Syndrome / HCM / MELAS
+m.1644G>T,Adult Leigh Syndrome
+m.1659T>C,Movement Disorder
+m.1661A>G,Charcot Marie Tooth (CMT)
+m.2158T>C,Reduced risk PD
+m.2336T>C,Hypertrophic cardiomyopathy
+m.2352T>C,Possibly LVNC-associated / fibromyalgia / PCOS patient
+m.2361G>A,Possibly LVNC-associated
+m.2492G>A,Possible association with sepsis
+m.2639C>A,Rare mutation in a single POAG patient
+m.2639C>T,Proposed hg-specific mitigation of APOE4 pathogenicity
+m.2647G>A,Possible association with sepsis
+m.2648T>C,Rett Syndrome
+m.2706A>A,Increased risk of T2DM in haplogroup H
+m.2755A>G,Possibly LVNC-associated / PCOS patient
+m.2806T>A,Possible association with sepsis
+m.2835C>T,Rett Syndrome
+m.3010G>A,Cyclic Vomiting Syndrome with Migraine / high altitude adaptation
+m.3054G>A,Possible association with sepsis
+m.3090G>A,Myopathy
+m.3093C>G,MELAS
+m.3096T>C,Possible association with sepsis
+m.3098T>C,Possible association with sepsis
+m.3111A>T,Migraine
+m.3196G>A,ADPD
+m.3236A>G,Sporadic bilateral optic neuropathy / hearing loss
+m.3242G>A,MM / HCM+renal tubular dysfunction
+m.3243A>G,MELAS / Leigh Syndrome / DMDF / MIDD / SNHL / CPEO / MM / FSGS / ASD / Cardiac+multi-organ dysfunction
+m.3243A>T,MM / MELAS / SNHL / CPEO
+m.3244G>A,MELAS
+m.3249G>A,KSS
+m.3250T>C,MM / CPEO / cardiomyopathy
+m.3251A>G,MM / MELAS with chorea-ballism
+m.3252A>G,MELAS
+m.3252A>T,EXIT
+m.3253T>C,Maternally inherited hypertension
+m.3254C>A,Gestational Diabetes (GDM)
+m.3254C>G,MM
+m.3254C>T,CPEO / poss. hypertension factor
+m.3255G>A,MERRF / KSS overlap
+m.3258T>C,MELAS / Myopathy
+m.3260A>G,MMC / MELAS
+m.3261A>G,Essential hypertension
+m.3264T>C,DM
+m.3271T>C,MELAS / DM / MERRF-like
+m.3273T>C,Ocular myopathy
+m.3274A>G,Neuropsychiatric syndrome + cataract
+m.3275C>A,LHON
+m.3275C>T,Metabolic syndrome and polycystic ovary syndrome / LHON
+m.3277G>A,Poss. hypertension factor
+m.3278T>C,Poss. hypertension factor
+m.3280A>G,Myopathy
+m.3283G>A,Late onset ocular myopathy
+m.3287C>A,Encephalomyopathy
+m.3288A>G,Myopathy
+m.3290T>C,Poss. hypertension factor
+m.3291T>C,MELAS / Myopathy / Deafness+Cognitive Impairment
+m.3302A>G,MM
+m.3303C>T,MMC
+m.4263A>G,Maternally inherited essential hypertension
+m.4267A>G,MM / CPEO
+m.4268T>C,Maternally inherited hearing loss
+m.4269A>G,FICP
+m.4274T>C,CPEO / Motor Neuron Disease
+m.4277T>C,HCM / Poss. hypertension factor
+m.4279A>G,Myoclonic epilepsy
+m.4281A>G,Recurrent Myoglobinuria
+m.4282G>A,CPEO Plus
+m.4284G>A,Varied familial presentation / spastic paraparesis / MERRF-like
+m.4285T>C,CPEO
+m.4289T>C,Retinopathy+diabetes+dysphagia+cerebral atrophy
+m.4290T>C,"Progressive Encephalopathy / PEO,myopathy"
+m.4291T>C,Hypomagnesemic Metabolic Syndrome / Gitelman-like syndrome
+m.4295A>G,MHCM / Maternally inherited hypertension / Maternally inherited deafness
+m.4296G>A,Leigh Syndrome
+m.4298G>A,CPEO / MS
+m.4300A>G,MICM
+m.4301A>T,Patient with MELAS
+m.4302A>G,CPEO
+m.4308G>A,CPEO
+m.4309G>A,CPEO
+m.4314T>C,Poss. hypertension factor
+m.4316A>G,HCM with hearing loss / poss. hypertension factor
+m.4317A>G,FICP / poss. Hypertension / DEAF factor
+m.4320C>T,Mitochondrial Encephalocardiomyopathy
+m.4327T>C,"Ataxia+, with RRF and COX deficiency"
+m.4332G>A,Encephalopathy / MELAS
+m.4336T>C,ADPD / Hearing Loss & Migraine / autism spectrum / intellectual disability
+m.4343A>G,Poss. hypertension factor
+m.4344T>C,Developmental delay
+m.4345C>T,Poss. hypertension factor
+m.4353T>C,Poss. hypertension factor
+m.4363T>C,Metabolic syndrome and polycystic ovary syndrome / possibly associated w DEAF + RP + dev delay / hypertension / LHON
+m.4372C>T,Suspected mito disease
+m.4373T>C,Tic disorder / possibly LVNC-associated
+m.4375C>T,Matrilineal hypertension risk factor
+m.4381A>G,LHON
+m.4386T>C,Heart disease / myopathy / hypertension
+m.4387C>A,Poss. hypertension factor
+m.4392C>T,Poss. hypertension factor
+m.4395A>G,Poss. hypertension factor
+m.4401A>G,Hypertension+Ventricular Hypertrophy
+m.4403G>A,Mitochondrial myopathy
+m.4409T>C,Mitochondrial myopathy
+m.4410C>A,Poss. hypertension factor
+m.4412G>A,Seizures with myopathy & retinopathy
+m.4414T>C,Progressive external ophthalmoplegia and myopathy
+m.4415A>G,EXIT & APS2
+m.4437C>T,"Hypotonia, seizure, muscle weakness, lactic acidosis, hearing loss"
+m.4440G>A,Mitochondrial myopathy
+m.4450G>A,Myopathy / MELAS / Leigh Syndrome / EXIT
+m.4452T>C,Reported in tic disorder patient
+m.4454T>C,Possible contributor to mito dysfunction / hypertension / PCOS patient
+m.4456C>T,Poss. hypertension factor
+m.4467C>A,Maternally inherited hypertension
+m.5512A>G,Maternally inherited hypertension
+m.5513G>A,Mitochondrial encephalomyopathy with RP
+m.5514A>G,Neonatal onset mito disease
+m.5521G>A,Mitochondrial myopathy
+m.5522G>A,Mitochondrial myopathy
+m.5523T>G,Leigh Syndrome
+m.5532G>A,Gastrointestinal Syndrome
+m.5538G>A,Encephalomyopathy
+m.5540G>A,Encephalomyopathy / DEAF
+m.5541C>T,MELAS+stroke-like episodes and cortical blindness+MRI shows occipital lobe infarct
+m.5543T>C,Mitochondrial myopathy
+m.5545C>T,HCM severe multisystem disorder
+m.5549G>A,DEMCHO / mitochondrial encephalomyopathy
+m.5556G>A,Combined OXPHOS defects
+m.5556G>C,Mito encephalomyopathy
+m.5558A>G,Reported in tic disorder patient / NSSNHL
+m.5559A>G,Leigh Syndrome
+m.5567T>C,Myopathy
+m.5568A>G,DEAF
+m.5587T>C,LHON / possible DEAF modifier / MIDD / dilated cardiomyopathy / hypertension / tic disorder
+m.5591G>A,Myopathy
+m.5592A>G,Coronary Heart Disease
+m.5595G>A,Reported in tic disorder patient
+m.5601C>T,Possible helper mutation in maternally inherited hypertension and in LHON
+m.5610G>A,Myopathy
+m.5613T>C,CPEO
+m.5618T>C,Hearing loss patient
+m.5628T>C,CPEO / DEAF enhancer / gout / tic disorder
+m.5631G>A,Myopathy
+m.5636T>C,PEO
+m.5641T>C,Hearing loss patient
+m.5650G>A,Myopathy
+m.5652C>G,Dilated Cardiomyopathy
+m.5655T>C,DEAF enhancer / Hypertension risk
+m.5658T>C,Mitochondrial myopathy
+m.5667G>A,Ptosis / CPEO
+m.5669G>A,Sporadic CPEO
+m.5670A>G,Progressive mitochondrial myopathy
+m.5672T>C,EXIT+myalgia+CPEO with RRF
+m.5690A>G,CPEO+ptosis+proximal myopathy
+m.5692T>C,CPEO / MM
+m.5693T>C,Encephalomyopathy
+m.5698G>A,CPEO / MM
+m.5702A>G,External ophthalmoplegia+ptosis
+m.5703G>A,CPEO / MM
+m.5708C>T,Mitochondrial myopathy
+m.5709T>C,Ophthalmoparesis+respiratory impairment
+m.5715A>G,Hearing loss patient
+m.5728T>C,Multiorgan failure / myopathy / myasthenia gravis-like
+m.576A>G,Hearing loss patient
+m.5774T>C,Reported in tic disorder patient
+m.5780G>A,SNHL
+m.5783G>A,Myopathy / deafness / gout / tic disorder
+m.5789T>C,Late-onset NARP
+m.578T>C,Unspecified patient from clinical lab / MS
+m.5794T>C,Hearing loss/ tic disorder
+m.5802T>C,DEAF1555 increased penetrance / obesity risk
+m.5809G>A,Hearing loss patient
+m.5814T>C,Encephalopathy / gout
+m.5816A>G,Progressive Dystonia
+m.5819T>C,Reported in tic disorder patient
+m.5820C>A,MERRF
+m.5821G>A,DEAF helper mut.
+m.5822G>A,Hearing loss patient
+m.582T>C,Mitochondrial myopathy
+m.5835G>A,Patient with proximal myopathy
+m.583G>A,MELAS / MM & EXIT
+m.5843A>G,FSGS / Mitochondrial Cytopathy
+m.586G>A,"Extrapyramidal disorder with akinesia-rigidity, psychosis and SNHL"
+m.5874T>C,EXIT
+m.5877C>T,CPEO
+m.5889A>G,Multisystem mitochondrial disorder
+m.590A>G,EXIT+ataxia+RP
+m.591C>T,Gitelman-like syndrome
+m.593T>C,Nonsyndromic hearing loss / LHON / PCOS patient
+m.602C>T,Axial myopathy with encephalopathy
+m.606A>G,Myoglobinuria
+m.608A>G,Tubulo-interstitial nephritis
+m.611G>A,MERRF
+m.616T>C,Maternally inherited epilepsy / mito tubulointerstitial kidney disease (MITKD) / Gitelman-like syndrome
+m.616T>G,Maternally inherited epilepsy
+m.617G>A,Carotid artery stenosis
+m.618T>C,MM
+m.618T>G,Ptosis CPEO MM & EXIT
+m.622G>A,EXIT & Deafness
+m.625G>A,SNHL & Epilepsy
+m.628C>T,DEAF
+m.636A>G,DEAF
+m.641A>T,Epileptic Encephalopathy
+m.642T>C,"Ataxia, PEO, deafness"
+m.643A>G,Gitelman-like syndrome
+m.663A>G,Coronary atherosclerosis risk
+m.669T>C,DEAF
+m.721T>C,Possibly LVNC-associated
+m.735A>G,DEAF
+m.7445A>C,DEAF
+m.7445A>G,SNHL
+m.7445A>T,SNHL
+m.7451A>T,CPEO+ptosis
+m.7453G>A,"Fatal neonatal lactic acidosis / Neonatal lactic acidosis, exercise intolerance, mild ID"
+m.7456A>G,DEAF
+m.7458G>A,PEO
+m.745A>G,DEAF-associated
+m.7462C>T,DEAF
+m.7472A>C,MM / DMDF modulator
+m.7474A>G,Hearing loss patient
+m.747A>G,DEAF-associated
+m.7480T>G,MM
+m.7484A>G,MERRF
+m.7486G>A,CPEO
+m.7492C>T,Hypertension / hearing loss risk factor
+m.7496T>C,Hearing Loss
+m.7497G>A,MM / EXIT
+m.7502C>T,Reported in tic disorder patient
+m.7505T>C,Maternally inherited hearing loss
+m.7506G>A,PEO with hearing loss
+m.750A>A,SZ-associated
+m.7510T>C,SNHL
+m.7511T>C,SNHL/Deafness
+m.7512T>C,PEM / MERME  / MELAS
+m.7520G>A,Sporadic bilateral optic neuropathy
+m.7526A>G,Mitochondrial myopathy
+m.7539C>T,Multisystemic mitochondrial disorder
+m.7543A>G,MEPR
+m.7551A>G,DEAF increased penetrance (1555G helper)
+m.7554G>A,Myopathy+ataxia+nystagmus+migraines+lactic acidosis
+m.7560T>C,Focal segmental glomerulosclerosis (FSGS) with cortical blindness + pancreatitis
+m.7566G>A,Unspecified patient from clinical lab
+m.773T>C,Possible association with sepsis
+m.792C>T,Increased risk of nonsyndromic deafness
+m.801A>G,DEAF-associated
+m.827A>G,DEAF
+m.8296A>G,DMDF / MERRF / HCM / epilepsy / hearing loss
+m.8299G>A,PEO + respiratory impairment
+m.8302A>T,Encephalopathy
+m.8304G>A,Epilepsy+ataxia+visual disturbance+deafness
+m.8305C>T,Mitochondrial myopathy
+m.8306T>C,Severe adult-onset multisymptom myopathy / Myoclonic epilepsy
+m.8311T>C,Poss. hypertension factor
+m.8313G>A,MNGIE-like / Progressive mito cytopathy
+m.8315A>C,MERRF
+m.8316T>C,MELAS
+m.8319A>G,Kearns-Sayre syndrome
+m.8326A>G,Mitochondrial Cytopathy
+m.8332A>G,Dystonia and stroke-like episodes
+m.8337T>C,Poss. hypertension factor
+m.8339A>G,Hearing loss patient
+m.8340G>A,"Myopathy, Exercise Intolerance, CPEO-like /childhood epilepsy with SNHL & eye disease"
+m.8342G>A,PEO and Myoclonus
+m.8343A>G,Metabolic syndrome and polycystic ovary syndrome / possible PD risk factor / deafness
+m.8347A>G,Poss. hypertension factor
+m.8348A>G,Cardiomyopathy / SNHL / poss. hypertension factor
+m.8355T>C,Myopathy
+m.8356T>C,MERRF
+m.8357T>C,Multiple symmetric lipomatosis / multiorgan disease
+m.8361G>A,MERRF
+m.8362T>G,Myopathy / ataxia deafness diabetes mellitus
+m.8363G>A,MICM+DEAF / MERRF / Autism / Leigh Syndrome / Ataxia / Lipomatosis
+m.839A>G,DEAF-associated
+m.850T>C,Possibly LVNC-associated
+m.856A>G,LHON helper / AD / DEAF-associated
+m.869C>T,found in 1 HCM patient
+m.921T>C,Possibly LVNC-associated
+m.955A>C,Possible association with sepsis
+m.961T>C,"DEAF, possibly LVNC-associated"
+m.961T>G,Possibly DEAF-associated
+m.988G>A,Possible DEAF risk factor
+m.990T>C,DEAF
+m.9997T>A,Unspecified patient from clinical lab
+m.9997T>C,MHCM
+T,DEAF
+T,MELAS
+,Possible association with sepsis
+,PEM / retinal dystrophy in MELAS
+,Encephalomyopathy with proteinuric kidney disease
+,"Ptosis, deafness, stroke-like episodes"
+,mtDNA deletion and depletion with dilated cardiomyopathy
+,Idiopathic Dilated Cardiomopathy
+,Myopathy
+,Leigh Syndrome
+,Sporadic CPEO
+,CPEO
+,Maternally inherited hypertension / deafness
+,PEM / AMDF / Motor neuron disease-like
+,PEM / AMDF / Motor neuron disease-like
+,Hearing loss and epilepsy
+,Deafness-associated
+,Rett Syndrome
+,Hearing loss patient
+,MM
+,LHON modulator
+,"Dilated cardiomyopathy (15 bp dup), alternate notation"
+,Mitochondrial myopathy
+,"Dilated cardiomyopathy (15 bp dup), alternate notation"

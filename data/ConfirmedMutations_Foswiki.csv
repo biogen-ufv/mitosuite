@@ -1,0 +1,131 @@
+mutation,Associated Diseases
+m.583G>A,MELAS / MM & EXIT
+m.591C>T,Gitelman-like syndrome
+m.616T>C,Maternally inherited epilepsy / mito tubulointerstitial kidney disease (MITKD) / Gitelman-like syndrome
+m.1494C>T,DEAF
+ autism spectrum intellectual disability,DEAF
+m.1606G>A,AMDF / retinal degeneration
+m.1624C>T,Leigh Syndrome
+m.1630A>G,MNGIE-like disease / MELAS
+m.1644G>A,Leigh Syndrome / HCM / MELAS
+m.3242G>A,MM / HCM+renal tubular dysfunction
+m.3243A>G,MELAS / Leigh Syndrome / DMDF / MIDD / SNHL / CPEO / MM / FSGS / ASD / Cardiac+multi-organ dysfunction
+m.3243A>T,MM / MELAS / SNHL / CPEO
+m.3251A>G,MM / MELAS with chorea-ballism
+m.3252A>G,MELAS
+m.3255G>A,MERRF / KSS overlap
+ possible atherosclerosis risk,MELAS
+m.3258T>C,MELAS / Myopathy
+m.3260A>G,MMC / MELAS
+m.3271T>C,MELAS / DM / MERRF-like
+m.3273delT,PEM / retinal dystrophy in MELAS
+m.3280A>G,Myopathy
+m.3291T>C,MELAS / Myopathy / Deafness+Cognitive Impairment
+m.3302A>G,MM
+m.3303C>T,MMC
+m.3376G>A,LHON MELAS overlap
+m.3460G>A,LHON
+m.3481G>A,MELAS / Progressive Encephalomyopathy
+m.3571delC,Mitochondrial myopathy with reversible cytochrome C oxidase deficiency
+m.3635G>A,LHON
+m.3688G>A,Leigh Syndrome
+m.3697G>A,MELAS / Leigh Syndrome / LDYT / BSN
+m.3700G>A,LHON
+m.3733G>A,LHON
+m.3890G>A,Progressive Encephalomyopathy / Leigh Syndrome / Optic Atrophy
+m.3902_3908ACCTTGCinv,EXIT+myalgia / severe LA+cardiac / 3-MGA aciduria / nephropathy+deafness+diabetes
+m.3946G>A,MELAS
+m.4171C>A,LHON / Leigh-like phenotype
+m.4298G>A,CPEO / MS
+m.4300A>G,MICM
+m.4308G>A,CPEO
+m.4332G>A,Encephalopathy / MELAS
+m.4450G>A,Myopathy / MELAS / Leigh Syndrome / EXIT
+m.4810G>A,EXIT with myalgia & ophthalmoplegia
+m.5521G>A,Mitochondrial myopathy
+m.5537_5538insT,Leigh Syndrome
+m.5556G>A,Combined OXPHOS defects
+m.5650G>A,Myopathy
+m.5690A>G,CPEO+ptosis+proximal myopathy
+m.5703G>A,CPEO / MM
+m.5728T>C,Multiorgan failure / myopathy / myasthenia gravis-like
+m.5920G>A,Myoglobinuria / EXIT
+m.6930G>A,Multisystem Disorder
+m.7445A>G,SNHL
+m.7453G>A,"Fatal neonatal lactic acidosis / Neonatal lactic acidosis, exercise intolerance, mild ID"
+m.7471_7472insC,PEM / AMDF / Motor neuron disease-like
+m.7497G>A,MM / EXIT
+m.7510T>C,SNHL
+m.7511T>C,SNHL/Deafness
+m.7512T>C,PEM / MERME  / MELAS
+m.7587T>C,Mitochondrial Encephalomyopathy
+m.7896G>A,Multisystem Disorder
+m.8088delT,Mitochondrial myopathy with complex IV deficiency
+m.8306T>C,Severe adult-onset multisymptom myopathy / Myoclonic epilepsy
+m.8313G>A,MNGIE-like / Progressive mito cytopathy
+m.8340G>A,"Myopathy, Exercise Intolerance, CPEO-like /childhood epilepsy with SNHL & eye disease"
+ Other - LD / depressive mood disorder / leukoencephalopathy / HiCM / lipomas,MERRF
+m.8356T>C,MERRF
+m.8363G>A,MICM+DEAF / MERRF / Autism / Leigh Syndrome / Ataxia / Lipomatosis
+m.8528T>C,Infantile cardiomyopathy / hyperammonemia / ATP6/8 deficiency
+m.8618_8619insT,NARP/cognitive decline+abnormal brain MRI+impaired kidney function
+m.8851T>C,BSN / Leigh syndrome
+m.8969G>A,"Mitochondrial myopathy, lactic acidosis and sideroblastic anemia (MLASA) / IgG nephropathy / ATP6/8 deficiency"
+m.8993T>C,NARP / Leigh Disease / MILS / ATP6/8 deficiency / other
+m.8993T>G,NARP / Leigh Disease / MILS / ATP6/8 deficiency / other
+m.8993TG>CA,Developmental delay & myopathy
+m.9035T>C,Ataxia syndromes / ATP6/8 deficiency
+m.9155A>G,"MIDD, renal insufficiency"
+m.9176T>C,FBSN / Leigh Disease / Spinocerebellar Ataxia / ATP6/8 deficiency
+m.9176T>G,Leigh Disease / Spastic Paraplegia / Spinocerebellar Ataxia / ATP6/8 deficiency
+m.9185T>C,Leigh Disease / Ataxia syndromes / NARP-like disease / Episodic weakness and Charcot-Marie-Tooth / ATP6/8 deficiency
+m.9191T>C,Leigh Disease
+m.9205_9206delTA,Encephalopathy / Seizures / Lacticacidemia
+m.9480_9494delTTTTTCTTCGCAGGA,Myoglobinuria
+m.9537_9538insC,Leigh Disease
+m.9952G>A,Mitochondrial Encephalopathy
+m.10010T>C,PEM
+m.10158T>C,Leigh Disease / MELAS
+m.10191T>C,Leigh Disease / ESOC
+m.10197G>A,Leigh Disease / Dystonia / Stroke / LDYT
+m.10254G>A,Leigh Disease
+m.10663T>C,LHON
+m.11777C>A,Leigh Disease
+m.11778G>A,LHON / Progressive Dystonia
+m.12147G>A,MERRF-MELAS / Encephalopathy
+m.12201T>C,Maternally inherited non-syndromic deafness
+m.12258C>A,DMDF / RP+SNHL
+m.12276G>A,CPEO
+m.12294G>A,CPEO / EXIT+Ophthalmoplegia
+m.12315G>A,"CPEO / KSS / possible carotid atherosclerosis risk, trend toward myocardial infarction risk"
+m.12316G>A,CPEO / mitochondrial myopathy
+m.12425delA,Mitochondrial myopathy & renal failure
+m.12706T>C,Leigh Disease
+m.13042G>A,Optic neuropathy/ retinopathy/ LD
+m.13046T>C,LHON/MELAS overlap syndrome
+m.13051G>A,LHON
+m.13094T>C,"Ataxia+PEO / MELAS, LD, LHON, myoclonus, fatigue"
+m.13379A>G,LHON
+m.13513G>A,Leigh Disease / MELAS / LHON-MELAS Overlap Syndrome / negative association w Carotid Atherosclerosis
+m.13514A>G,Leigh Disease / MELAS / Ca2+ downregulation
+m.14453G>A,MELAS / Leigh Disease
+m.14459G>A,LDYT / Leigh Disease / dystonia / carotid atherosclerosis risk
+m.14465G>A,LHON / various supected mitochondrial disease
+m.14482C>A,LHON
+m.14482C>G,LHON
+m.14484T>C,LHON
+m.14487T>C,Dystonia / Leigh Disease / ataxia / ptosis / epilepsy
+m.14495A>G,LHON
+m.14512_14513delTA,EXIT w mild myopathy & hyperCKaemia
+m.14568C>T,LHON
+m.14597A>G,LHON / LS
+m.14674T>C,Reversible COX deficiency myopathy
+m.14709T>C,MM+DMDF / Encephalomyopathy / Dementia+diabetes+ophthalmoplegia
+m.14710G>A,Encephalomyopathy + Retinopathy
+m.14787_14790delTTAA,PD / MELAS
+m.14849T>C,EXIT / Septo-Optic Dysplasia
+m.15150G>A,EXIT
+m.15242G>A,Mitochondrial Encephalomyopathy
+m.15579A>G,"Multisystem Disorder, EXIT"
+m.15923A>G,LIMM / MERRF / mito disease
+m.15990C>T,MM / PEO

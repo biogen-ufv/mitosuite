@@ -1,0 +1,765 @@
+LOCUS       NC_000857              15980 bp    DNA     circular INV 03-APR-2023
+DEFINITION  Ceratitis capitata mitochondrion, complete genome.
+ACCESSION   NC_000857
+VERSION     NC_000857.1
+DBLINK      BioProject: PRJNA927338
+KEYWORDS    RefSeq.
+SOURCE      mitochondrion Ceratitis capitata (Mediterranean fruit fly)
+  ORGANISM  Ceratitis capitata
+            Eukaryota; Metazoa; Ecdysozoa; Arthropoda; Altocrustacea;
+            Allotriocarida; Hexapoda; Insecta; Pterygota; Neoptera; Eumetabola;
+            Endopterygota; Aparaglossata; Panorpida; Diptera; Brachycera;
+            Muscomorpha; Tephritoidea; Tephritidae; Ceratitis; Ceratitis.
+REFERENCE   1  (bases 1 to 15980)
+  AUTHORS   Spanos,L., Koutroumbas,G., Kotsyfakis,M. and Louis,C.
+  TITLE     The mitochondrial genome of the mediterranean fruit fly, Ceratitis
+            capitata
+  JOURNAL   Insect Mol. Biol. 9 (2), 139-144 (2000)
+   PUBMED   10762421
+REFERENCE   2  (bases 1 to 15980)
+  CONSRTM   NCBI Genome Project
+  TITLE     Direct Submission
+  JOURNAL   Submitted (08-SEP-1999) National Center for Biotechnology
+            Information, NIH, Bethesda, MD 20894, USA
+REFERENCE   3  (bases 1 to 15980)
+  AUTHORS   Louis,C.
+  TITLE     Direct Submission
+  JOURNAL   Submitted (09-JUN-1999) IMBB., FORTH., P.O.Box 1527, Vassilika
+            Vouton, 711 10 Heraklion, Crete, Greece
+COMMENT     REVIEWED REFSEQ: This record has been curated by NCBI staff. The
+            reference sequence was derived from AJ242872.
+            COMPLETENESS: full length.
+FEATURES             Location/Qualifiers
+     source          1..15980
+                     /organism="Ceratitis capitata"
+                     /organelle="mitochondrion"
+                     /mol_type="genomic DNA"
+                     /db_xref="taxon:7213"
+     gene            1..67
+                     /locus_tag="KEF23_t01"
+                     /db_xref="GeneID:64984670"
+     tRNA            1..67
+                     /locus_tag="KEF23_t01"
+                     /product="tRNA-Ile"
+                     /anticodon=(pos:31..33,aa:Ile,seq:gat)
+                     /db_xref="GeneID:64984670"
+     gene            complement(107..175)
+                     /locus_tag="KEF23_t02"
+                     /db_xref="GeneID:64984656"
+     tRNA            complement(107..175)
+                     /locus_tag="KEF23_t02"
+                     /product="tRNA-Gln"
+                     /anticodon=(pos:complement(129..131),aa:Gln,seq:ata)
+                     /db_xref="GeneID:64984656"
+     gene            223..291
+                     /locus_tag="KEF23_t03"
+                     /db_xref="GeneID:64984657"
+     tRNA            223..291
+                     /locus_tag="KEF23_t03"
+                     /product="tRNA-Met"
+                     /anticodon=(pos:253..255,aa:Met,seq:tca)
+                     /db_xref="GeneID:64984657"
+     gene            293..1315
+                     /gene="ND2"
+                     /locus_tag="KEF23_p13"
+                     /gene_synonym="ndh-U1"
+                     /db_xref="GeneID:808525"
+     CDS             293..1315
+                     /gene="ND2"
+                     /locus_tag="KEF23_p13"
+                     /gene_synonym="ndh-U1"
+                     /codon_start=1
+                     /transl_table=5
+                     /product="NADH dehydrogenase subunit 2"
+                     /protein_id="NP_008647.1"
+                     /db_xref="GeneID:808525"
+                     /translation="MFNNSAKIMFFFILMMGTMITISSNSWLGAWMGLEINLLSFIPL
+                     MSDNNLMSTEASLKYFLTQALASAVLLFAIIMMYLNNFPITENNSIFNNLIISSSLLL
+                     KSGAAPFHFWFPNVMEGLSWMNALILMTWQKIAPLMLISYISQNNFIILIIITSTVTG
+                     SLGGLNQTSLRKLMAFSSINHLGWMLTAMQASESMWFTYFCFYSFLSFSLIFIFNNFK
+                     MFHINQLFNSFFHSKTLKFILFLNLLSLGGLPPFIGFLPKWLVIQLLVTNSQYFLMSI
+                     MTVMTLITLFFYLRLCFAAFMLNYFENNWTINVQINNFSFKCMLFLSFISTFSLILIS
+                     LIYAYL"
+     gene            1322..1389
+                     /locus_tag="KEF23_t04"
+                     /db_xref="GeneID:64984647"
+     tRNA            1322..1389
+                     /locus_tag="KEF23_t04"
+                     /product="tRNA-Trp"
+                     /anticodon=(pos:1351..1353,aa:Trp,seq:ttc)
+                     /db_xref="GeneID:64984647"
+     gene            complement(1382..1445)
+                     /locus_tag="KEF23_t05"
+                     /db_xref="GeneID:64984658"
+     tRNA            complement(1382..1445)
+                     /locus_tag="KEF23_t05"
+                     /product="tRNA-Cys"
+                     /anticodon=(pos:complement(1414..1416),aa:Cys,seq:gca)
+                     /db_xref="GeneID:64984658"
+     gene            complement(1462..1528)
+                     /locus_tag="KEF23_t06"
+                     /db_xref="GeneID:64984659"
+     tRNA            complement(1462..1528)
+                     /locus_tag="KEF23_t06"
+                     /product="tRNA-Tyr"
+                     /anticodon=(pos:complement(1495..1497),aa:Tyr,seq:gta)
+                     /db_xref="GeneID:64984659"
+     gene            <1527..3062
+                     /gene="COX1"
+                     /locus_tag="KEF23_p12"
+                     /gene_synonym="COI"
+                     /db_xref="GeneID:808516"
+     CDS             <1527..3062
+                     /gene="COX1"
+                     /locus_tag="KEF23_p12"
+                     /gene_synonym="COI"
+                     /note="start codon not determined"
+                     /codon_start=1
+                     /transl_table=5
+                     /product="cytochrome c oxidase subunit I"
+                     /protein_id="NP_008648.1"
+                     /db_xref="GeneID:808516"
+                     /translation="SQQWLFSTNHKDIGTLYFIFGAWAGMVGTSLSILIRAELGHPGA
+                     LIGDDQIYNVIVTAHAFVMIFFMVMPIMIGGFGNWLVPLMLGAPDMAFPRMNNMSFWL
+                     LPPSLTLLLVSSMVENGAGTGWTVYPPLSSVIAHGGASVDLAIFSLHLAGISSILGAV
+                     NFITTVINMRSTGISFDRMPLFVWAVVLTALLLLLSLPVLAGAITMLLTDRNLNTSFF
+                     DPAGGGDPILYQHLFWFFGHPEVYILILPGFGMISHIISQESGKKETFGSLGMIYAML
+                     AIGLLGFIVWAHHMFTVGMDVDTRAYFTSATMIIAVPTGIKIFSWLATLHGTQLNYSP
+                     AMLWALGFVFLFTVGGLTGVVLANSSVDIILHDTYYVVAHFHYVLSMGAVFAIMAGFV
+                     HWYPLFTGLNLNPKWLKSQFIIMFIGVNLTFFPQHFLGLAGMPRRYSDYPDAYTTWNV
+                     ISTIGSSISLLGILFFLFIIWESLVSQRQVIYPMHLNSSIEWLQNTPPAEHSYSELPL
+                     LTN"
+     gene            3068..3133
+                     /locus_tag="KEF23_t07"
+                     /db_xref="GeneID:64984648"
+     tRNA            3068..3133
+                     /locus_tag="KEF23_t07"
+                     /product="tRNA-Leu"
+                     /anticodon=(pos:3097..3099,aa:Leu,seq:taa)
+                     /codon_recognized="UUR"
+                     /db_xref="GeneID:64984648"
+     gene            3138..3824
+                     /gene="COX2"
+                     /locus_tag="KEF23_p11"
+                     /gene_synonym="COII"
+                     /db_xref="GeneID:808517"
+     CDS             3138..3824
+                     /gene="COX2"
+                     /locus_tag="KEF23_p11"
+                     /gene_synonym="COII"
+                     /codon_start=1
+                     /transl_table=5
+                     /product="cytochrome c oxidase subunit II"
+                     /protein_id="NP_008649.1"
+                     /db_xref="GeneID:808517"
+                     /translation="MTTWASLGLQDSASPLMEQLTFFHDHALMILVMITTLVGYLMFM
+                     LFFNSYTNRNLLHGQTIEMIWTILPAIVLLFIAFPSLRLLYLLDEINEPSITLKAIGH
+                     QWYWSYEYSDFMNVEFDSYMIPTNELSNDGFRLLDVDNRIILPMNSQIRILVTAADVI
+                     HSWTIPALGVKVDGTPGRLNQTNFLMNRPGLFYGQCSEICGANHSFMPIVIESIPTNY
+                     FIKWITSSVN"
+     gene            3833..3903
+                     /locus_tag="KEF23_t08"
+                     /db_xref="GeneID:64984649"
+     tRNA            3833..3903
+                     /locus_tag="KEF23_t08"
+                     /product="tRNA-Lys"
+                     /anticodon=(pos:3863..3865,aa:Lys,seq:ctt)
+                     /db_xref="GeneID:64984649"
+     gene            3907..3973
+                     /locus_tag="KEF23_t09"
+                     /db_xref="GeneID:64984660"
+     tRNA            3907..3973
+                     /locus_tag="KEF23_t09"
+                     /product="tRNA-Asp"
+                     /anticodon=(pos:3937..3939,aa:Asp,seq:gtc)
+                     /db_xref="GeneID:64984660"
+     gene            3974..4135
+                     /gene="ATP8"
+                     /locus_tag="KEF23_p10"
+                     /gene_synonym="ATPase 8"
+                     /db_xref="GeneID:808523"
+     CDS             3974..4135
+                     /gene="ATP8"
+                     /locus_tag="KEF23_p10"
+                     /gene_synonym="ATPase 8"
+                     /codon_start=1
+                     /transl_table=5
+                     /product="ATP synthase F0 subunit 8"
+                     /protein_id="NP_008650.1"
+                     /db_xref="GeneID:808523"
+                     /translation="MPQMAPIGWLSLFIIFSLTFILFSMMNYYSTIPQSPKSQILKKS
+                     QTNSMNWKW"
+     gene            4129..4806
+                     /gene="ATP6"
+                     /locus_tag="KEF23_p09"
+                     /gene_synonym="ATPase 6"
+                     /db_xref="GeneID:808527"
+     CDS             4129..4806
+                     /gene="ATP6"
+                     /locus_tag="KEF23_p09"
+                     /gene_synonym="ATPase 6"
+                     /codon_start=1
+                     /transl_table=5
+                     /product="ATP synthase F0 subunit 6"
+                     /protein_id="NP_008651.1"
+                     /db_xref="GeneID:808527"
+                     /translation="MMTNLFSVFDPSSSIFNLSLNWMSTFLGLLLIPSAYWLMPSRWH
+                     IFWNSILMTLHKEFKTLLGPSGHSGSTFIFVSLFSLILFNNFMGLFPYIFTSTSHLTL
+                     TLTLALPLWLCFMLYGWINHTQHMFTHLVPQGTPAVLMPFMVCIETISNIIRPGTLAV
+                     RLAANMIAGHLLLTLLGNTGPSLSFMIVSILLIGQIALLVLESAVAIIQSYVFAVLST
+                     LYSSEVN"
+     gene            4806..5594
+                     /gene="COX3"
+                     /locus_tag="KEF23_p08"
+                     /gene_synonym="COIII"
+                     /db_xref="GeneID:808521"
+     CDS             4806..5594
+                     /gene="COX3"
+                     /locus_tag="KEF23_p08"
+                     /gene_synonym="COIII"
+                     /codon_start=1
+                     /transl_table=5
+                     /product="cytochrome c oxidase subunit III"
+                     /protein_id="NP_008652.1"
+                     /db_xref="GeneID:808521"
+                     /translation="MSTHSNHPFHLVDYSPWPLTGAIGAMTSVSGLVKWFHQYDISLF
+                     LLGNIITILTVYQWWRDVSRESTFQGLHTLPVTLGLRWGMILFILSEVLFFVSFFWAF
+                     FHSSLSPAIELGASWPPAGIKPFNPFQIPLLNTAILLSSGVTVTWAHHSLMEGNHSQA
+                     TQSLFFTVLLGIYFTILQAYEYIEAPFTIADSVYGSTFFMATGFHRIHVLIGTSFLLV
+                     CLIRHLNNHFSKNHHFGFEAAAWYWHFVDIVWLFLYISIYWWGG"
+     gene            5601..5665
+                     /locus_tag="KEF23_t10"
+                     /db_xref="GeneID:64984650"
+     tRNA            5601..5665
+                     /locus_tag="KEF23_t10"
+                     /product="tRNA-Gly"
+                     /anticodon=(pos:5630..5632,aa:Gly,seq:tcc)
+                     /db_xref="GeneID:64984650"
+     gene            5666..6019
+                     /gene="ND3"
+                     /locus_tag="KEF23_p07"
+                     /gene_synonym="ndh-U3"
+                     /db_xref="GeneID:808524"
+     CDS             5666..6019
+                     /gene="ND3"
+                     /locus_tag="KEF23_p07"
+                     /gene_synonym="ndh-U3"
+                     /codon_start=1
+                     /transl_table=5
+                     /product="NADH dehydrogenase subunit 3"
+                     /protein_id="NP_008653.1"
+                     /db_xref="GeneID:808524"
+                     /translation="MFSISIMMFILIIITSVVMALASILSKKSLTDREKCSPFECGFD
+                     PKSSSRLPFSLRFFLITIIFLIFDVEIALILPMILIISISNIFMWTITSIVFIIILII
+                     GLYHEWNQGMLNWSN"
+     gene            6022..6085
+                     /locus_tag="KEF23_t11"
+                     /db_xref="GeneID:64984651"
+     tRNA            6022..6085
+                     /locus_tag="KEF23_t11"
+                     /product="tRNA-Ala"
+                     /anticodon=(pos:6051..6053,aa:Ala,seq:tgc)
+                     /db_xref="GeneID:64984651"
+     gene            6096..6159
+                     /locus_tag="KEF23_t12"
+                     /db_xref="GeneID:64984661"
+     tRNA            6096..6159
+                     /locus_tag="KEF23_t12"
+                     /product="tRNA-Arg"
+                     /anticodon=(pos:6124..6126,aa:Arg,seq:ttc)
+                     /db_xref="GeneID:64984661"
+     gene            6163..6227
+                     /locus_tag="KEF23_t13"
+                     /db_xref="GeneID:64984662"
+     tRNA            6163..6227
+                     /locus_tag="KEF23_t13"
+                     /product="tRNA-Asn"
+                     /anticodon=(pos:6193..6195,aa:Asn,seq:gtt)
+                     /db_xref="GeneID:64984662"
+     gene            6228..6295
+                     /locus_tag="KEF23_t14"
+                     /db_xref="GeneID:64984663"
+     tRNA            6228..6295
+                     /locus_tag="KEF23_t14"
+                     /product="tRNA-Ser"
+                     /anticodon=(pos:6251..6253,aa:Ser,seq:ctg)
+                     /codon_recognized="AGN"
+                     /db_xref="GeneID:64984663"
+     gene            6296..6363
+                     /locus_tag="KEF23_t15"
+                     /db_xref="GeneID:64984664"
+     tRNA            6296..6363
+                     /locus_tag="KEF23_t15"
+                     /product="tRNA-Glu"
+                     /anticodon=(pos:6326..6328,aa:Glu,seq:ttc)
+                     /db_xref="GeneID:64984664"
+     gene            complement(6382..6448)
+                     /locus_tag="KEF23_t16"
+                     /db_xref="GeneID:64984665"
+     tRNA            complement(6382..6448)
+                     /locus_tag="KEF23_t16"
+                     /product="tRNA-Phe"
+                     /anticodon=(pos:complement(6414..6416),aa:Phe,seq:gaa)
+                     /db_xref="GeneID:64984665"
+     gene            complement(6449..8168)
+                     /gene="ND5"
+                     /locus_tag="KEF23_p06"
+                     /gene_synonym="ndh-U5"
+                     /db_xref="GeneID:808522"
+     CDS             complement(6449..8168)
+                     /gene="ND5"
+                     /locus_tag="KEF23_p06"
+                     /gene_synonym="ndh-U5"
+                     /note="TAA stop codon is completed by the addition of 3' A
+                     residues to the mRNA"
+                     /codon_start=1
+                     /transl_except=(pos:complement(6449),aa:TERM)
+                     /transl_table=5
+                     /product="NADH dehydrogenase subunit 5"
+                     /protein_id="NP_008654.2"
+                     /db_xref="GeneID:808522"
+                     /translation="MCSISFLVLVSISFFTFLLSLNFMLNEYCVFLEWEVVSLNSSSI
+                     VMTFLFDWMSLLFMSFVLLISSLVIYYSKEYMMGDININRFIMLVLMFVLSMMLLIIS
+                     PNLISILLGWDGLGLVSYCLVIYFQNVKSFNAGMLTVLSNRIGDVAFLLAIAWMLNYG
+                     SWNYIFYLESMKNMIEMQIIGGLIMLAAMTKSAQIPFSSWLPAAMAAPTPVSALVHSS
+                     TLVTAGVYLLIRFNILLSESWMGQFLLLISGLTMFMAGLGANFEFDLKKIIALSTLSQ
+                     LGLMMSILSMGFYKLAFFHLLTHALFKALLFMCAGAIIHNMNNSQDIRLMGGLGIYMP
+                     LTSGCFNVANLALCGMPFLAGFYSKDLILEVVSLSYINMFSFFLYFFSTGLTVCYSFR
+                     LIYYSMTGELNCGSLNMLSDEGWIMLRGMSGLLFMSIIGGSMLSWLIFPTPYMICLPS
+                     YLKLLTLFVCILGGLIGYLISNVSLYYFNKSLNSYLLSYFFGSMWFMPFISTYGIINY
+                     PLILGGVVSKSFDQGWSEFLGGQNLYNHLVKYSQYSYFMHNNNLKIYLMLFILWIIFL
+                     FSFFLLF"
+     gene            complement(8187..8253)
+                     /locus_tag="KEF23_t17"
+                     /db_xref="GeneID:64984652"
+     tRNA            complement(8187..8253)
+                     /locus_tag="KEF23_t17"
+                     /product="tRNA-His"
+                     /anticodon=(pos:complement(8220..8222),aa:His,seq:tgg)
+                     /db_xref="GeneID:64984652"
+     gene            complement(8260..9600)
+                     /gene="ND4"
+                     /locus_tag="KEF23_p05"
+                     /gene_synonym="ndh-U4"
+                     /db_xref="GeneID:808519"
+     CDS             complement(8260..9600)
+                     /gene="ND4"
+                     /locus_tag="KEF23_p05"
+                     /gene_synonym="ndh-U4"
+                     /codon_start=1
+                     /transl_table=5
+                     /product="NADH dehydrogenase subunit 4"
+                     /protein_id="NP_008655.1"
+                     /db_xref="GeneID:808519"
+                     /translation="MLKLILMMIFISPICFMQGLFWMVHNLLFVITFVLILMNFCLNY
+                     FVNISYFMGFDVLSYGLILLSFWICSLMIVASESVNKYNNYKNLFLFNVLMLLIFLVL
+                     TFSSMNLFMFYLFFESSLIPTLFLILGWGYQPERLQAGVYLLFYTLLVSLPLLVGIFY
+                     LYKNCNTMNFYLLSNYMFNYNLLYLAMILAFLVKMPMFLVHLWLPKAHVEAPVSGSMI
+                     LAGIMLKLGGYGLLRVFSFLQLIGLKYNYIWVSISLIGGVLISLVCLRQTDLKALIAY
+                     SSVAHMGIVLGGLMTLSYWGLSGSYTLMIGHGLCSSGLFCLANITYERLGSRSLLINK
+                     GLLNFMPSMTLWWFLLSVCNMAAPPSLNLLGEISLLNSIVSWSWLTMISLSFLSFFSA
+                     AYTLYLYAYSQHGKIFSGVYSFSGGNIREYFLLFLHWFPLNLLILKSEVCLFWI"
+     gene            complement(9600..9890)
+                     /gene="ND4L"
+                     /locus_tag="KEF23_p04"
+                     /gene_synonym="ndh-U4L"
+                     /db_xref="GeneID:808515"
+     CDS             complement(9600..9890)
+                     /gene="ND4L"
+                     /locus_tag="KEF23_p04"
+                     /gene_synonym="ndh-U4L"
+                     /codon_start=1
+                     /transl_table=5
+                     /product="NADH dehydrogenase subunit 4L"
+                     /protein_id="NP_008656.1"
+                     /db_xref="GeneID:808515"
+                     /translation="MLMMFYWSLPCFLFLMGVFVFVSNRKHLLSMLLSLEYIVLNLFF
+                     LLYIYLNLMEYLSFFSMMFLTFSVCEGALGLSILVSMIRTHGNDYFQSFNVL"
+     gene            9893..9957
+                     /locus_tag="KEF23_t18"
+                     /db_xref="GeneID:64984653"
+     tRNA            9893..9957
+                     /locus_tag="KEF23_t18"
+                     /product="tRNA-Thr"
+                     /anticodon=(pos:9924..9926,aa:Thr,seq:gta)
+                     /db_xref="GeneID:64984653"
+     gene            complement(9958..10023)
+                     /locus_tag="KEF23_t19"
+                     /db_xref="GeneID:64984666"
+     tRNA            complement(9958..10023)
+                     /locus_tag="KEF23_t19"
+                     /product="tRNA-Pro"
+                     /anticodon=(pos:complement(9990..9992),aa:Pro,seq:ggg)
+                     /db_xref="GeneID:64984666"
+     gene            10026..10550
+                     /gene="ND6"
+                     /locus_tag="KEF23_p03"
+                     /gene_synonym="ndh-U6"
+                     /db_xref="GeneID:808520"
+     CDS             10026..10550
+                     /gene="ND6"
+                     /locus_tag="KEF23_p03"
+                     /gene_synonym="ndh-U6"
+                     /codon_start=1
+                     /transl_table=5
+                     /product="NADH dehydrogenase subunit 6"
+                     /protein_id="NP_008657.1"
+                     /db_xref="GeneID:808520"
+                     /translation="MMQLMLYASTLITSFIFIQMNHPLAMGLMLLIQTIQICMLTGLM
+                     AKSFWFSYILFLIFLGGMLVLFIYVTSLASNEMFSLSMKLTTISLFIFSMILIINILL
+                     DKSSISFFIQNNEMQSIYNLNMFLQENSLNLQKLYNYPTNLMTILLMNYLLITLIAVV
+                     KITKLFYGPLRPMN"
+     gene            10550..11686
+                     /gene="CYTB"
+                     /locus_tag="KEF23_p02"
+                     /gene_synonym="cytB"
+                     /db_xref="GeneID:808518"
+     CDS             10550..11686
+                     /gene="CYTB"
+                     /locus_tag="KEF23_p02"
+                     /gene_synonym="cytB"
+                     /codon_start=1
+                     /transl_table=5
+                     /product="cytochrome b"
+                     /protein_id="NP_008658.1"
+                     /db_xref="GeneID:808518"
+                     /translation="MNKPLRTQHPLFKIANNALVDLPAPINISAWWNFGSLLGLCLII
+                     QILTGLFLAMHYTADINLAFNSVNHICRDVNYGWLLRTMHANGASFFFICIYLHVGRG
+                     IYYGSYLFTPTWLIGVLILFLVMATAFMGYVLPWGQMSFWGATVITNLLSAIPYLGID
+                     LVQWVWGGFAVDNATLTRFFTFHFILPFIVLAMTLIHLLFLHQTGSNNPIGLNSNIDK
+                     IPFHPYFTFKDIVGFIIMIMALILLTLINPYLLGDPDNFIPANPLITPVHIQPEWYFL
+                     FAYAILRSIPNKLGGVIALVLSIAILAILPFYNLSKFRGIQFYPINKILFWIMVVTVI
+                     LLTWIGARPVEEPYVLTGQILTVIYFLYYIINPLINKWWDNLIN"
+     gene            11685..11751
+                     /locus_tag="KEF23_t20"
+                     /db_xref="GeneID:64984654"
+     tRNA            11685..11751
+                     /locus_tag="KEF23_t20"
+                     /product="tRNA-Ser"
+                     /anticodon=(pos:11715..11717,aa:Ser,seq:gaa)
+                     /codon_recognized="UCN"
+                     /db_xref="GeneID:64984654"
+     gene            complement(11767..12706)
+                     /gene="ND1"
+                     /locus_tag="KEF23_p01"
+                     /db_xref="GeneID:808526"
+     CDS             complement(11767..12706)
+                     /gene="ND1"
+                     /locus_tag="KEF23_p01"
+                     /note="TAA stop codon is completed by the addition of 3' A
+                     residues to the mRNA"
+                     /codon_start=1
+                     /transl_except=(pos:complement(11767),aa:TERM)
+                     /transl_table=5
+                     /product="NADH dehydrogenase subunit 1"
+                     /protein_id="NP_008659.2"
+                     /db_xref="GeneID:808526"
+                     /translation="MEFILSLVGSLILVICVLVSVAFLTLLERKVLGYIQIRKGPNKV
+                     GLMGIPQPFCDAIKLFTKEQTYPLLSNYISYYFSPIFSLFISLIAWLCIPLFIKLFSF
+                     NLGILFFLCCTSLGVYTVMIAGWSSNSNYALLGGLRAVAQTISYEVSMALILLSFVFL
+                     IGSYNILDFYYYQSYIWFLIFLFPISLVWFCICLAETNRTPFDFAEGESELVSGFNIE
+                     YSSGGFALIFMAEYASILFMSMLFSVIFLGCDLFSLMFYLKLTFISFVFIWVRGTLPR
+                     FRYDKLMYLAWKSFLPFSLNYLLFFIGFKLFIISYMW"
+     gene            complement(12716..12781)
+                     /locus_tag="KEF23_t21"
+                     /db_xref="GeneID:64984655"
+     tRNA            complement(12716..12781)
+                     /locus_tag="KEF23_t21"
+                     /product="tRNA-Leu"
+                     /anticodon=(pos:complement(12750..12752),aa:Leu,seq:tag)
+                     /codon_recognized="CUN"
+                     /db_xref="GeneID:64984655"
+     gene            complement(12782..14116)
+                     /locus_tag="KEF23_r02"
+                     /db_xref="GeneID:64984667"
+     rRNA            complement(12782..14116)
+                     /locus_tag="KEF23_r02"
+                     /product="l-rRNA"
+                     /db_xref="GeneID:64984667"
+     gene            complement(14117..14188)
+                     /locus_tag="KEF23_t22"
+                     /db_xref="GeneID:64984668"
+     tRNA            complement(14117..14188)
+                     /locus_tag="KEF23_t22"
+                     /product="tRNA-Val"
+                     /anticodon=(pos:complement(14153..14155),aa:Val,seq:tac)
+                     /db_xref="GeneID:64984668"
+     gene            complement(14189..14976)
+                     /locus_tag="KEF23_r01"
+                     /db_xref="GeneID:64984669"
+     rRNA            complement(14189..14976)
+                     /locus_tag="KEF23_r01"
+                     /product="s-rRNA"
+                     /db_xref="GeneID:64984669"
+     rep_origin      14977..15980
+                     /direction=BOTH
+ORIGIN      
+        1 aatgaattgc ctgataaaaa ggattacctt gatagggtaa attatgtaaa tacatttaca
+       61 ttcattattt tttttgtttt ataaaaattt gaatcaaatt atacttatta tatttaatag
+      121 aattaaacta tttctaaaag tatcaaaaac ttttgtgcat catacactaa aatatattat
+      181 atttgtatat atctctgtat aaatataaaa cttttataaa tttaaaaaga taagctaatt
+      241 aagctactgg gttcataccc catttataaa ggttttaacc cttttctttt taatttttaa
+      301 taattctgct aaaattatat ttttttttat tttaataata ggaacaataa ttacaatctc
+      361 ttctaattcc tgattaggag cttgaatagg tttagaaatt aatttattat cttttatccc
+      421 cctaataagt gataataatt taatatctac agaagcctca ttaaagtatt tcttaactca
+      481 agcattagca tctgctgttt tattgtttgc tattattata atatatttaa ataactttcc
+      541 tattacagaa aataattcta tttttaataa tttaattatt tcatcatcac ttttattaaa
+      601 aagaggtgct gcaccttttc atttttgatt tcctaatgtt atagaaggat tatcatgaat
+      661 aaatgcttta attctaataa cttgacaaaa aattgcccct ttaatgttaa tttcttatat
+      721 ttctcaaaat aattttatta ttttaattat tattacttca acagttactg gatccttagg
+      781 tggattaaat caaacatctt tacgtaaact tatagctttt tcttctatta atcatttagg
+      841 ctgaatatta acagctatac aagctagtga atcaatatga tttacatatt tttgtttcta
+      901 ttctttttta tcatttagat taatttttat ttttaataac tttaaaatat ttcatattaa
+      961 tcaattattt aattcttttt ttcattcaaa aacattaaaa tttattttat ttttaaatct
+     1021 tttatcttta ggtggattac ccccatttat tggattttta cctaaatgat tagttatcca
+     1081 attactagta actaatagac aatatttttt aataagaatt ataactgtaa taactcttat
+     1141 tacattattt ttctatctac gtttatgttt tgctgctttt atactaaatt actttgaaaa
+     1201 caattgaact attaatgttc aaattaataa tttttcattt aaatgcatat tatttctatc
+     1261 atttatttca acttttagat taattttaat ttctttaatt tatgcttact tataaaaagc
+     1321 taaggcttta agttaataaa actaatagcc ttcaaagcta taaatataag tttaatcttt
+     1381 taagccttag taatttattt actcctttag aattgcagtc taatatcatt attgactata
+     1441 aagctattga attaaaataa ttgattaaaa agaaataatt cttataaata gatttacagt
+     1501 ctattgccta aacttcagcc atttaatcgc aacaatggct attttcaact aatcataaag
+     1561 atattggaac tttatatttt atttttggag catgagctgg aatagtagga acatccttaa
+     1621 gaattttaat tcgagctgaa ttaggacatc caggagcatt aattggagat gatcaaattt
+     1681 ataatgtaat tgttactgcc catgcttttg taataatttt tttcatagtt atacctatta
+     1741 taattggagg atttggtaat tgattagtac ctttaatact tggagcacca gatatagcat
+     1801 ttcctcgaat aaataatata agtttttgat tattacctcc ttcccttaca ttattattag
+     1861 taagtagtat agtagaaaat ggagctggaa caggttgaac agtttaccct cctctttctt
+     1921 ctgtgattgc tcatggaggt gcttctgttg acttagcaat tttttctctt catttagctg
+     1981 gaatttcttc tattttaggg gctgtaaatt ttatcacaac agtaattaat atacgatcta
+     2041 ccggaatttc attcgaccga atacctttat ttgtttgagc agtagttctt actgcactac
+     2101 ttctattatt atctttacca gttttagcag gagctattac tatattatta acagatcgaa
+     2161 atttaaatac ttcattcttt gacccagctg gaggaggaga ccctatttta taccaacatt
+     2221 tattttgatt ttttggacat cctgaagttt acattttaat tttaccagga tttggaataa
+     2281 tttcacatat tattagacaa gaatcaggaa aaaaggaaac tttcggttca ttaggaataa
+     2341 tttatgctat actagctatt ggattattag gatttattgt ttgagcacac catatattta
+     2401 cagttggtat agacgttgac acacgagctt actttacatc agcaactata attattgcgg
+     2461 taccaacagg aattaaaatt tttagttgac ttgctacact tcatggtaca caattaaatt
+     2521 attccccagc tatactatga gctcttggat ttgtattttt atttacagtt ggaggtttaa
+     2581 cgggagttgt tcttgctaat tcttctgttg atattattct tcacgatact tattatgttg
+     2641 ttgctcattt tcactatgtt ttatcaatag gagcagtatt tgctatcata gcaggatttg
+     2701 ttcattgata tcctttattt actggattaa atttaaatcc taaatgatta aaaagtcaat
+     2761 ttattattat atttatcgga gtaaatttaa cattctttcc tcaacatttt ttaggattag
+     2821 ccggaatacc tcggcgatat tcagactatc cagatgctta cacaacttga aacgtaattt
+     2881 caacaattgg ctcttcaatt tctttactag gaattttatt ttttttgttt attatttgag
+     2941 aaagccttgt ttctcaacgt caagtaattt atccaataca tttaaattct tcaattgaat
+     3001 gacttcaaaa tactccacca gctgaacata gttattctga attaccactt ttaactaatt
+     3061 aatttattct aatatggcag attagtgcaa tggatttaag ctccatatat aaagtatttt
+     3121 acttttatta gaaattaatg acaacatgag ctagtctagg ccttcaagat agagcatcac
+     3181 ctcttataga acaattaacg ttttttcacg atcacgcact tataattcta gtaataatta
+     3241 caactttagt tggatattta atatttatat tattttttaa ttcttacaca aatcgaaatt
+     3301 tattacatgg acaaactatt gaaataattt gaactatttt accagctatt gttttattat
+     3361 ttattgcttt tccttctctt cggttattat atttattaga tgaaattaat gaaccttcta
+     3421 tcactttaaa agctattggt catcaatgat actgaagcta cgaatattca gattttataa
+     3481 acgtagaatt tgattcttat ataatcccaa caaatgaatt atcaaatgat ggtttccgtt
+     3541 tattagatgt agataatcga attattttac ctataaattc acaaattcgt attttagtga
+     3601 cagccgcaga tgtaattcat tcttgaacta tcccagctct aggagtaaaa gttgatggaa
+     3661 ctcctgggcg tctaaatcaa actaattttt taataaatcg acctggctta ttttatggtc
+     3721 aatgttcaga aatttgtgga gctaaccata gttttatacc aattgtaatt gaaagaattc
+     3781 ctacaaatta ttttattaaa tgaatcacta gcagagttaa ttaattttta atcattagat
+     3841 gactgaaagc aagtactggt ctcttaaacc attttatagt aaattagcac ttacttctaa
+     3901 tgaaaaaaaa aattagttaa aatataacat tagtatgtca aactaaaatt attaaattat
+     3961 ttaatatttt ttaattccac aaatagcacc aattggctga ttaagtttat ttattatttt
+     4021 ctctttaaca tttattttat ttagaataat aaattattac tccacaattc ctcaatcccc
+     4081 taaatctcaa attttaaaaa aatcacagac taattctata aattgaaaat gataacaaat
+     4141 ttattttctg tatttgaccc ttcttcaagt atttttaatt tatcattaaa ttgaataagt
+     4201 acatttcttg gacttttatt aattccttct gcttactgac tgataccttc ccgatgacac
+     4261 attttttgaa attcaatttt aataactctt cataaagaat ttaaaacttt attaggacct
+     4321 agtggacatt caggatctac ctttattttt gtttcattat tttcattaat tttatttaat
+     4381 aattttatag gtttatttcc ttatattttt acgagaacaa gtcatttaac attaactctt
+     4441 acattagcgt tacctctttg attatgtttt atgctttatg gatgaattaa tcacactcag
+     4501 catatattta ctcacttagt tcctcaagga acaccagcag ttttaatacc ttttatagta
+     4561 tgcattgaaa ctattagaaa tattattcga ccaggaacat tagctgttcg attagctgct
+     4621 aatataattg caggacatct tcttcttact ttattaggta atacaggtcc ttcactttca
+     4681 tttataattg tttctatcct tttaattggg caaattgctt tattagttct tgaatcagcc
+     4741 gtagctatta ttcaatctta tgtatttgct gtattaagaa ctttatactc tagagaagtt
+     4801 aattaatgtc aacacattca aaccaccctt ttcatttagt tgattatagt ccatgacctt
+     4861 taacaggagc aattggtgct ataacatctg tttcaggctt agtaaaatga ttccatcaat
+     4921 atgatatttc tttatttctt ttaggaaata ttattactat tttaacagtt tatcaatgat
+     4981 gacgtgatgt atctcgagaa agaacttttc aaggtttaca tactcttcca gtcacattag
+     5041 gtttacgatg aggaataatt ctttttattc tttctgaagt tttatttttt gtttcatttt
+     5101 tttgagcatt tttccacaga agtttatctc cagctattga attaggagct tcatgaccac
+     5161 cagctggtat taaacctttt aatccatttc aaattccact attaaataca gctattttat
+     5221 tatcttcagg tgttactgtt acatgagctc accatagatt aatagaagga aaccattcac
+     5281 aagctaccca aagtttattt tttacagttt tattaggaat ttattttact attttacaag
+     5341 cttatgaata catcgaagct ccatttacta ttgcagattc agtttatggc tcaacttttt
+     5401 ttatagctac aggatttcat cgaattcatg tattaattgg aacttctttt cttctagtat
+     5461 gtttaattcg acacttaaat aatcattttt ctaaaaatca ccactttgga tttgaagctg
+     5521 ctgcatgata ctgacatttt gtcgatattg tttgattatt tctttatatc tcaatttatt
+     5581 gatgaggagg ataattaatt atctatatag tataaaagta tatttgactt ccaatcataa
+     5641 ggcctactaa ttagtagtat agataatatt ttcaattagt atcataatat ttattttaat
+     5701 tattattaca agagttgtaa tagcattagc ttctatttta tcaaaaaaat ctttaacaga
+     5761 ccgagaaaaa tgttctccat ttgaatgcgg ttttgatcca aaatcctctt cacgtttacc
+     5821 attttcacta cgattttttt taattacaat tattttttta atttttgatg tagaaattgc
+     5881 tttaatttta ccaataattt taattatttc aatttctaat atttttatgt gaacaattac
+     5941 ttcaattgtt tttattatta ttttaattat tggactatac catgaatgaa atcaaggaat
+     6001 attaaattga tcaaattaat tggggttgta gttaattata acatttgatt tgcattcaaa
+     6061 aagtattgaa tttcaatcta ccttattatt ttcaagaata tgaagcgatt tattgcaatt
+     6121 agtttcgacc taatcttagg tttctaaaac ccttattctt tattaattga agccaaaaag
+     6181 aggcttatca ctgttaatga tagaactgaa aaatttttcc aattaaagaa gtatgacgtt
+     6241 caagaaaaag ctgctaactt ttatctttta atggttaaac tccatttata cttctattta
+     6301 tatagtttaa taaaaacatt acattttcat tgtaaaaata aaatttttat atttttataa
+     6361 attactaaaa ataattaact atatctaaga attaaaataa ttaccctaac atcttcagtg
+     6421 ttatgctcta aatttaagct acttaaataa aacaataaaa aaaaactaaa caagaaaata
+     6481 attcataaaa taaataatat aagataaatt tttaaattat tattatgtat aaaatatcta
+     6541 tattgagaat atttaactaa atgattgtat aaattttgac ctcctaaaaa ttctgatcaa
+     6601 ccctgatcaa aagacttaga aacaaccccc cctaaaatta atggataatt aataatccca
+     6661 taagtagaaa taaaaggtat aaatcatatt gaaccaaaaa aataacttag taaatatcta
+     6721 tttaaagatt tattaaaata atataaagaa acattagaaa ttaaataacc aattaaaccc
+     6781 cctaaaatac atacaaataa agttaataat tttaaataag atggtaaaca aattatataa
+     6841 ggagttggaa aaattaatca acttaatatt ctacctccaa taattcttat aaataataaa
+     6901 cctcttattc cccgtaatat aattcaaccc tcatctctta atatatttaa agaaccacaa
+     6961 tttaattcac cagttattga ataataaatt aaacgaaaag aataacaaac tgttaaacca
+     7021 gtagaaaaaa aatataaaaa aaaagaaaat atattaatat aacttaaaga aacaacttct
+     7081 aaaattaaat ccttagaata aaaccctgct aaaaaaggta ttccacataa agctaaattt
+     7141 gctacattaa aacaacctga agttaatggt atataaattc ctaaaccccc tattaaacga
+     7201 atatcttgag aattattcat attatgaata atagctcctg cacatataaa taataaagcc
+     7261 ttaaataagg catgagttaa taaatgaaaa aaagccaatt tataaaatcc tatagacaaa
+     7321 attcttatta ttaaacctaa ttgacttaaa gttgataaag caataatttt ttttaaatca
+     7381 aattcaaaat tagcacctaa tccagctata aatattgtta aaccagaaat taacaacaaa
+     7441 aactgaccta ttcaactttc tcttaataaa atattaaatc gaattaataa ataaactcca
+     7501 gctgtaacta gagttgaaga atgaaccaaa gcagaaactg gggtaggagc tgctatagcc
+     7561 gcaggtaacc aagaagaaaa aggaatttgt gctcttttag ttatagctgc taatataatt
+     7621 aaacccccaa taatttgtat ttcaattata ttttttattg attctaaata aaaaatataa
+     7681 tttcatctcc cataatttaa tattcaagca attgctaata aaaaagcgac atctccaatt
+     7741 cgatttgata aaacagttaa tatcccagca ttaaaagatt ttacattttg aaaataaatt
+     7801 actaaacaat aagaaactaa tcctaaacca tctcacccta ataaaattct aattaaatta
+     7861 ggactaataa ttaataatat cattgataaa acaaatataa gaactaacat aataaaacga
+     7921 ttaatattga tatctcctat tatatattct tttctataat aaataactaa agaagaaatc
+     7981 aataaaacaa aagatataaa taataaactc attcaatcaa acaaaaatgt tataacaatt
+     8041 ctagaagaat ttaatctaac tacttctcat tctaaaaata cacaatattc atttaatata
+     8101 aaatttaaac ttaataaaaa tgtaaaaaat ctaattctaa caagaactaa aaatctaatt
+     8161 ctacaaattg ataaataatt tttcacgatc taagatgaat aaagttcata tcattgacac
+     8221 cacaaatcaa tatttttaat aaactactta aatttaattt taaattcaaa ataaacaaac
+     8281 ttctcttttc aaaattaata aatttaaagg aaatcaatga agaaataata aaaaatactc
+     8341 tcgaatattt cccccactaa atgaataaac acctgaaaaa atttttccat gttgtctata
+     8401 agcatataaa tataaagtat aagcagctct aaaaaaagaa agaaaagata aagaaattat
+     8461 agttaatcaa gatcatctaa caattctatt taataaagaa atttctccta ataaatttaa
+     8521 tgatggaggt gctgctatat tacaaacact taacaaaaac caccacaatg ttatagaagg
+     8581 tataaaattt aataacccct tattaattaa taaactccga cttcctaatc gctcataagt
+     8641 aatattagct aaacaaaata aaccagaaga acataatcca tgaccaatta ttaaagtata
+     8701 agaaccactt aaacctcaat atcttaatgt cattaatcca cctaatacaa ttcctatatg
+     8761 agctacagaa gaataagcaa ttaatgcctt taaatcagtt tgacgcaaac aaactaaact
+     8821 aattaaaaca cccccaatta atctaattct cactcaaata taattatatt ttaatccaat
+     8881 caattgcaaa aatctaaaaa ctcgtaataa tccatatcct cctaatttca acataattcc
+     8941 agctaaaatt attgacccag atacaggagc ttctacatga gcttttggta atcataaatg
+     9001 aactaagaat ataggtattt taactaaaaa agctaaaatt attgctaagt ataacaaatt
+     9061 ataattaaat atataatttg ataacaaata aaaatttatt gtattacaat ttttatataa
+     9121 ataaaaaata cctactaata aaggtaaaga aactaataaa gtataaaata ataaataaac
+     9181 tccagcttgt aatcgctcag gttgatatcc tcaccctaaa attaaaaata atgtaggaat
+     9241 taatcttctt tcaaaaaata aataaaatat aaataaattt attcttctaa atgttaaaac
+     9301 taaaaaaatt aaaagtatta aaacattaaa taaaaacaaa ttcttatagt tattatattt
+     9361 attaacagat tctctagcaa caattattaa tgaacaaatt caaaatctta ataaaattaa
+     9421 tccataagat aaaacatcaa atcctataaa ataagaaata ttaacaaaat aatttaagca
+     9481 aaaatttatt aaaattaaaa caaatgtaat aacaaataat aaattatgaa ccattcaaaa
+     9541 taaaccttgt ataaaacaaa taggactaat aaaaattatt attaaaatta attttaacat
+     9601 tataaaacat taaacgattg aaaataatca tttccatgtg ttcgaattat tgaaactaaa
+     9661 atagaaagtc ctaaagcacc ttcacatact ctaaatgtta aaaatattat gctaaaaaat
+     9721 cttaaatatt ctattaaatt taaataaata tataataaaa aaaaaagatt taaaacaata
+     9781 tattctaaac ttaacaatat tgataataaa tgctttcgat tagaaacaaa aacaaatacc
+     9841 cctattaaaa ataaaaaaca aggtaatctt caataaaata ttattaacat tagttttaat
+     9901 agtttaataa aaacattggt cttgtaaacc aaaaataaga ttttatcttt taaaacttca
+     9961 agagaaaaga aattacttta tcattaatcc ccaaaattaa tattttaatt aaactacctc
+    10021 ctgaaattat acaactaata ctttatgcat caacattaat tacaagattt atttttattc
+    10081 aaataaatca tcctttagct ataggattaa tattattaat tcaaacaatt caaatctgca
+    10141 tacttacagg tttaatagct aaaagatttt gattttctta tattctattt ttaatttttc
+    10201 tagggggaat attagtattg tttatttatg ttacatcttt ggcatctaat gaaatatttt
+    10261 ctttatctat aaaattaaca actatctctt tatttatttt ttcaataatt ttaattatta
+    10321 atattttatt agataaatca agtatttctt tttttattca aaataatgaa atacaatcaa
+    10381 tttataatct aaacatattt ttacaagaaa attctttaaa tcttcaaaaa ctttataatt
+    10441 atccaacaaa tttaataaca attttattaa taaactattt attaattaca ttaattgctg
+    10501 tagtaaaaat tactaaatta ttttatggtc cccttcgccc tataaactaa tgaacaaacc
+    10561 tttacgaacc caacacccat tatttaaaat tgcaaataat gctttagtag atttacctgc
+    10621 acctattaat atttcagctt gatgaaattt tggatcatta ttaggattat gtttaattat
+    10681 tcaaatttta accggactat tccttgctat acattacaca gcagatatta atttagcttt
+    10741 taatagagtt aatcatattt gtcgagacgt aaattatgga tgattattac gtactataca
+    10801 tgctaatggt gcatcatttt tttttatttg tatttactta catgtaggac gaggaattta
+    10861 ctacggctct tatttattta caccaacatg attaattgga gtattaattt tatttttagt
+    10921 aatagcaaca gcctttatag gttatgttct tccatgagga caaatatcat tttgaggagc
+    10981 aacagttatt actaatttat tatcagctat cccatactta ggaattgatt tagttcaatg
+    11041 agtttgagga ggattcgcag ttgataacgc aacactaact cgatttttta catttcattt
+    11101 tattttacca tttattgtat tagcaataac tttaattcat ttattatttt tacaccaaac
+    11161 tggatcaaat aacccaattg gtttaaattc aaatattgat aaaattccat ttcatcctta
+    11221 ttttacattc aaagatattg taggatttat tattataatt atagcactta ttctattaac
+    11281 tttaattaac ccttatttac taggagaccc agataatttt attccagcaa atcctttaat
+    11341 taccccagta catattcaac ccgaatgata ttttttattt gcttatgcta ttttacgatc
+    11401 aattcctaat aaactaggag gagtaattgc tcttgtttta tcaattgcta ttttagcaat
+    11461 tttaccattt tataatttaa gaaaattccg aggaattcaa ttttatccta ttaataaaat
+    11521 tttattttga attatagtag taaccgttat tttattaaca tgaattggag cacgaccagt
+    11581 tgaagaacct tatgttttaa caggtcaaat tttaacagta atttattttt tatactatat
+    11641 catcaaccca cttattaata aatgatgaga taacttaatt aactagtcaa tgagcttgaa
+    11701 taagcatatg ttttgaaaac ataagataga aataaaaatt tctattgact ttactaaaat
+    11761 taattaacca catataacta ataatgaata atttaaaacc aataaaaaat aataaataat
+    11821 ttaatgaaaa aggtaaaaaa ctttttcatg ccaaatatat taatttatca taacgaaaac
+    11881 gaggtaaagt tcctcggact caaataaaaa caaatgaaat aaaagtcaat tttaaataaa
+    11941 atattaaact aaataaatca cagcctaaaa aaattacaga aaataatata cttataaata
+    12001 aaattcttgc atattcagct ataaaaatta aagcaaatcc tcctcttcta tactcaatat
+    12061 taaaccctga cactaattca gattcccctt ctgcaaaatc aaaaggtgtt cgattagttt
+    12121 cagctaaaca aatacaaaac caaactaaac taataggaaa taaaaaaatt aaaaatcaaa
+    12181 tataactttg ataataataa aaatctaaaa tattatatct tccaattaaa aaaacaaaag
+    12241 ataataaaat taaagctatt ctaacttcat aagaaatagt ttgtgcaaca gctcgtaaac
+    12301 cccctaataa agcataattt gaattagaag atcaccccgc aattattact gtataaaccc
+    12361 caagacttgt acaacataaa aaaaataaaa ttcccaaatt aaaagaaaat aatttaataa
+    12421 ataaaggaat acataaccaa gcaattaaag aaatgaataa agaaaaaata ggtgaaaaat
+    12481 aataagaaat ataatttgac aaaagaggat aagtttgttc cttagtaaat aacttgattg
+    12541 catcacaaaa aggctgagga attcctatta aacctacttt attaggccct ttacgaattt
+    12601 gaatataacc taataccttt cgttccaaaa gtgttaaaaa agctactctt accaaaacac
+    12661 aaattactaa aattaatctt cctactaaag ataaaataaa ttcaattaaa aacaagtact
+    12721 atttgtaatt taaattacat aaataaagtc taaatttatt gcactaatct gccaaaatag
+    12781 taataaaatt atttatattc ttttttaaaa ttttataatt ttaatatttg gtcctttcgt
+    12841 actaaaatat tataatttat taaagataga aaccaacctg gcttacgccg gtctgaactc
+    12901 agatcatgta agaatttaaa agtcgaacag actttatgtt taagcggcta cacctaaata
+    12961 tgtatcttaa tccaacatcg aggtcgcaaa cttttttgtc gatatgaact ctcaaaaaaa
+    13021 attacgctgt tatccctaaa gtaacttaat cttataatca ctaataatgg atcaattatt
+    13081 cataaattaa tgatttaata aataattaaa agttcattaa attttaacat caccccaaca
+    13141 aaatatttac aattataaaa ataaaattaa tccaaaaaac ttgaataatt ataaatataa
+    13201 agatttatag ggtcttctcg tcttttaata aaattttagc tttttaacta aaatataaaa
+    13261 ttctaaaata attttatatg aaacagctta tacttcgtcc aaccgttcat accagccttc
+    13321 aattaaaaga ctaatgatta tgctaccttt gcacagttag gatactgcgg ccatttaaaa
+    13381 attattcagt gggcaggtca gactttaaaa ataactcaaa aagacatgtt tttgttaaac
+    13441 aggcgagtaa tatatttgcc gagttcttta tataaactta tcaaataaat ttattttaac
+    13501 atttaaattt atactaattt tatcattatt actttttata taacatttat aaaaaaattt
+    13561 ttataaaaaa ttaaaatata ataaataata ttattttaaa aataatttat aacaaaatta
+    13621 ttaatgatta ctaattctaa gcatacattt ttataaaatt tttattaatt tttaaaaatt
+    13681 tattttaaag cttatccctt aaaatattca attttataaa tttttttatt aaataaataa
+    13741 caaaaaaatt aaaaaattgt aaattaaatt tatttctaaa aaaactagat acctttataa
+    13801 acgaataaca tttcatttct aataatttat ttaaaataat tttaacacat taactttaat
+    13861 aaattattaa ctcttacaaa atcgagatta ataaataatt attaattatt tgataaaccc
+    13921 tgatacacaa ggtacaataa ataaaatttt ctttttaaat aaaaattttt caaaatattt
+    13981 caattatctt tcacaatact taatacacta ttattaaatt tattttttca ttaaaaatta
+    14041 ctaaaacaaa aaatcttgta attattttta atataattaa aattaacaaa aaaaaaaata
+    14101 ataaataaat aataaatcaa tttatattga tttgcacaaa aatcttttca atgtaaatga
+    14161 aatgctttac ttaataagct ttaaattgtc attctagata caccttccgg tacatctact
+    14221 atgttacgac ttatcttacc ttaatagtaa gagtgacggg cgatgtgtgc atattttaga
+    14281 gctaaaatca aaactataat cttttaattt ttactatcaa atccaccttc attaaaatat
+    14341 ttaaaaatta aatccgttta aataaattta ttgtaaccca tctcttctta aatataagct
+    14401 acaccttgat ctgatataaa ttataaacta aattattgaa aattattatt ctaataaaat
+    14461 attctgataa cgacggtata taaactgaaa aacaaattta agtgaggtac atcgtggatt
+    14521 atcaattata ggacaggttc ctctgaatag actaaaatac cgccaaattt tttaagtttc
+    14581 aagaacataa ctaatactac ctaagtgctt atttttacat tttaaataat agggtatcta
+    14641 atcctagttt ttaattaaaa tttacaagct tcactaattc aattataaaa attaataaat
+    14701 ttaaaatttc acctaataaa tttatatcta ttttatttta ataaaaatta actttcactg
+    14761 aacaaatttt atttgtatta tttgtataac cgcggatgct ggcacaaatt taaccaatac
+    14821 ttaataaaat tactatttcc aaatttcttt gattaataaa actaattact gagattattg
+    14881 ataatttatt cattattaaa ataaataaaa attcacacaa aaatttacat ataaaatata
+    14941 ttaacaacaa aattataagc caaaataaaa ctttaataaa taaaaataaa aaaaaaatta
+    15001 aaaattatat ttttgattta ttaacattaa aataacaaaa tttaattttt tttttaaaaa
+    15061 aaattaaaaa ttatgtatat aaaaaattta ggtatctcct tcccgcatga ataatcaacc
+    15121 cctaattaat tattcttttt catttaataa ttatatagaa aaattacttt ttataaataa
+    15181 aaaatttttt ttttctttta ttattaaatt tataatttat aaaatttatt aaaaatttta
+    15241 taaattttaa tttaaataat ttatttttat tataataaat ttaaataaat tattttattt
+    15301 aaataataaa aattaatact taaattaaat ttatagataa ttattgtatt tatttatata
+    15361 tgtataattt ttaatttttt tttttttttt tttttattta ttaaatatta aaaataattt
+    15421 ttataaaaaa tttatttttt ataatataat attttataat tttaaataaa aaatctatta
+    15481 gatatttatt cttatataat atatttttaa aaattttcaa taatatattt aatataatat
+    15541 aacgatatac caaataagat taataaatat ctatatatat ataaatattt aattaattaa
+    15601 tagattttta tatattatgt caaaaaaacc ctaaaattct gaaataaata acaatttgtt
+    15661 aaatcatcta ataacatcta aaataatata acgttcgaca tttatataaa taaataataa
+    15721 aaataactat ttgttaatca tctatctatt tatataaaag ttgagttttt aactctcgga
+    15781 aatgtctata ttggcatttt taattatcta atatttattt ttatatactt ataaaaaata
+    15841 ctattttaaa ttattaaaat ttaatataat ttttattttt atttttattt ttttaacatt
+    15901 aaattaataa taaagaaaaa aaaaaaaaaa aaaaaagatg gaaaattact ttttataaat
+    15961 caaataagtt tttttcattc
+//
+

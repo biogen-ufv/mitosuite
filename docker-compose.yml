@@ -1,0 +1,43 @@
+# SMTP credentials and other secrets live in .env (not versioned, not copied into the image).
+x-build: &build
+  context: .                        # includes ringmap/ (RingMap engine, used by the annotator page)
+
+services:
+  app:
+    build: *build
+    user: "1000:1000"             # host owner of data/ (no root inside the container)
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8501:8501"   # only the local Apache proxy needs it
+    volumes:
+      - .:/app:ro                 # code read-only; data/ below is the only writable path
+      - ./data:/app/data
+      - ../Mitophylo/data/handoff:/handoff/mitophylo   # genomes sent to MitoPhylo (?import=<token>)
+    env_file: .env
+    environment:
+      - REDIS_HOST=redis
+      - MITOPHYLO_URL=https://biogen.crp.ufv.br/Mitophylo/
+      - ANNOT_THREADS=8             # CPUs for RingMap annotation
+      - ANNOT_MAX_JOBS=2            # concurrent RingMap jobs (the rest wait in the queue)
+    command: streamlit run main.py --server.port=8501 --server.address=0.0.0.0 --server.baseUrlPath=mitosuite
+    depends_on:
+      - redis
+
+  rq_worker:
+    build: *build
+    user: "1000:1000"             # host owner of data/ (no root inside the container)
+    restart: unless-stopped
+    command: rq worker annotation_queue --url "redis://redis:6379/0?socket_keepalive=true&health_check_interval=30&retry_on_timeout=true"
+    volumes:
+      - .:/app:ro                 # code read-only; data/ below is the only writable path
+      - ./data:/app/data
+    env_file: .env
+    environment:
+      - REDIS_HOST=redis
+    depends_on:
+      - redis
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    # no published port: only app and rq_worker use it, over the internal Docker network

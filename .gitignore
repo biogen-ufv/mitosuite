@@ -1,0 +1,49 @@
+# Secrets (use .env.example as template)
+.env
+.env.*
+!.env.example
+
+# Python bytecode & environments
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+env/
+
+# Temporary / OS / build artifacts
+tmp/
+tmp_annotation/
+*.log
+*.tmp
+*.bak
+*~
+.DS_Store
+Thumbs.db
+
+# Archives & exported Docker images
+mitosuite.tar
+mitosuite.tar.gz
+*.tar
+*.tar.gz
+*.tgz
+*.gz
+*.zip
+
+# Heavy external databases & runtime data (mounted via Docker volumes)
+dfam/
+data/ringmap/
+data/RepBase31.07.fasta/
+data/RepBase31.07.embl/
+data/normalized/
+data/smithhunter/
+data/bgjobs/
+
+# Editors / IDEs
+.vscode/
+.idea/
+*.swp
+*.swo

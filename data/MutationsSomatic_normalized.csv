@@ -1,0 +1,1000 @@
+mutation,Cell or Tissue type
+m.1G>C,prostate tumor
+m.32A>G,POLG/PEO patient
+m.45A>G,control skeletal muscle
+m.46T>C,control skeletal muscle
+m.52T>C,ovarian tumor
+m.55T>C,control skeletal muscle
+m.59T>C,control skeletal muscle
+m.60T>C,normal tissues
+m.62G>C,aging brains
+m.64C>A,"POLG/PEO muscle, normal tissues"
+m.64C>T,aging brains
+m.66G>A,"POLG/PEO muscle, normal tissues"
+m.67G>A,"POLG/PEO muscle, normal tissues"
+m.71del,normal tissues
+m.71G>G,various tumors
+m.72T>C,"aging brains, POLG/PEO & control muscle, normal tissues"
+m.73A>G,"aging brains, POLG/PEO & control muscle, buccal cell, thyroid & prostate tumors"
+m.74T>A,POLG/PEO muscle
+m.74T>G,POLG/PEO muscle
+m.80C>A,POLG/PEO muscle
+m.84A>G,POLG/PEO muscle
+m.91C>T,control skeletal muscle
+m.92G>A,aging brains
+m.94G>A,"prostate tumor, normal tissues"
+m.97G>A,POLG/PEO muscle
+m.98del,thyroid tumor
+m.100G>A,POLG/PEO muscle
+m.103G>A,colonic mucosa
+m.106G>A,prostate tumor
+m.107del,thyroid tumor
+m.112C>T,control skeletal muscle
+m.114C>T,"POLG/PEO muscle, bladder tumor back-mutation"
+m.115T>C,thyroid tumor
+m.117T>C,control skeletal muscle
+m.121G>A,POLG/PEO muscle
+m.122C>T,POLG/PEO muscle
+m.124G>A,POLG/PEO muscle
+m.125T>C,POLG/PEO & control muscle
+m.137A>G,POLG/PEO muscle
+m.146T>C,"elderly fibroblasts, elderly/AD brains, POLG/PEO & control muscle,  various tumors"
+m.148A>G,control skeletal muscle
+m.150C>T,"elderly fibroblasts/leukocytes, lung, thyroid, prostate tumors"
+m.152T>C,"elderly brains, elderly fibroblasts, ovarian carcinoma, breast tumor"
+m.159T>A,POLG/PEO muscle
+m.162C>G,POLG/PEO muscle
+m.168T>C,control skeletal muscle
+m.174C>T,POLG/PEO muscle
+m.178A>G,POLG/PEO muscle
+m.180T>C,POLG/PEO muscle
+m.182C>T,POLG/PEO muscle
+m.183A>G,POLG/PEO muscle
+m.185G>A,"POLG/PEO muscle, thyroid tumor, glioblastoma"
+m.185G>C,POLG/PEO muscle
+m.186C>T,POLG/PEO & MNGIE muscle
+m.187G>A,POLG/PEO muscle
+m.188A>C,POLG/PEO muscle
+m.188A>G,breast tumor
+m.189A>G,"elderly muscle & brains, myocyte, POLG/PEO muscle & fibroblasts, various tumors"
+m.190C>T,POLG/PEO muscle
+m.191A>A,POLG/PEO muscle
+m.191A>G,POLG/PEO muscle
+m.192T>A,POLG/PEO muscle
+m.192T>C,POLG sample
+m.192del,POLG/PEO muscle
+m.193A>G,endometrial tumor
+m.194C>T,POLG/PEO muscle
+m.195T>C,"elderly fibroblasts, elderly/AD brains, tumors: lung, thyroid, ovarian, prostate, glioblastoma"
+m.196T>C,POLG sample
+m.199T>C,"ovarian carcinoma, POLG/MNGIE muscle"
+m.202A>G,POLG/PEO muscle
+m.203G>A,"breast tumor, normal tissues"
+m.204T>C,various tumors / POLG
+m.204T>G,LHON fibroblasts
+m.204T>T,POLG/PEO muscle
+m.205G>A,gastric carcinoma
+m.206T>C,"POLG/PEO & POLG/MNGIE muscle, prostate tumor"
+m.207G>A,"oral, prostate & thyroid tumors / OPA1 defect"
+m.209T>G,POLG/PEO muscle
+m.211A>C,POLG/MNGIE muscle
+m.211A>G,POLG/PEO muscle
+m.213T>C,POLG/PEO muscle
+m.214A>G,buccal cell / POLG and OPA1 patients
+m.214A>T,POLG/PEO muscle
+m.215A>C,control skeletal muscle
+m.215A>G,esophageal cancer / POLG defect
+m.217T>C,OPA1 sample
+m.223T>C,POLG/PEO muscle
+m.229G>A,control skeletal muscle
+m.235A>G,prostate tumor / POLG and OPA1 patients
+m.238A>G,POLG sample
+m.239T>C,"POLG/PEO muscle, ovarian tumor"
+m.240A>G,POLG/PEO muscle
+m.241A>G,POLG sample
+m.242C>T,POLG/PEO muscle
+m.244A>C,POLG/PEO muscle
+m.244del,prostate tumor
+m.246T>C,POLG sample
+m.249del,ovarian control tissue
+m.249A>G,"elderly fibroblasts, POLG/PEO muscle"
+m.251G>A,POLG/PEO muscle / control sample
+m.251G>C,buccal cell
+m.252T>C,buccal cell
+m.253C>A,POLG/PEO muscle
+m.253C>T,POLG/PEO & control muscle
+m.254T>A,POLG/PEO muscle
+m.255G>A,POLG sample
+m.260G>C,POLG/MNGIE muscle
+m.261C>G,"POLG/PEO muscle, pituitary adenoma"
+m.261C>T,Pituitary adenoma
+m.262C>T,POLG/PEO muscle
+m.263A>G,POLG/MNGIE muscle / control sample
+m.266T>G,POLG/PEO muscle
+m.270A>T,elderly Down's Syndrome fibroblasts
+m.273C>T,POLG/PEO muscle
+m.277C>T,POLG and control samples
+m.279T>C,OPA1 sample
+m.285C>T,elderly fibroblasts
+m.291del,MNGIE fibroblasts
+m.291A>G,"POLG/PEO & control muscle, MNGIE fibroblasts"
+m.291A>T,MNGIE fibroblasts
+m.292T>C,"POLG/PEO muscle, MNGIE fibroblasts"
+m.295C>T,"POLG/MNGIE muscle, glioblastoma"
+m.297_348del,"gastric cancer; healthy saliva, blood, & hair; elderly brains"
+m.297A>G,POLG/PEO muscle / control sample
+m.298C>G,control skeletal muscle
+m.299C>T,POLG and control samples
+m.309C>C,"buccal cell, colonic crypt"
+m.309C>T,POLG/PEO muscle
+m.310T>C,normal buccal swab
+m.310del,breast tumor
+m.313C>T,prostate tumor
+m.315C>T,"POLG/PEO muscle, prostate tumor"
+m.316G>C,oral cancer
+m.317C>T,ovarian tumor
+m.318T>C,POLG/PEO muscle
+m.320C>T,POLG/PEO muscle
+m.324C>G,POLG/MNGIE muscle
+m.325C>T,thyroid tumor
+m.333T>C,control skeletal muscle
+m.334T>C,POLG/PEO muscle
+m.335A>G,elderly Down's Syndrome fibroblasts
+m.365A>G,control sample
+m.368A>G,"colonic mucosa, elderly fibroblasts"
+m.375C>C,colonic crypts
+m.383T>T,elderly fibroblasts
+m.385A>G,Twinkle/PEO frontal cortex / control sample
+m.386C>A,bladder tumor
+m.396A>G,pituitary oncocytoma
+m.408T>A,"elderly muscle, POLG/PEO, Twinkle/PEO frontal cortex and muscle, normal tissues"
+m.408del,Twinkle/PEO frontal cortex
+m.410G>A,Twinkle/PEO eye muscle
+m.411C>T,POLG OPA1 and control samples
+m.412G>A,Twinkle/PEO eye muscle
+m.414T>C,AD brains / POLG OPA1 and control samples
+m.414T>G,"elderly fibroblasts, elderly muscle, POLG/PEO, Down's Syndrome, AD brains,oocytes, normal tissues"
+m.415A>G,Twinkle/PEO eye muscle
+m.426A>G,elderly Down's Syndrome fibroblasts
+m.429G>A,Twinkle/PEO eye muscle
+m.437C>T,prostate tumor
+m.455del,various tumors
+m.456C>T,thyroid tumor
+m.460T>A,elderly Down's Syndrome fibroblasts
+m.460T>C,"elderly Down's Syndrome fibroblasts, thyroid tumor"
+m.462C>T,thyroid tumor
+m.466T>C,alcoholic fatty liver
+m.477T>C,"AD brains, ovarian tumor"
+m.481C>T,thyroid tumor
+m.486C>T,elderly Down's Syndrome fibroblasts
+m.487A>G,prostate tumor
+m.489T>C,"ovarian carcinoma, prostate tumor"
+m.497C>T,thyroid tumor
+m.499G>A,thyroid & prostate tumors
+m.507T>A,Twinkle/PEO skeletal muscle
+m.514C>C,head/neck tumor
+m.516C>T,normal breast
+m.523_524del,Twinkle/PEO eye muscle
+m.531T>C,ovarian tumor
+m.538A>G,Twinkle/PEO skeletal muscle
+m.540A>G,Twinkle/PEO skeletal & eye muscle
+m.549C>T,thyroid tumor
+m.556A>G,Twinkle/PEO eye muscle
+m.559C>T,"Twinkle/PEO skeletal muscle, pituitary oncocytoma"
+m.564G>A,"Twinkle/PEO skeletal muscle, pituitary oncocytoma, normal tissues, colonic crypts"
+m.565A>G,ovarian tumor
+m.567A>C,ovarian tumor
+m.573C>C,Twinkle/PEO frontal cortex
+m.573C>C,multiple tumor types
+m.584_4442ins,elderly muscle
+m.586G>A,"colonic crypts, ovarian tumor"
+m.616T>C,MNGIE fibroblasts
+m.664G>A,"ovarian carcinoma, breast tumor"
+m.687G>A,pancreatic cancer cell line
+m.709G>A,thyroid carcinoma  (NI-EFVPTC)
+m.710T>C,colorectal tumor
+m.879T>C,colonic crypts
+m.943G>A,colonic crypts
+m.1040T>C,MNGIE fibroblasts
+m.1097G>A,colonic crypts
+m.1227G>A,cancer cells
+m.1243T>C,pancreatic cancer cell line
+m.1289G>C,colonic crypts
+m.1320G>A,normal breast
+m.1401G>A,ovarian carcinoma
+m.1406T>C,pancreatic cancer cell line
+m.1474G>A,endometrial and ovarian tumors
+m.1586G>A,colonic crypts
+m.1676A>G,pancreatic cancer cell line
+m.1721C>T,"acute leukemia platelets, leukocytes & bone marrow"
+m.1738T>C,colorectal tumor
+m.1811A>G,head/neck tumor
+m.1831G>A,colonic crypts
+m.1843T>C,fibroblast cybrid cell line
+m.1900A>G,various tumors
+m.1924T>C,colon tumor
+m.1940A>G,fibroblast cybrid cell line
+m.1952T>C,ovarian carcinoma
+m.1967T>C,colorectal tumor
+m.2015G>A,pancreatic cancer cell line
+m.2056G>A,"bladder tumor, acute leukemia platelets/leukocytes/bone marrow"
+m.2222T>C,pancreatic cancer cell line
+m.2233T>A,MNGIE fibroblasts
+m.2275T>C,colonic crypts
+m.2299T>A,colorectal tumor
+m.2445T>C,bladder tumor
+m.2623A>G,fibroblast cybrid cell line
+m.2643G>C,colonic crypts
+m.2664T>C,lung tumor
+m.2675G>A,breast tumor
+m.2680T>C,endometrial and ovarian tumors
+m.2699C>G,breast tumor
+m.2724G>C,breast tumor
+m.2756C>T,Pituitary adenoma
+m.2805A>T,"pancreatic cancer cell line xenograf, MNGIE fibroblasts"
+m.2815G>A,colonic crypts
+m.2905A>G,pancreatic cancer cell line
+m.2916G>A,colonic crypts
+m.2923G>A,prostate tumor
+m.2998T>T,lung tumor
+m.3014G>A,colonic crypts
+m.3054G>A,bladder tumor
+m.3094G>A,colonic crypts
+m.3242G>A,elderly brain
+m.3243A>G,"elderly brain, elderly muscle, colon tumor, oncocytoma"
+m.3244G>A,"elderly brain,gastric carcinoma, lung tumor, thyroid oncocytoma"
+m.3308T>C,colorectal tumor
+m.3323_3588ins,renal cell carcinoma
+m.3352G>A,borderline ovarian tumor / peritoneal implants
+m.3357G>A,prostate tumor
+m.3386T>C,MNGIE tissues
+m.3394T>C,"acute leukemia platelets, leukocytes & bone marrow, various tumors"
+m.3398T>C,colon cancer
+m.3421G>A,pancreatic cancer cell line
+m.3425T>C,endometrial tumor
+m.3428G>A,borderline ovarian tumor / peritoneal implants
+m.3434A>G,prostate tumor
+m.3436G>A,head/neck tumor
+m.3470T>C,endometrial tumor
+m.3480A>G,prostate tumor
+m.3487C>T,pituitary oncocytoma
+m.3497C>T,"adenocarcinoma, squamous cell carcinoma, colon cancer, lung cancer"
+m.3505A>G,"pancreatic cancer cell line, prostate tumor"
+m.3526G>A,thyroid tumor
+m.3571C>C,various tumors
+m.3571del,oncocytoma
+m.3594C>T,thyroid tumor
+m.3653T>C,MNGIE fibroblasts
+m.3654C>T,pancreatic cancer cell line
+m.3670G>A,pancreatic cancer cell line xenograft / endometrial tumor
+m.3679T>C,head/neck tumor
+m.3689C>G,"adenocarcinoma, colon cancer, lung cancer"
+m.3709G>A,"adenocarcinoma, lung cancer"
+m.3730T>C,endometrial tumor
+m.3901G>A,thyroid carcinoma  (NI-EFVPTC)
+m.3910G>A,thyroid tumor
+m.3918G>A,breast tumor
+m.3922G>A,various tumors
+m.3931T>C,head/neck tumor
+m.3949T>C,thyroid oncocytoma
+m.3951C>T,pituitary oncocytoma
+m.3955G>A,"adenocarcinoma, colon cancer"
+m.3992C>T,thyroid tumor
+m.4028T>C,MNGIE fibroblasts
+m.4048G>A,colon tumor
+m.4160T>A,MNGIE fibroblasts
+m.4188A>G,breast cyst
+m.4216T>C,"acute leukemia platelets, leukocytes & bone marrow, post-chemotherapy lymphocytes"
+m.4218T>C,post-chemotherapy lymphocytes
+m.4242C>T,post-chemotherapy lymphocytes
+m.4296G>A,pituitary oncocytoma
+m.4309G>A,thyroid oncocytoma
+m.4312C>T,"thyroid tumor, post-chemotherapy lymphocytes"
+m.4336T>C,post-chemotherapy lymphocytes
+m.4370T>C,MNGIE fibroblasts
+m.4398_14822ins,elderly muscle
+m.4399T>C,colonic crypts
+m.4421G>A,elderly muscle
+m.4429G>A,various tumors
+m.4446G>A,colonic crypts
+m.4460T>C,elderly muscle
+m.4550T>C,colonic crypts
+m.4569G>A,various tumors
+m.4580G>A,pancreatic cancer cell line
+m.4605A>G,head/neck tumor
+m.4613A>G,thyroid tumor
+m.4646T>C,glioblastoma
+m.4722A>G,endometrial and ovarian tumors
+m.4788G>A,colonic crypts
+m.4810G>A,borderline ovarian tumor/peritoneal implants
+m.4811A>G,pancreatic cancer cell line
+m.4831G>A,oncocytomas
+m.4940C>T,thyroid tumor
+m.4969G>C,various tumors
+m.4985A>G,thyroid tumor
+m.4986A>C,oral cancer
+m.4986A>G,colonic crypts
+m.5026A>G,oral cancer
+m.5132_5135del,skeletal muscle - myopathy
+m.5140G>A,colonic crypts
+m.5164G>A,colonic crypts
+m.5198A>G,glioblastoma
+m.5212T>C,endometrial tumor
+m.5231G>A,endometrium control tissue
+m.5251del,parotid oncocytoma
+m.5260G>A,parotid oncocytoma
+m.5298A>G,papillary thyroid carcinoma
+m.5411del,papillary thyroid carcinoma
+m.5412T>C,thyroid carcinoma  (NI-EFVPTC)
+m.5480A>C,aged substantia nigra neurons
+m.5517T>C,MNGIE fibroblasts
+m.5521G>A,"lung tumor, oncocytoma"
+m.5567T>C,endometrial and ovarian tumors
+m.5628T>A,MNGIE tissues
+m.5628T>C,MNGIE fibroblasts
+m.5633C>T,thyroid tumor
+m.5738G>C,various tumors
+m.5767C>T,various tumors
+m.5788_16071ins,elderly muscle
+m.5814T>C,MNGIE tissues
+m.5843A>G,"acute leukemia platelets, leukocytes & bone marrow"
+m.5888del,CPEO muscle
+m.5892T>C,colonic crypts
+m.5918T>C,pancreatic cancer cell line
+m.5920G>A,skeletal muscle - myopathy
+m.5949G>A,prostate tumor
+m.5958T>C,colonic crypt clone
+m.5973G>A,pancreatic cancer cell line
+m.5999T>C,"pancreatic cancer cell line, glioblastoma"
+m.6047A>G,"pancreatic cancer cell line, glioblastoma"
+m.6124T>C,prostate tumor / simvastatin resistance
+m.6129G>A,"endometrial tumor, renal oncocytoma"
+m.6146A>G,pancreatic cancer cell line
+m.6173_16078ins,elderly muscle
+m.6210T>C,head/neck tumor
+m.6264G>A,colorectal tumor
+m.6267G>A,pancreatic cancer cell line
+m.6277G>A,colonic crypts
+m.6473C>T,thyroid tumor
+m.6490T>C,various tumors
+m.6495T>C,colon tumor
+m.6562T>C,"endometrial tumor, colonic mucosa"
+m.6563C>T,colonic mucosa
+m.6564G>A,colonic mucosa
+m.6564G>T,colonic mucosa
+m.6565A>G,colonic mucosa
+m.6569del,colonic mucosa
+m.6650A>C,thyroid tumor
+m.6698del,colonic crypts
+m.6707T>C,pituitary adenoma
+m.6721T>C,"bone marrow, whole blood, platelets, granulocytes"
+m.6742T>C,"bone marrow, whole blood, platelets,  granulocytes"
+m.6776T>C,breast cystic masses
+m.6822T>A,endometrial tumor
+m.6849A>G,lymphoblast cell line
+m.6852G>A,colonic crypts
+m.6855G>A,pituitary oncocytoma
+m.6869C>T,pancreatic cancer cell line
+m.6924G>T,prostate tumor
+m.6930G>A,thyroid carcinoma  (NI-EFVPTC)
+m.6937T>C,colonic crypts
+m.6991T>C,endometrial tumor
+m.7013G>A,colonic crypts
+m.7053G>A,colonic crypts
+m.7055A>G,MNGIE fibroblasts
+m.7065G>A,colonic crypts
+m.7090G>A,colonic crypts
+m.7103C>T,thyroid tumor
+m.7151C>T,pancreatic cancer cell line
+m.7222A>G,"muscle- pt with weakness, peripheral neuropathy, ptosis"
+m.7275T>C,colonic crypts
+m.7406C>C,head/neck tumor
+m.7440T>C,MNGIE fibroblasts
+m.7476C>T,thyroid hyperplasia
+m.7521G>A,thyroid tumor
+m.7775G>A,"colonic crypts, thyroid tumor"
+m.7785T>C,thyroid tumor
+m.7819C>A,thyroid tumor
+m.7842_13904ins,aging liver
+m.7873C>T,thyroid tumor
+m.7901T>C,colonic crypts
+m.7962T>C,endometrial tumor
+m.7986G>T,pancreatic cancer cell line
+m.8009G>A,colorectal tumor
+m.8102G>A,colon tumor
+m.8108A>G,MNGIE fibroblasts
+m.8154G>A,colonic crypts
+m.8344A>G,"bone marrow, elderly muscle"
+m.8367T>C,MNGIE fibroblasts
+m.8374A>G,pituitary adenoma
+m.8469_13447ins,"CPEO, elderly brain, elderly muscle, elderly temporal bone, deafness, myopathic muscle, kidney disease, sunbed exposure, photoaged skin, breast cancer"
+m.8483_16084ins,"aging liver, muscle, testis"
+m.8545G>A,endometrial tumor
+m.8557G>A,colonic crypts
+m.8572G>A,"colonic crypts, hyperplastic thyroid nodule"
+m.8617A>G,"acute leukemia platelets, leukocytes & bone marrow"
+m.8696T>C,pancreatic cancer cell line
+m.8697G>A,thyroid tumor
+m.8701A>G,thyroid tumors
+m.8706A>G,thyroid tumor
+m.8716A>G,thyroid tumor
+m.8723_9215ins,alcoholic blood
+m.8783G>A,colon tumor
+m.8803A>G,head/neck tumor
+m.8832A>G,pituitary adenoma
+m.8930C>T,pituitary adenoma
+m.9030C>T,thyroid tumor
+m.9058A>G,breast tumor
+m.9060C>T,pituitary tumors
+m.9070T>G,pancreatic cancer cell line
+m.9078T>C,pancreatic cancer cell line
+m.9110T>C,MNGIE fibroblasts
+m.9137T>C,thyroid tumor
+m.9196G>A,colon tumor
+m.9254A>G,pancreatic cancer cell line
+m.9261A>G,pituitary adenoma
+m.9296C>T,thyroid tumor
+m.9342G>A,OPA1 sample
+m.9368A>G,pancreatic cancer cell line
+m.9377A>G,control sample
+m.9384G>A,OPA1 sample
+m.9386T>C,control sample
+m.9398A>G,breast tumor
+m.9436_15913ins,elderly muscle
+m.9477G>A,thyroid tumor
+m.9477G>T,thyroid tumor
+m.9489G>A,colonic crypts
+m.9537C>C,colonic crypts
+m.9537del,colonic crypts
+m.9540T>C,tumor / OPA1 and control samples
+m.9543G>A,colonic crypts
+m.9544G>A,colonic crypts / OPA1 sample
+m.9545A>G,POLG OPA1 and control samples
+m.9547G>A,cloned platelet mtDNA
+m.9548G>A,POLG and OPA1 samples
+m.9565G>A,OPA1 sample
+m.9575G>C,thyroid tumor
+m.9651C>T,various tumors
+m.9655G>A,thyroid tumor
+m.9691C>T,thyroid tumor
+m.9746G>A,thyroid tumor
+m.9758T>C,MNGIE fibroblasts
+m.9774G>A,colonic crypts
+m.9804G>A,pancreatic cancer cell line
+m.9921G>A,colonic crypts
+m.9942G>A,endometrial tumor
+m.9948G>A,"papillary thyroid carcinoma, colorectal tumor"
+m.9985G>A,colonic crypts
+m.10005A>G,post-chemotherapy lymphocytes
+m.10020T>C,colonic crypts
+m.10034T>C,post-chemotherapy lymphocytes
+m.10042A>G,post-chemotherapy lymphocytes
+m.10071T>C,bladder tumor
+m.10084T>C,post-chemotherapy lymphocytes
+m.10086A>G,post-chemotherapy lymphocytes
+m.10097A>G,post-chemotherapy lymphocytes
+m.10158T>C,MNGIE tissues
+m.10160C>T,colon tumor
+m.10176G>A,pancreatic cancer cell line
+m.10181C>T,thyroid tumor
+m.10197G>C,thyroid tumor
+m.10221T>C,MNGIE tissues
+m.10269C>T,thyroid tumor
+m.10272C>T,thyroid tumor
+m.10290G>A,endometrial tumor
+m.10320G>A,thyroid tumor
+m.10321T>C,bladder tumor
+m.10363T>C,"adenocarcinoma, lung cancer"
+m.10386G>A,pituitary oncocytoma
+m.10398A>G,"various tumors, post-chemotherapy lymphocytes"
+m.10400C>T,post-chemotherapy lymphocytes
+m.10407G>A,breast tumor
+m.10432A>G,MNGIE fibroblasts
+m.10463T>C,"endometrium tumor, post-chemotherapy lymphocytes"
+m.10495T>C,normal tissues
+m.10550A>G,endometrium control tissue
+m.10551T>C,endometrium tumor
+m.10563T>C,colorectal tumor
+m.10591T>C,colonic crypts
+m.10608A>G,endometrial tumor
+m.10639A>G,thyroid tumor
+m.10640T>C,endometrium tumor
+m.10646G>C,pituitary oncocytoma
+m.10657T>C,breast tumor
+m.10691C>G,thyroid tumor
+m.10695G>A,head/neck tumor
+m.10715C>T,pancreatic cancer cell line
+m.10792A>G,bladder tumor
+m.10793C>T,"thyroid tumor, bladder tumor"
+m.10806G>A,various tumors
+m.10822C>T,"bladder tumor, head/neck tumor"
+m.10844A>C,endometrial tumor
+m.10914G>A,colon tumor
+m.10952C>C,oncocytoma
+m.10970T>C,pancreatic cancer cell line
+m.10978A>G,bladder tumor
+m.11009T>C,pancreatic cancer cell line
+m.11016G>A,thyroid tumor
+m.11038del,"thyroid, prostate tumors, oncocytoma"
+m.11040T>C,breast tumor
+m.11065A>G,bladder tumor
+m.11090A>T,pituitary adenoma
+m.11100A>G,colonic crypts
+m.11126G>A,papillary thyroid carcinoma
+m.11150G>A,head/neck tumor
+m.11152T>C,pancreatic cancer cell line
+m.11237C>C,pituitary oncocytoma
+m.11315C>T,pituitary adenoma
+m.11324T>C,MNGIE fibroblasts
+m.11332C>T,thyroid tumor
+m.11390G>A,thyroid carcinoma  (NI-EFVPTC)
+m.11409C>T,"adenocarcinoma, lung cancer"
+m.11475G>A,oncocytomas
+m.11518G>A,bladder tumor
+m.11534T>C,endometrial tumor
+m.11621del,head/neck tumor
+m.11674C>T,"pancreatic cancer cell line, prostate tumor"
+m.11703T>C,pancreatic cancer cell line
+m.11742G>A,kidney angiomyolipoma
+m.11770T>C,colonic crypts
+m.11781T>C,"pancreatic cancer cell line, MNGIE fibroblasts"
+m.11794T>C,oral cancer
+m.11840C>T,thyroid tumor
+m.11872C>C,"pituitary oncocytoma, various tumors"
+m.11874C>C,endometrial and ovarian tumors
+m.11900G>A,breast tumor
+m.11947A>G,prostate tumor
+m.11974A>G,pancreatic cancer cell line
+m.11984T>C,borderline ovarian tumor / peritoneal implants
+m.12049C>T,bladder tumor
+m.12196C>T,"acute leukemia platelets, leukocytes & bone marrow"
+m.12220A>G,aging liver & heart
+m.12228T>C,thyroid carcinoma  (NI-EFVPTC)
+m.12233del,control colon tissue
+m.12236G>A,thyroid tumor
+m.12258C>G,endometrium tumor
+m.12278T>C,ovary tumor
+m.12300G>A,lung-carcinoma cybrid
+m.12301G>A,"bone marrow, whole blood, platelets, colonic mucosa, granulocytes"
+m.12308A>G,"endometrium control tissue, lung tumor, prostate tumor"
+m.12310A>G,MNGIE fibroblasts
+m.12334G>A,"skeletal muscle - myopathy, EXIT"
+m.12338T>C,colon cancer
+m.12344T>A,breast tumor
+m.12345G>A,lung tumor
+m.12372G>A,prostate tumor
+m.12384T>T,oncocytoma
+m.12390C>C,"colonic crypts, omcocytoma"
+m.12390del,various tumors
+m.12414T>C,"pancreatic cancer cell line, prostate tumor"
+m.12425A>A,"colorectal tumor, normal tissues, endometrial and ovarian tumors"
+m.12425del,"pituitary oncocytoma, normal tissues"
+m.12439T>C,endometrial tumor
+m.12448T>C,colonic mucosa
+m.12519T>C,bladder tumor
+m.12561G>A,pancreatic cancer cell line
+m.12569T>C,thyroid carcinoma  (NI-EFVPTC)
+m.12581T>C,colon tumor
+m.12705C>T,prostate tumor
+m.12717C>T,pancreatic cancer cell line
+m.12731T>C,colonic mucosa
+m.12778G>A,pituitary oncocytoma
+m.12813C>A,"adenocarcinoma, lung cancer"
+m.12918C>T,thyroid tumor
+m.12936A>G,glioblastoma
+m.12940G>A,breast tumor
+m.12954T>C,pancreatic cancer cell line
+m.12967A>C,thyroid tumor
+m.12991G>A,colonic mucosa
+m.13083A>A,pituitary oncocytoma
+m.13103G>A,"squamous cell carcinoma, lung cancer, breast tumor"
+m.13124T>C,glioblastoma
+m.13132del,various tumors
+m.13178G>A,head/neck tumor
+m.13237del,colonic mucosa
+m.13274T>C,normal tissues
+m.13333G>A,breast tumor
+m.13366G>A,"head/neck tumor, adenocarcinoma, colon cancer"
+m.13493T>C,oncocytoma
+m.13500T>C,pancreatic cancer cell line
+m.13514A>G,papillary thyroid carcinoma
+m.13537del,various tumors
+m.13540T>C,head/neck tumor
+m.13708G>A,"acute leukemia platelets, leukocytes & bone marrow, breast tumor"
+m.13711G>A,normal tissues
+m.13714G>A,head/neck tumor
+m.13718G>A,endometrial tumor
+m.13879T>C,MNGIE fibroblasts
+m.13889G>A,head/neck tumor
+m.13943C>T,thyroid tumor
+m.13994T>C,endometrial and ovarian tumors
+m.14050T>C,endometrial tumor
+m.14053A>G,prostate tumor
+m.14080G>G,pituitary oncocytoma
+m.14137C>T,colonic mucosa
+m.14138T>C,colon cancer
+m.14159C>A,various tumors
+m.14166T>C,MNGIE fibroblasts
+m.14167C>T,colonic mucosa
+m.14182T>A,colonic mucosa
+m.14248C>C,Oncocytic tumor
+m.14279G>A,endometrial tumor
+m.14417A>G,papillary thyroid carcinoma
+m.14419C>T,colonic mucosa
+m.14491C>T,pituitary oncocytoma
+m.14498T>A,thyroid tumor
+m.14510del,"adenocarcinoma, colon cancer"
+m.14552A>G,pancreatic cancer cell line
+m.14560G>T,thyroid tumor
+m.14603G>A,pancreatic cancer cell line xenograft
+m.14620C>T,glioblastoma
+m.14650C>T,pancreatic cancer cell line
+m.14687A>G,mitochondrial myopathy w respiratory failure
+m.14766C>T,post-chemotherapy lymphocytes
+m.14775T>C,LAM abdominal tumor
+m.14798T>C,glioblastoma
+m.14815C>T,endometrial tumor
+m.14846G>A,skeletal muscle - myopathy
+m.14866C>T,pancreatic cancer cell line
+m.14869G>A,breast tumor
+m.14880T>A,MNGIE fibroblasts
+m.14920C>T,colonic crypts
+m.14963G>A,colonic crypts
+m.14985G>A,colorectal tumor
+m.15013A>G,pituitary adenoma
+m.15084G>A,"colonic crypts, skeletal myopathic muscle"
+m.15168G>A,skeletal muscle - myopathy
+m.15172G>A,endometrial tumor
+m.15179G>A,thyroid tumor
+m.15182A>G,thyroid tumor
+m.15220A>A,borderline ovarian tumor / peritoneal implants
+m.15246G>A,colonic mucosa
+m.15247C>T,endometrial and ovarian tumors
+m.15280C>T,thyroid tumor
+m.15301G>A,tumor
+m.15312T>G,thyroid tumor
+m.15449T>C,borderline ovarian tumor / peritoneal implants
+m.15531del,breast tumor
+m.15535C>C,breast tumor
+m.15535C>G,breast tumor
+m.15536A>G,breast tumor
+m.15537C>A,breast tumor
+m.15538C>T,breast tumor
+m.15539C>C,breast tumor
+m.15540C>C,colonic crypts
+m.15541T>A,breast tumor
+m.15541T>C,breast tumor
+m.15541del,breast tumor
+m.15546A>C,breast tumor
+m.15547del,breast tumor
+m.15548A>A,breast tumor
+m.15548A>G,breast tumor
+m.15550del,breast tumor
+m.15550C>T,breast tumor
+m.15553G>A,breast tumor
+m.15554C>A,breast tumor
+m.15555C>T,renal cell carcinoma
+m.15556C>G,breast tumor
+m.15556C>T,breast tumor
+m.15558A>C,breast tumor
+m.15558A>G,breast tumor
+m.15559A>T,breast tumor
+m.15560T>T,breast tumor
+m.15561G>T,breast tumor
+m.15562A>A,breast tumor
+m.15562del,breast tumor
+m.15563T>A,breast tumor
+m.15563T>T,breast tumor
+m.15564A>C,breast tumor
+m.15564A>G,breast tumor
+m.15565T>T,breast tumor
+m.15568C>T,breast tumor
+m.15569del,breast tumor
+m.15569C>T,breast tumor
+m.15570T>C,borderline ovarian tumor / peritoneal implants
+m.15571A>G,breast tumor
+m.15572T>C,colorectal tumor
+m.15572T>G,breast tumor
+m.15573T>C,endometrial and ovarian tumors
+m.15574C>G,breast tumor
+m.15574C>T,breast tumor
+m.15577C>A,breast tumor
+m.15577del,breast tumor
+m.15580C>C,breast tumor
+m.15580C>T,breast tumor
+m.15581A>G,breast tumor
+m.15586del,breast tumor
+m.15586T>T,breast tumor
+m.15588T>G,breast tumor
+m.15588T>T,breast tumor
+m.15588T>T,breast tumor
+m.15589C>A,breast tumor
+m.15590C>A,breast tumor
+m.15591del,breast tumor
+m.15592A>A,breast tumor
+m.15592del,breast tumor
+m.15592A>G,breast tumor
+m.15595C>T,breast tumor
+m.15596G>A,breast tumor
+m.15601T>A,breast tumor
+m.15602A>G,breast tumor
+m.15604C>T,breast tumor
+m.15607A>G,breast tumor
+m.15608C>A,breast tumor
+m.15608C>G,breast tumor
+m.15609T>A,breast tumor
+m.15612G>G,breast tumor
+m.15613A>A,breast tumor
+m.15613A>G,breast tumor
+m.15614G>A,breast tumor
+m.15616del,breast tumor
+m.15616C>G,breast tumor
+m.15619C>A,breast tumor
+m.15620C>G,breast tumor
+m.15621T>G,breast tumor
+m.15622T>G,breast tumor
+m.15628A>C,breast tumor
+m.15629T>C,breast tumor
+m.15629T>G,breast tumor
+m.15630T>G,breast tumor
+m.15631A>A,breast tumor
+m.15631A>G,breast tumor
+m.15636C>T,breast tumor
+m.15637C>G,breast tumor
+m.15637C>T,breast tumor
+m.15640C>T,breast tumor
+m.15641C>G,breast tumor
+m.15641C>T,breast tumor
+m.15643C>T,breast tumor
+m.15646C>T,"pancreatic cancer cell line, breast tumor"
+m.15647C>A,breast tumor
+m.15653A>G,breast tumor
+m.15654T>C,breast tumor
+m.15655A>C,breast tumor
+m.15657del,breast tumor
+m.15658C>A,breast tumor
+m.15659C>G,breast tumor
+m.15660C>C,breast tumor
+m.15661del,breast tumor
+m.15661C>G,breast tumor
+m.15662del,breast tumor
+m.15662A>G,breast tumor
+m.15663del,breast tumor
+m.15663T>T,breast tumor
+m.15664C>A,breast tumor
+m.15664C>C,breast tumor
+m.15664C>T,breast tumor
+m.15666del,breast tumor
+m.15667C>T,breast tumor
+m.15668del,breast tumor
+m.15669A>A,breast tumor
+m.15669A>T,breast tumor
+m.15670T>C,breast tumor
+m.15670del,breast tumor
+m.15670T>G,breast tumor
+m.15671A>C,breast tumor
+m.15672T>C,breast tumor
+m.15672T>T,breast tumor
+m.15674T>C,"breast tumor, thyroid adenoma"
+m.15676C>T,breast tumor
+m.15679A>C,breast tumor
+m.15682A>G,breast tumor
+m.15688C>T,breast tumor
+m.15689A>T,breast tumor
+m.15693T>C,breast tumor
+m.15695T>A,breast tumor
+m.15697T>A,breast tumor
+m.15697T>C,breast tumor
+m.15698C>G,breast tumor
+m.15700C>T,breast tumor
+m.15703A>T,breast tumor
+m.15704C>A,breast tumor
+m.15704C>T,breast tumor
+m.15708G>A,breast tumor
+m.15709C>A,breast tumor
+m.15709C>T,breast tumor
+m.15714C>A,breast tumor
+m.15714del,breast tumor
+m.15716C>A,breast tumor
+m.15716C>T,breast tumor
+m.15718T>C,breast tumor
+m.15718T>T,breast tumor
+m.15719T>C,breast tumor
+m.15720del,breast tumor
+m.15721T>C,breast tumor
+m.15723G>G,breast tumor
+m.15725C>G,breast tumor
+m.15726T>C,breast tumor
+m.15726del,breast tumor
+m.15729T>C,thyroid carcinoma  (NI-EFVPTC)
+m.15729T>G,breast tumor
+m.15729T>T,breast tumor
+m.15730A>T,breast tumor
+m.15731G>G,breast tumor
+m.15732C>C,breast tumor
+m.15732C>G,breast tumor
+m.15732C>T,breast tumor
+m.15734G>A,breast tumor
+m.15734del,breast tumor
+m.15737del,breast tumor
+m.15738A>G,breast tumor
+m.15740del,breast tumor
+m.15741T>G,breast tumor
+m.15742C>A,breast tumor
+m.15743C>T,breast tumor
+m.15744T>A,breast tumor
+m.15744T>T,breast tumor
+m.15745C>A,breast tumor
+m.15746A>C,breast tumor
+m.15748T>C,breast tumor
+m.15749C>T,breast tumor
+m.15750T>A,breast tumor
+m.15751A>T,breast tumor
+m.15752A>G,breast tumor
+m.15754C>A,breast tumor
+m.15754C>T,breast tumor
+m.15755T>C,breast tumor
+m.15756G>A,colonic crypts
+m.15760C>G,breast tumor
+m.15761G>A,ovarian carcinoma
+m.15763A>G,breast tumor
+m.15766A>G,breast tumor
+m.15767C>A,breast tumor
+m.15767C>T,"head/neck tumor, breast tumor"
+m.15769A>G,breast tumor
+m.15773del,breast tumor
+m.15774T>A,breast tumor
+m.15777G>G,breast tumor
+m.15778C>A,breast tumor
+m.15778del,breast tumor
+m.15779T>C,breast tumor
+m.15779T>G,breast tumor
+m.15781C>C,breast tumor
+m.15781C>G,breast tumor
+m.15782C>T,breast tumor
+m.15784T>C,"pancreatic cancer cell line, breast tumor"
+m.15784T>G,breast tumor
+m.15784T>T,breast tumor
+m.15785T>G,breast tumor
+m.15786T>G,breast tumor
+m.15787del,breast tumor
+m.15787T>G,breast tumor
+m.15789C>A,breast tumor
+m.15789C>T,breast tumor
+m.15790C>T,breast tumor
+m.15792T>C,breast tumor
+m.15796T>A,breast tumor
+m.15797G>A,breast tumor
+m.15804T>A,breast tumor
+m.15807C>T,breast tumor
+m.15808A>G,breast tumor
+m.15808A>T,breast tumor
+m.15811C>G,breast tumor
+m.15811C>T,breast tumor
+m.15812del,breast tumor
+m.15814A>A,breast tumor
+m.15814del,breast tumor
+m.15814A>T,breast tumor
+m.15815C>A,breast tumor
+m.15815C>G,breast tumor
+m.15816T>T,breast tumor
+m.15820C>A,breast tumor
+m.15824A>G,breast tumor
+m.15826A>T,breast tumor
+m.15828C>T,breast tumor
+m.15829A>G,breast tumor
+m.15830A>G,breast tumor
+m.15831T>C,MNGIE fibroblasts / endometrial tumor
+m.15832C>T,breast tumor
+m.15834T>G,breast tumor
+m.15835A>T,breast tumor
+m.15836A>C,breast tumor
+m.15836A>T,breast tumor
+m.15838C>T,breast tumor
+m.15839C>C,breast tumor
+m.15839C>G,breast tumor
+m.15839C>T,breast tumor
+m.15841A>T,breast tumor
+m.15842del,breast tumor
+m.15842A>T,breast tumor
+m.15844A>C,breast tumor
+m.15849C>A,breast tumor
+m.15849C>T,breast tumor
+m.15884G>C,pancreatic cancer cell line
+m.15885C>T,post-chemotherapy lymphocytes
+m.15907A>G,post-chemotherapy lymphocytes
+m.15924A>G,post-chemotherapy lymphocytes
+m.15928G>A,post-chemotherapy lymphocytes
+m.15956T>C,MNGIE tissues
+m.15983T>C,pancreatic cancer cell line xenograft
+m.15984T>C,colonic mucosa
+m.15995G>A,endometrial tumor
+m.16028T>C,myocyte
+m.16029T>C,myocyte
+m.16033G>A,myocyte
+m.16034G>A,"ovarian tumor, myocyte, normal tissues"
+m.16035G>A,"myocyte, normal tissues"
+m.16036G>A,"myocyte, normal tissues"
+m.16043A>G,MNGIE tissues
+m.16049G>A,"myocyte, normal tissues"
+m.16053del,myocyte
+m.16054A>G,myocyte
+m.16059A>T,colonic mucosa
+m.16069C>T,colonic mucosa
+m.16070A>G,colonic mucosa
+m.16071C>T,colonic mucosa
+m.16093T>C,"breast & prostate tumors, normal tissues"
+m.16104C>T,colonic mucosa
+m.16111C>T,"colonic crypts, colonic mucosa, prostate tumor"
+m.16114C>T,colonic mucosa
+m.16125G>T,colonic mucosa
+m.16126T>C,"glioblastoma, colonic mucosa, normal tissues"
+m.16134C>T,glioblastoma
+m.16141A>G,breast tumor
+m.16148C>T,aging brains
+m.16156G>A,various tumors
+m.16172T>C,"MNGIE tissues, colonic mucosa, head/neck tumor back-mutation"
+m.16182A>C,prostate tumor
+m.16183A>C,"lung tumor back-mutation, prostate tumor, colon tumor"
+m.16183del,colonic crypts
+m.16183A>G,prostate tumor
+m.16184C>T,colonic mucosa
+m.16187C>T,lung tumor
+m.16188C>C,hair
+m.16189T>C,"prostate tumor,normal buccal swab"
+m.16189T>T,bladder tumor
+m.16192C>A,colonic mucosa
+m.16192C>T,colonic mucosa
+m.16193C>C,"colonic mucosa, ovarian & prostate tumors, normal buccal swabs"
+m.16193C>T,ovarian tumor
+m.16204G>A,colonic mucosa
+m.16205C>T,normal buccal swab
+m.16216A>C,colonic mucosa
+m.16217T>C,"prostate tumor, colonic mucosa"
+m.16218C>T,ovarian tumor
+m.16223C>T,"colonic mucosa, tumors"
+m.16232C>A,prostate tumor
+m.16240A>G,endometrial tumor
+m.16244G>A,colonic mucosa
+m.16247A>G,MNGIE fibroblasts
+m.16248C>T,ovarian tumor
+m.16249T>C,prostate tumor
+m.16251C>T,colonic mucosa
+m.16254A>T,colonic mucosa
+m.16260C>T,gastric carcinoma
+m.16265A>C,bladder tumor
+m.16265A>G,colonic mucosa
+m.16274G>A,prostate tumor
+m.16278C>T,"ovarian control tissue, colon tumor"
+m.16290C>T,breast tumor
+m.16291C>T,normal tissues
+m.16292C>T,"breast, ovarian, head/neck tumor"
+m.16293A>G,glioblastoma
+m.16298T>C,prostate tumor
+m.16300A>G,head/neck tumor
+m.16304T>C,"esophageal, breast & prostate tumors"
+m.16309A>G,normal buccal swab
+m.16311T>C,"colonic mucosa, prostate tumor"
+m.16318A>G,colonic mucosa
+m.16324T>C,esophageal cancer
+m.16327C>T,colonic mucosa
+m.16352T>C,MNGIE fibroblasts
+m.16355C>T,"normal tissues, various tumors"
+m.16356T>C,glioblastoma
+m.16357T>C,hair
+m.16365C>T,ovarian carcinoma
+m.16389G>T,colonic mucosa
+m.16390G>A,"breast, ovarian tumor"
+m.16391G>A,ovarian tumor
+m.16394C>A,colonic mucosa
+m.16399A>G,various tumors
+m.16403C>T,prostate tumor
+m.16426C>A,various tumors
+m.16438G>A,gastric carcinoma
+m.16459C>T,prostate tumor
+m.16465C>T,ovarian tumor
+m.16474G>C,prostate tumor
+m.16519T>C,"glioblastoma, gastric, lung, ovarian, prostate tumors"
+m.16527C>T,pancreatic cancer cell line
+m.16532A>T,bladder tumor
+m.16537C>T,pancreatic cancer cell line

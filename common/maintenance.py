@@ -1,0 +1,67 @@
+"""Housekeeping run from the app at most once an hour: old RingMap and SmithHunter jobs (ANNOT_JOB_RETENTION_DAYS,
+default 30 days after they finish) and MitoPhylo hand-off files (24 h). Session temp dirs are
+pruned by common.files; RQ results expire in Redis by themselves."""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import time
+from pathlib import Path
+
+STAMP = Path(os.getenv("ANNOT_DATA_DIR", "/app/data/ringmap")) / ".last_cleanup"
+
+
+def run(force: bool = False) -> dict:
+    now = time.time()
+    try:
+        if not force and STAMP.exists() and now - STAMP.stat().st_mtime < 3600:
+            return {}
+        STAMP.parent.mkdir(parents=True, exist_ok=True)
+        STAMP.touch()
+    except OSError:
+        return {}
+    removed = {"ringmap_jobs": 0, "handoff": 0}
+    days = float(os.getenv("ANNOT_JOB_RETENTION_DAYS", "30"))
+    jobs_dir = STAMP.parent / "jobs"
+    if days > 0 and jobs_dir.is_dir():
+        for d in jobs_dir.iterdir():
+            st = d / "status.json"
+            try:
+                s = json.loads(st.read_text()) if st.exists() else {}
+                end = s.get("finished") or (st.stat().st_mtime if st.exists() else d.stat().st_mtime)
+                if s.get("state") in ("queued", "running"):
+                    continue
+                if now - end > days * 86400:
+                    shutil.rmtree(d, ignore_errors=True)
+                    removed["ringmap_jobs"] += 1
+            except (OSError, ValueError):
+                continue
+    sh_dir = Path(os.getenv("SMITH_DATA_DIR", "/app/data/smithhunter")) / "jobs"
+    removed["smithhunter_jobs"] = 0
+    if days > 0 and sh_dir.is_dir():
+        for d in sh_dir.iterdir():
+            st = d / "status.json"
+            try:
+                s = json.loads(st.read_text()) if st.exists() else {}
+                end = s.get("finished") or (st.stat().st_mtime if st.exists() else d.stat().st_mtime)
+                if d.is_dir() and s.get("state") not in ("queued", "running") and now - end > days * 86400:
+                    shutil.rmtree(d, ignore_errors=True)
+                    removed["smithhunter_jobs"] += 1
+            except (OSError, ValueError):
+                continue
+    try:                                         # results of background page analyses (common.bg)
+        from common import bg
+        removed["bg_jobs"] = bg.cleanup()
+    except Exception:
+        pass
+    handoff = Path(os.getenv("MITOPHYLO_HANDOFF", "/handoff/mitophylo"))
+    if handoff.is_dir():
+        for p in handoff.glob("*.gb"):
+            try:
+                if now - p.stat().st_mtime > 86400:
+                    p.unlink()
+                    removed["handoff"] += 1
+            except OSError:
+                pass
+    return removed

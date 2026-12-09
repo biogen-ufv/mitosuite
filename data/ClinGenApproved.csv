@@ -1,0 +1,1438 @@
+mutation,Index,Calc ClinGen Pathogenicity
+m.64C>T,BA1.001,Benign
+m.73A>G,BA1.002,Benign
+m.93A>G,BA1.003,Benign
+m.143G>A,BA1.004,Benign
+m.151C>T,BA1.005,Benign
+m.152T>C,BA1.006,Benign
+m.153A>G,BA1.007,Benign
+m.182C>T,BA1.008,Benign
+m.185G>A,BA1.009,Benign
+m.185G>T,BA1.010,Benign
+m.186C>A,BA1.011,Benign
+m.188A>G,BA1.012,Benign
+m.189A>C,BA1.013,Benign
+m.189A>G,BA1.014,Benign
+m.194C>T,BA1.015,Benign
+m.198C>T,BA1.016,Benign
+m.199T>C,BA1.017,Benign
+m.200A>G,BA1.018,Benign
+m.204T>C,BA1.019,Benign
+m.207G>A,BA1.020,Benign
+m.210A>G,BA1.021,Benign
+m.215A>G,BA1.022,Benign
+m.217T>C,BA1.023,Benign
+m.225G>A,BA1.024,Benign
+m.228G>A,BA1.025,Benign
+m.235A>G,BA1.026,Benign
+m.236T>C,BA1.027,Benign
+m.239T>C,BA1.028,Benign
+m.247G>A,BA1.029,Benign
+m.249del,BA1.030,Benign
+m.250T>C,BA1.031,Benign
+m.263A>G,BA1.032,Benign
+m.290_291del,BA1.033,Benign
+m.291del,BA1.034,Benign
+m.295C>T,BA1.035,Benign
+m.297A>G,BA1.036,Benign
+m.309_310insCCT,BA1.037,Benign
+m.309_310insCT,BA1.038,Benign
+m.309C>T,BA1.039,Benign
+m.316G>A,BA1.040,Benign
+m.325C>T,BA1.041,Benign
+m.357A>G,BA1.042,Benign
+m.456C>T,BA1.043,Benign
+m.462C>T,BA1.044,Benign
+m.477T>C,BA1.045,Benign
+m.482T>C,BA1.046,Benign
+m.489T>C,BA1.047,Benign
+m.493A>G,BA1.048,Benign
+m.497C>T,BA1.049,Benign
+m.498del,BA1.050,Benign
+m.508A>G,BA1.051,Benign
+m.513G>A,BA1.052,Benign
+m.522_523del,BA1.053,Benign
+m.523del,BA1.054,Benign
+m.522_523dup,BA1.055,Benign
+m.680T>C,BA1.056,Benign
+m.709G>A,BA1.057,Benign
+m.710T>C,BA1.058,Benign
+m.750A>G,BA1.059,Benign
+m.769G>A,BA1.060,Benign
+m.825T>A,BA1.061,Benign
+m.930G>A,BA1.062,Benign
+m.1018G>A,BA1.063,Benign
+m.1048C>T,BA1.064,Benign
+m.1189T>C,BA1.065,Benign
+m.1243T>C,BA1.066,Benign
+m.1438A>G,BA1.067,Benign
+m.1442G>A,BA1.068,Benign
+m.1598G>A,BA1.069,Benign
+m.1700T>C,BA1.070,Benign
+m.1706C>T,BA1.071,Benign
+m.1719G>A,BA1.072,Benign
+m.1721C>T,BA1.073,Benign
+m.1736A>G,BA1.074,Benign
+m.1738T>C,BA1.075,Benign
+m.1811A>G,BA1.076,Benign
+m.1822T>C,BA1.077,Benign
+m.1888G>A,BA1.078,Benign
+m.2232dup,BA1.079,Benign
+m.2245A>G,BA1.080,Benign
+m.2332C>T,BA1.081,Benign
+m.2358A>G,BA1.082,Benign
+m.2395del,BA1.083,Benign
+m.2416T>C,BA1.084,Benign
+m.2706A>G,BA1.085,Benign
+m.2758G>A,BA1.086,Benign
+m.2768A>G,BA1.087,Benign
+m.2789C>T,BA1.088,Benign
+m.2885T>C,BA1.089,Benign
+m.3197T>C,BA1.090,Benign
+m.3200T>A,BA1.091,Benign
+m.3438G>A,BA1.092,Benign
+m.3450C>T,BA1.093,Benign
+m.3480A>G,BA1.094,Benign
+m.3505A>G,BA1.095,Benign
+m.3516C>A,BA1.096,Benign
+m.3537A>G,BA1.097,Benign
+m.3547A>G,BA1.098,Benign
+m.3594C>T,BA1.099,Benign
+m.3666G>A,BA1.100,Benign
+m.3693G>A,BA1.101,Benign
+m.3705G>A,BA1.102,Benign
+m.3720A>G,BA1.103,Benign
+m.3756A>G,BA1.104,Benign
+m.3915G>A,BA1.105,Benign
+m.3918G>A,BA1.106,Benign
+m.3970C>T,BA1.107,Benign
+m.3992C>T,BA1.108,Benign
+m.4024A>G,BA1.109,Benign
+m.4048G>A,BA1.110,Benign
+m.4071C>T,BA1.111,Benign
+m.4086C>T,BA1.112,Benign
+m.4104A>G,BA1.113,Benign
+m.4122A>G,BA1.114,Benign
+m.4123A>G,BA1.115,Benign
+m.4158A>G,BA1.116,Benign
+m.4164A>G,BA1.117,Benign
+m.4218T>C,BA1.118,Benign
+m.4232T>C,BA1.119,Benign
+m.4248T>C,BA1.120,Benign
+m.4312C>T,BA1.121,Benign
+m.4370T>C,BA1.122,Benign
+m.4529A>T,BA1.123,Benign
+m.4561T>C,BA1.124,Benign
+m.4586T>C,BA1.125,Benign
+m.4646T>C,BA1.126,Benign
+m.4715A>G,BA1.127,Benign
+m.4727A>G,BA1.128,Benign
+m.4732A>G,BA1.129,Benign
+m.4767A>G,BA1.130,Benign
+m.4769A>G,BA1.131,Benign
+m.4793A>G,BA1.132,Benign
+m.4820G>A,BA1.133,Benign
+m.4823T>C,BA1.134,Benign
+m.4824A>G,BA1.135,Benign
+m.4850C>T,BA1.136,Benign
+m.4977T>C,BA1.137,Benign
+m.5004T>C,BA1.138,Benign
+m.5027C>T,BA1.139,Benign
+m.5036A>G,BA1.140,Benign
+m.5046G>A,BA1.141,Benign
+m.5108T>C,BA1.142,Benign
+m.5147G>A,BA1.143,Benign
+m.5231G>A,BA1.144,Benign
+m.5262G>A,BA1.145,Benign
+m.5285A>G,BA1.146,Benign
+m.5331C>A,BA1.147,Benign
+m.5351A>G,BA1.148,Benign
+m.5390A>G,BA1.149,Benign
+m.5393T>C,BA1.150,Benign
+m.5417G>A,BA1.151,Benign
+m.5426T>C,BA1.152,Benign
+m.5442T>C,BA1.153,Benign
+m.5465T>C,BA1.154,Benign
+m.5471G>A,BA1.155,Benign
+m.5495T>C,BA1.156,Benign
+m.5581A>G,BA1.157,Benign
+m.5603C>T,BA1.158,Benign
+m.5656A>G,BA1.159,Benign
+m.5773G>A,BA1.160,Benign
+m.5899dup,BA1.161,Benign
+m.5951A>G,BA1.162,Benign
+m.5999T>C,BA1.163,Benign
+m.6026G>A,BA1.164,Benign
+m.6045C>T,BA1.165,Benign
+m.6047A>G,BA1.166,Benign
+m.6071T>C,BA1.167,Benign
+m.6152T>C,BA1.168,Benign
+m.6185T>C,BA1.169,Benign
+m.6221T>C,BA1.170,Benign
+m.6260G>A,BA1.171,Benign
+m.6371C>T,BA1.172,Benign
+m.6392T>C,BA1.173,Benign
+m.6455C>T,BA1.174,Benign
+m.6473C>T,BA1.175,Benign
+m.6548C>T,BA1.176,Benign
+m.6587C>T,BA1.177,Benign
+m.6620T>C,BA1.178,Benign
+m.6680T>C,BA1.179,Benign
+m.6713C>T,BA1.180,Benign
+m.6719T>C,BA1.181,Benign
+m.6776T>C,BA1.182,Benign
+m.6815T>C,BA1.183,Benign
+m.6827T>C,BA1.184,Benign
+m.6960C>T,BA1.185,Benign
+m.6989A>G,BA1.186,Benign
+m.7028C>T,BA1.187,Benign
+m.7055A>G,BA1.188,Benign
+m.7124A>G,BA1.189,Benign
+m.7146A>G,BA1.190,Benign
+m.7175T>C,BA1.191,Benign
+m.7196C>A,BA1.192,Benign
+m.7256C>T,BA1.193,Benign
+m.7274C>T,BA1.194,Benign
+m.7337G>A,BA1.195,Benign
+m.7389T>C,BA1.196,Benign
+m.7424A>G,BA1.197,Benign
+m.7476C>T,BA1.198,Benign
+m.7521G>A,BA1.199,Benign
+m.7624T>A,BA1.200,Benign
+m.7684T>C,BA1.201,Benign
+m.7768A>G,BA1.202,Benign
+m.7771A>G,BA1.203,Benign
+m.7789G>A,BA1.204,Benign
+m.7819C>A,BA1.205,Benign
+m.7853G>A,BA1.206,Benign
+m.7867C>T,BA1.207,Benign
+m.8027G>A,BA1.208,Benign
+m.8080C>T,BA1.209,Benign
+m.8113C>A,BA1.210,Benign
+m.8152G>A,BA1.211,Benign
+m.8206G>A,BA1.212,Benign
+m.8248A>G,BA1.213,Benign
+m.8251G>A,BA1.214,Benign
+m.8269G>A,BA1.215,Benign
+m.8280_8288del,BA1.216,Benign
+m.8281_8288del,BA1.217,Benign
+m.8281_8289del,BA1.218,Benign
+m.8387G>A,BA1.219,Benign
+m.8428C>T,BA1.220,Benign
+m.8468C>T,BA1.221,Benign
+m.8473T>C,BA1.222,Benign
+m.8557G>A,BA1.223,Benign
+m.8566A>G,BA1.224,Benign
+m.8584G>A,BA1.225,Benign
+m.8618T>C,BA1.226,Benign
+m.8655C>T,BA1.227,Benign
+m.8697G>A,BA1.228,Benign
+m.8701A>G,BA1.229,Benign
+m.8790G>A,BA1.230,Benign
+m.8860A>G,BA1.231,Benign
+m.8875T>C,BA1.232,Benign
+m.8994G>A,BA1.233,Benign
+m.9042C>T,BA1.234,Benign
+m.9053G>A,BA1.235,Benign
+m.9072A>G,BA1.236,Benign
+m.9123G>A,BA1.237,Benign
+m.9221A>G,BA1.238,Benign
+m.9254A>G,BA1.239,Benign
+m.9347A>G,BA1.240,Benign
+m.9380G>A,BA1.241,Benign
+m.9449C>T,BA1.242,Benign
+m.9477G>A,BA1.243,Benign
+m.9540T>C,BA1.244,Benign
+m.9545A>G,BA1.245,Benign
+m.9548G>A,BA1.246,Benign
+m.9554G>A,BA1.247,Benign
+m.9682T>C,BA1.248,Benign
+m.9698T>C,BA1.249,Benign
+m.9716T>C,BA1.250,Benign
+m.9755G>A,BA1.251,Benign
+m.9818C>T,BA1.252,Benign
+m.9824T>C,BA1.253,Benign
+m.9899T>C,BA1.254,Benign
+m.9950T>C,BA1.255,Benign
+m.10034T>C,BA1.256,Benign
+m.10115T>C,BA1.257,Benign
+m.10238T>C,BA1.258,Benign
+m.10310G>A,BA1.259,Benign
+m.10321T>C,BA1.260,Benign
+m.10373G>A,BA1.261,Benign
+m.10400C>T,BA1.262,Benign
+m.10463T>C,BA1.263,Benign
+m.10550A>G,BA1.264,Benign
+m.10586G>A,BA1.265,Benign
+m.10589G>A,BA1.266,Benign
+m.10664C>T,BA1.267,Benign
+m.10688G>A,BA1.268,Benign
+m.10810T>C,BA1.269,Benign
+m.10819A>G,BA1.270,Benign
+m.10873T>C,BA1.271,Benign
+m.10876A>G,BA1.272,Benign
+m.10915T>C,BA1.273,Benign
+m.10927T>C,BA1.274,Benign
+m.11002A>G,BA1.275,Benign
+m.11016G>A,BA1.276,Benign
+m.11176G>A,BA1.277,Benign
+m.11177C>T,BA1.278,Benign
+m.11299T>C,BA1.279,Benign
+m.11332C>T,BA1.280,Benign
+m.11377G>A,BA1.281,Benign
+m.11440G>A,BA1.282,Benign
+m.11485T>C,BA1.283,Benign
+m.11641A>G,BA1.284,Benign
+m.11665C>T,BA1.285,Benign
+m.11674C>T,BA1.286,Benign
+m.11719G>A,BA1.287,Benign
+m.11812A>G,BA1.288,Benign
+m.11899T>C,BA1.289,Benign
+m.11944T>C,BA1.290,Benign
+m.11947A>G,BA1.291,Benign
+m.11969G>A,BA1.292,Benign
+m.12007G>A,BA1.293,Benign
+m.12091T>C,BA1.294,Benign
+m.12121T>C,BA1.295,Benign
+m.12239C>T,BA1.296,Benign
+m.12358A>G,BA1.297,Benign
+m.12405C>T,BA1.298,Benign
+m.12406G>A,BA1.299,Benign
+m.12414T>C,BA1.300,Benign
+m.12501G>A,BA1.301,Benign
+m.12519T>C,BA1.302,Benign
+m.12612A>G,BA1.303,Benign
+m.12618G>A,BA1.304,Benign
+m.12633C>A,BA1.305,Benign
+m.12693A>G,BA1.306,Benign
+m.12720A>G,BA1.307,Benign
+m.12771G>A,BA1.308,Benign
+m.12810A>G,BA1.309,Benign
+m.12882C>T,BA1.310,Benign
+m.12948A>G,BA1.311,Benign
+m.13020T>C,BA1.312,Benign
+m.13105A>G,BA1.313,Benign
+m.13145G>A,BA1.314,Benign
+m.13263A>G,BA1.315,Benign
+m.13368G>A,BA1.316,Benign
+m.13485A>G,BA1.317,Benign
+m.13500T>C,BA1.318,Benign
+m.13506C>T,BA1.319,Benign
+m.13617T>C,BA1.320,Benign
+m.13650C>T,BA1.321,Benign
+m.13722A>G,BA1.322,Benign
+m.13734T>C,BA1.323,Benign
+m.13780A>G,BA1.324,Benign
+m.13789T>C,BA1.325,Benign
+m.13803A>G,BA1.326,Benign
+m.13879T>C,BA1.327,Benign
+m.13880C>A,BA1.328,Benign
+m.13886T>C,BA1.329,Benign
+m.13914C>A,BA1.330,Benign
+m.13928G>C,BA1.331,Benign
+m.13934C>T,BA1.332,Benign
+m.13958G>C,BA1.333,Benign
+m.14000T>A,BA1.334,Benign
+m.14022A>G,BA1.335,Benign
+m.14059A>G,BA1.336,Benign
+m.14133A>G,BA1.337,Benign
+m.14148A>G,BA1.338,Benign
+m.14152A>G,BA1.339,Benign
+m.14167C>T,BA1.340,Benign
+m.14178T>C,BA1.341,Benign
+m.14182T>C,BA1.342,Benign
+m.14203A>G,BA1.343,Benign
+m.14212T>C,BA1.344,Benign
+m.14233A>G,BA1.345,Benign
+m.14284C>T,BA1.346,Benign
+m.14308T>C,BA1.347,Benign
+m.14318T>C,BA1.348,Benign
+m.14365C>T,BA1.349,Benign
+m.14470T>C,BA1.350,Benign
+m.14560G>A,BA1.351,Benign
+m.14566A>G,BA1.352,Benign
+m.14569G>A,BA1.353,Benign
+m.14620C>T,BA1.354,Benign
+m.14766C>T,BA1.355,Benign
+m.14769A>G,BA1.356,Benign
+m.14793A>G,BA1.357,Benign
+m.14798T>C,BA1.358,Benign
+m.14869G>A,BA1.359,Benign
+m.14905G>A,BA1.360,Benign
+m.14911C>T,BA1.361,Benign
+m.15110G>A,BA1.362,Benign
+m.15115T>C,BA1.363,Benign
+m.15136C>T,BA1.364,Benign
+m.15204T>C,BA1.365,Benign
+m.15217G>A,BA1.366,Benign
+m.15235A>G,BA1.367,Benign
+m.15244A>G,BA1.368,Benign
+m.15311A>G,BA1.369,Benign
+m.15326A>G,BA1.370,Benign
+m.15431G>A,BA1.371,Benign
+m.15452C>A,BA1.372,Benign
+m.15466G>A,BA1.373,Benign
+m.15487A>T,BA1.374,Benign
+m.15514T>C,BA1.375,Benign
+m.15535C>T,BA1.376,Benign
+m.15607A>G,BA1.377,Benign
+m.15629T>C,BA1.378,Benign
+m.15670T>C,BA1.379,Benign
+m.15746A>G,BA1.380,Benign
+m.15758A>G,BA1.381,Benign
+m.15824A>G,BA1.382,Benign
+m.15833C>T,BA1.383,Benign
+m.15849C>T,BA1.384,Benign
+m.15884G>A,BA1.385,Benign
+m.15884G>C,BA1.386,Benign
+m.15907A>G,BA1.387,Benign
+m.15941T>C,BA1.388,Benign
+m.16069C>T,BA1.389,Benign
+m.16086T>C,BA1.390,Benign
+m.16092T>C,BA1.391,Benign
+m.16111C>T,BA1.392,Benign
+m.16114C>A,BA1.393,Benign
+m.16124T>C,BA1.394,Benign
+m.16126T>C,BA1.395,Benign
+m.16129G>C,BA1.396,Benign
+m.16140T>C,BA1.397,Benign
+m.16145G>A,BA1.398,Benign
+m.16148C>T,BA1.399,Benign
+m.16163A>G,BA1.400,Benign
+m.16168C>T,BA1.401,Benign
+m.16172T>C,BA1.402,Benign
+m.16182A>C,BA1.403,Benign
+m.16185C>T,BA1.404,Benign
+m.16186C>T,BA1.405,Benign
+m.16187C>T,BA1.406,Benign
+m.16188del,BA1.407,Benign
+m.16189_16190insGC,BA1.408,Benign
+m.16193dup,BA1.409,Benign
+m.16193C>T,BA1.410,Benign
+m.16209T>C,BA1.411,Benign
+m.16213G>A,BA1.412,Benign
+m.16222C>T,BA1.413,Benign
+m.16223C>T,BA1.414,Benign
+m.16224T>C,BA1.415,Benign
+m.16230A>G,BA1.416,Benign
+m.16231T>C,BA1.417,Benign
+m.16234C>T,BA1.418,Benign
+m.16239C>T,BA1.419,Benign
+m.16241A>G,BA1.420,Benign
+m.16243T>C,BA1.421,Benign
+m.16247A>G,BA1.422,Benign
+m.16249T>C,BA1.423,Benign
+m.16256C>T,BA1.424,Benign
+m.16260C>T,BA1.425,Benign
+m.16261C>T,BA1.426,Benign
+m.16264C>T,BA1.427,Benign
+m.16265A>C,BA1.428,Benign
+m.16266C>A,BA1.429,Benign
+m.16266C>T,BA1.430,Benign
+m.16274G>A,BA1.431,Benign
+m.16278C>T,BA1.432,Benign
+m.16290C>T,BA1.433,Benign
+m.16291C>T,BA1.434,Benign
+m.16292C>T,BA1.435,Benign
+m.16293A>G,BA1.436,Benign
+m.16294C>T,BA1.437,Benign
+m.16295C>T,BA1.438,Benign
+m.16296C>T,BA1.439,Benign
+m.16297T>C,BA1.440,Benign
+m.16304T>C,BA1.441,Benign
+m.16309A>G,BA1.442,Benign
+m.16311T>C,BA1.443,Benign
+m.16319G>A,BA1.444,Benign
+m.16320C>T,BA1.445,Benign
+m.16325T>C,BA1.446,Benign
+m.16327C>T,BA1.447,Benign
+m.16343A>G,BA1.448,Benign
+m.16354C>T,BA1.449,Benign
+m.16355C>T,BA1.450,Benign
+m.16356T>C,BA1.451,Benign
+m.16357T>C,BA1.452,Benign
+m.16360C>T,BA1.453,Benign
+m.16362T>C,BA1.454,Benign
+m.16391G>A,BA1.455,Benign
+m.16399A>G,BA1.456,Benign
+m.16482A>G,BA1.457,Benign
+m.16519T>C,BA1.458,Benign
+m.16526G>A,BA1.459,Benign
+m.16527C>T,BA1.460,Benign
+m.3348A>G,BS1.001,Likely benign
+m.3423T>A,BS1.002,Likely benign
+m.3434A>G,BS1.003,Likely benign
+m.3447A>G,BS1.004,Likely benign
+m.3591G>A,BS1.005,Likely benign
+m.3606A>G,BS1.006,Likely benign
+m.3741C>T,BS1.007,Likely benign
+m.3796A>T,BS1.008,Likely benign
+m.3816A>G,BS1.009,Likely benign
+m.3834G>A,BS1.010,Likely benign
+m.3843A>G,BS1.011,Likely benign
+m.3847T>C,BS1.012,Likely benign
+m.3849G>A,BS1.013,Likely benign
+m.3990C>T,BS1.014,Likely benign
+m.4025C>T,BS1.015,Likely benign
+m.4117T>C,BS1.016,Likely benign
+m.4553T>C,BS1.017,Likely benign
+m.4655G>A,BS1.018,Likely benign
+m.4688T>C,BS1.019,Likely benign
+m.4703T>C,BS1.020,Likely benign
+m.4745A>G,BS1.021,Likely benign
+m.5096T>C,BS1.022,Likely benign
+m.5198A>G,BS1.023,Likely benign
+m.5237G>A,BS1.024,Likely benign
+m.5263C>T,BS1.025,Likely benign
+m.5301A>G,BS1.026,Likely benign
+m.5360C>T,BS1.027,Likely benign
+m.5633C>T,BS1.028,Likely benign
+m.5711A>G,BS1.029,Likely benign
+m.5978A>G,BS1.030,Likely benign
+m.6023G>A,BS1.031,Likely benign
+m.6216T>C,BS1.032,Likely benign
+m.6221T>A,BS1.033,Likely benign
+m.6257G>A,BS1.034,Likely benign
+m.6266A>G,BS1.035,Likely benign
+m.6365T>C,BS1.036,Likely benign
+m.6413T>C,BS1.037,Likely benign
+m.6446G>A,BS1.038,Likely benign
+m.6524T>C,BS1.039,Likely benign
+m.6671T>C,BS1.040,Likely benign
+m.6734G>A,BS1.041,Likely benign
+m.6752A>G,BS1.042,Likely benign
+m.6755G>A,BS1.043,Likely benign
+m.6806A>G,BS1.044,Likely benign
+m.6905A>G,BS1.045,Likely benign
+m.6917G>A,BS1.046,Likely benign
+m.7013G>A,BS1.047,Likely benign
+m.7076A>G,BS1.048,Likely benign
+m.7385A>G,BS1.049,Likely benign
+m.7705T>C,BS1.050,Likely benign
+m.7805G>A,BS1.051,Likely benign
+m.7828A>G,BS1.052,Likely benign
+m.7861T>C,BS1.053,Likely benign
+m.7864C>T,BS1.054,Likely benign
+m.7960A>G,BS1.055,Likely benign
+m.8020G>A,BS1.056,Likely benign
+m.8137C>T,BS1.057,Likely benign
+m.8149A>G,BS1.058,Likely benign
+m.8188A>G,BS1.059,Likely benign
+m.8392G>A,BS1.060,Likely benign
+m.8410C>T,BS1.061,Likely benign
+m.8448T>C,BS1.062,Likely benign
+m.8460A>G,BS1.063,Likely benign
+m.8512A>G,BS1.064,Likely benign
+m.8616G>T,BS1.065,Likely benign
+m.8684C>T,BS1.066,Likely benign
+m.8705T>C,BS1.067,Likely benign
+m.8784A>G,BS1.068,Likely benign
+m.8818C>T,BS1.069,Likely benign
+m.8856G>A,BS1.070,Likely benign
+m.8877T>C,BS1.071,Likely benign
+m.8964C>T,BS1.072,Likely benign
+m.9066A>G,BS1.073,Likely benign
+m.9093A>G,BS1.074,Likely benign
+m.9150A>G,BS1.075,Likely benign
+m.9180A>G,BS1.076,Likely benign
+m.9266G>A,BS1.077,Likely benign
+m.9300G>A,BS1.078,Likely benign
+m.9377A>G,BS1.079,Likely benign
+m.9575G>A,BS1.080,Likely benign
+m.9667A>G,BS1.081,Likely benign
+m.9932G>A,BS1.082,Likely benign
+m.9947G>A,BS1.083,Likely benign
+m.10031T>C,BS1.084,Likely benign
+m.10070C>T,BS1.085,Likely benign
+m.10084T>C,BS1.086,Likely benign
+m.10143G>A,BS1.087,Likely benign
+m.10172G>A,BS1.088,Likely benign
+m.10320G>A,BS1.089,Likely benign
+m.10325G>A,BS1.090,Likely benign
+m.10370T>C,BS1.091,Likely benign
+m.10397A>G,BS1.092,Likely benign
+m.10499A>G,BS1.093,Likely benign
+m.10640T>C,BS1.094,Likely benign
+m.10667T>C,BS1.095,Likely benign
+m.10685G>A,BS1.096,Likely benign
+m.10792A>G,BS1.097,Likely benign
+m.10793C>T,BS1.098,Likely benign
+m.10816A>G,BS1.099,Likely benign
+m.10828T>C,BS1.100,Likely benign
+m.10834C>T,BS1.101,Likely benign
+m.10978A>G,BS1.102,Likely benign
+m.11143C>T,BS1.103,Likely benign
+m.11164A>G,BS1.104,Likely benign
+m.11172A>G,BS1.105,Likely benign
+m.11215C>T,BS1.106,Likely benign
+m.11302C>T,BS1.107,Likely benign
+m.11339T>C,BS1.108,Likely benign
+m.11437T>C,BS1.109,Likely benign
+m.11470A>G,BS1.110,Likely benign
+m.11653A>G,BS1.111,Likely benign
+m.11654A>G,BS1.112,Likely benign
+m.11840C>T,BS1.113,Likely benign
+m.12049C>T,BS1.114,Likely benign
+m.12127G>A,BS1.115,Likely benign
+m.12248A>G,BS1.116,Likely benign
+m.12346C>T,BS1.117,Likely benign
+m.12557C>T,BS1.118,Likely benign
+m.12630G>A,BS1.119,Likely benign
+m.12672A>G,BS1.120,Likely benign
+m.12879T>C,BS1.121,Likely benign
+m.12937A>G,BS1.122,Likely benign
+m.12940G>A,BS1.123,Likely benign
+m.12954T>C,BS1.124,Likely benign
+m.13101A>C,BS1.125,Likely benign
+m.13104A>G,BS1.126,Likely benign
+m.13149A>G,BS1.127,Likely benign
+m.13197C>T,BS1.128,Likely benign
+m.13254T>C,BS1.129,Likely benign
+m.13326T>C,BS1.130,Likely benign
+m.13395A>G,BS1.131,Likely benign
+m.13563A>G,BS1.132,Likely benign
+m.13626C>T,BS1.133,Likely benign
+m.13651A>G,BS1.134,Likely benign
+m.13680C>T,BS1.135,Likely benign
+m.13740T>C,BS1.136,Likely benign
+m.13827A>G,BS1.137,Likely benign
+m.13924C>T,BS1.138,Likely benign
+m.13965T>C,BS1.139,Likely benign
+m.13980G>A,BS1.140,Likely benign
+m.14025T>C,BS1.141,Likely benign
+m.14040G>A,BS1.142,Likely benign
+m.14110T>C,BS1.143,Likely benign
+m.14139A>G,BS1.144,Likely benign
+m.14180T>C,BS1.145,Likely benign
+m.14305G>A,BS1.146,Likely benign
+m.14323G>A,BS1.147,Likely benign
+m.14364G>A,BS1.148,Likely benign
+m.14470T>A,BS1.149,Likely benign
+m.14587A>G,BS1.150,Likely benign
+m.14755A>G,BS1.151,Likely benign
+m.14872C>T,BS1.152,Likely benign
+m.15148G>A,BS1.153,Likely benign
+m.15172G>A,BS1.154,Likely benign
+m.15226A>G,BS1.155,Likely benign
+m.15314G>A,BS1.156,Likely benign
+m.15323G>A,BS1.157,Likely benign
+m.15346G>A,BS1.158,Likely benign
+m.15454T>C,BS1.159,Likely benign
+m.15766A>G,BS1.160,Likely benign
+m.15883G>A,BS1.161,Likely benign
+m.15905T>C,BS1.162,Likely benign
+m.15978C>T,BS1.163,Likely benign
+m.64C>T,BA1.001,Benign
+m.72T>C,BA1.002,Benign
+m.73A>G,BA1.003,Benign
+m.93A>G,BA1.004,Benign
+m.143G>A,BA1.005,Benign
+m.146T>C,BA1.006,Benign
+m.150C>T,BA1.007,Benign
+m.151C>T,BA1.008,Benign
+m.152T>C,BA1.009,Benign
+m.153A>G,BA1.010,Benign
+m.182C>T,BA1.011,Benign
+m.185G>A,BA1.012,Benign
+m.185G>T,BA1.013,Benign
+m.186C>A,BA1.014,Benign
+m.188A>G,BA1.015,Benign
+m.189A>C,BA1.016,Benign
+m.189A>G,BA1.017,Benign
+m.194C>T,BA1.018,Benign
+m.195T>C,BA1.019,Benign
+m.198C>T,BA1.020,Benign
+m.199T>C,BA1.021,Benign
+m.200A>G,BA1.022,Benign
+m.204T>C,BA1.023,Benign
+m.207G>A,BA1.024,Benign
+m.210A>G,BA1.025,Benign
+m.217T>C,BA1.026,Benign
+m.228G>A,BA1.027,Benign
+m.235A>G,BA1.028,Benign
+m.236T>C,BA1.029,Benign
+m.239T>C,BA1.030,Benign
+m.247G>A,BA1.031,Benign
+m.248delA,BA1.032,Benign
+m.250T>C,BA1.033,Benign
+m.263A>G,BA1.034,Benign
+m.286_287delAA,BA1.035,Benign
+m.295C>T,BA1.036,Benign
+m.297A>G,BA1.037,Benign
+m.309_310insC,BA1.038,Benign
+m.309_310insCCT,BA1.039,Benign
+m.309_310insCT,BA1.040,Benign
+m.309C>T,BA1.041,Benign
+m.310T>C,BA1.042,Benign
+m.310_311insC,BA1.043,Benign
+m.315_316insC,BA1.044,Benign
+m.316G>A,BA1.045,Benign
+m.325C>T,BA1.046,Benign
+m.357A>G,BA1.047,Benign
+m.456C>T,BA1.048,Benign
+m.462C>T,BA1.049,Benign
+m.477T>C,BA1.050,Benign
+m.489T>C,BA1.051,Benign
+m.493A>G,BA1.052,Benign
+m.494delC,BA1.053,Benign
+m.497C>T,BA1.054,Benign
+m.499G>A,BA1.055,Benign
+m.508A>G,BA1.056,Benign
+m.513G>A,BA1.057,Benign
+m.513_514insCA,BA1.058,Benign
+m.514_515delCA,BA1.059,Benign
+m.567_568insCC,BA1.060,Benign
+m.663A>G,BA1.061,Benign
+m.680T>C,BA1.062,Benign
+m.709G>A,BA1.063,Benign
+m.710T>C,BA1.064,Benign
+m.719G>A,BA1.065,Benign
+m.750A>G,BA1.066,Benign
+m.769G>A,BA1.067,Benign
+m.825T>A,BA1.068,Benign
+m.827A>G,BA1.069,Benign
+m.921T>C,BA1.070,Benign
+m.930G>A,BA1.071,Benign
+m.980T>C,BA1.072,Benign
+m.1018G>A,BA1.073,Benign
+m.1048C>T,BA1.074,Benign
+m.1189T>C,BA1.075,Benign
+m.1243T>C,BA1.076,Benign
+m.1438A>G,BA1.077,Benign
+m.1442G>A,BA1.078,Benign
+m.1473C>T,BA1.079,Benign
+m.1598G>A,BA1.080,Benign
+m.1706C>T,BA1.081,Benign
+m.1719G>A,BA1.082,Benign
+m.1721C>T,BA1.083,Benign
+m.1736A>G,BA1.084,Benign
+m.1738T>C,BA1.085,Benign
+m.1811A>G,BA1.086,Benign
+m.1822T>C,BA1.087,Benign
+m.1888G>A,BA1.088,Benign
+m.2232_2233insA,BA1.089,Benign
+m.2245A>G,BA1.090,Benign
+m.2332C>T,BA1.091,Benign
+m.2352T>C,BA1.092,Benign
+m.2358A>G,BA1.093,Benign
+m.2394delA,BA1.094,Benign
+m.2416T>C,BA1.095,Benign
+m.2706A>G,BA1.096,Benign
+m.2758G>A,BA1.097,Benign
+m.2768A>G,BA1.098,Benign
+m.2789C>T,BA1.099,Benign
+m.2885T>C,BA1.100,Benign
+m.3010G>A,BA1.101,Benign
+m.3027T>C,BA1.102,Benign
+m.3197T>C,BA1.103,Benign
+m.3200T>A,BA1.104,Benign
+m.3308T>C,BA1.105,Benign
+m.3394T>C,BA1.106,Benign
+m.3396T>C,BA1.107,Benign
+m.3423T>A,BA1.108,Benign
+m.3438G>A,BA1.109,Benign
+m.3450C>T,BA1.110,Benign
+m.3480A>G,BA1.111,Benign
+m.3505A>G,BA1.112,Benign
+m.3516C>A,BA1.113,Benign
+m.3537A>G,BA1.114,Benign
+m.3547A>G,BA1.115,Benign
+m.3552T>A,BA1.116,Benign
+m.3594C>T,BA1.117,Benign
+m.3606A>G,BA1.118,Benign
+m.3666G>A,BA1.119,Benign
+m.3693G>A,BA1.120,Benign
+m.3705G>A,BA1.121,Benign
+m.3756A>G,BA1.122,Benign
+m.3915G>A,BA1.123,Benign
+m.3918G>A,BA1.124,Benign
+m.3970C>T,BA1.125,Benign
+m.3992C>T,BA1.126,Benign
+m.4048G>A,BA1.127,Benign
+m.4071C>T,BA1.128,Benign
+m.4086C>T,BA1.129,Benign
+m.4104A>G,BA1.130,Benign
+m.4122A>G,BA1.131,Benign
+m.4123A>G,BA1.132,Benign
+m.4158A>G,BA1.133,Benign
+m.4164A>G,BA1.134,Benign
+m.4216T>C,BA1.135,Benign
+m.4218T>C,BA1.136,Benign
+m.4232T>C,BA1.137,Benign
+m.4248T>C,BA1.138,Benign
+m.4312C>T,BA1.139,Benign
+m.4336T>C,BA1.140,Benign
+m.4370T>C,BA1.141,Benign
+m.4491G>A,BA1.142,Benign
+m.4529A>T,BA1.143,Benign
+m.4580G>A,BA1.144,Benign
+m.4586T>C,BA1.145,Benign
+m.4646T>C,BA1.146,Benign
+m.4715A>G,BA1.147,Benign
+m.4727A>G,BA1.148,Benign
+m.4767A>G,BA1.149,Benign
+m.4769A>G,BA1.150,Benign
+m.4820G>A,BA1.151,Benign
+m.4823T>C,BA1.152,Benign
+m.4824A>G,BA1.153,Benign
+m.4833A>G,BA1.154,Benign
+m.4850C>T,BA1.155,Benign
+m.4883C>T,BA1.156,Benign
+m.4917A>G,BA1.157,Benign
+m.4977T>C,BA1.158,Benign
+m.5004T>C,BA1.159,Benign
+m.5027C>T,BA1.160,Benign
+m.5036A>G,BA1.161,Benign
+m.5046G>A,BA1.162,Benign
+m.5108T>C,BA1.163,Benign
+m.5147G>A,BA1.164,Benign
+m.5178C>A,BA1.165,Benign
+m.5231G>A,BA1.166,Benign
+m.5262G>A,BA1.167,Benign
+m.5285A>G,BA1.168,Benign
+m.5331C>A,BA1.169,Benign
+m.5351A>G,BA1.170,Benign
+m.5390A>G,BA1.171,Benign
+m.5393T>C,BA1.172,Benign
+m.5417G>A,BA1.173,Benign
+m.5426T>C,BA1.174,Benign
+m.5442T>C,BA1.175,Benign
+m.5460G>A,BA1.176,Benign
+m.5465T>C,BA1.177,Benign
+m.5471G>A,BA1.178,Benign
+m.5581A>G,BA1.179,Benign
+m.5601C>T,BA1.180,Benign
+m.5603C>T,BA1.181,Benign
+m.5655T>C,BA1.182,Benign
+m.5656A>G,BA1.183,Benign
+m.5773G>A,BA1.184,Benign
+m.5814T>C,BA1.185,Benign
+m.5899_5900insC,BA1.186,Benign
+m.5951A>G,BA1.187,Benign
+m.5999T>C,BA1.188,Benign
+m.6026G>A,BA1.189,Benign
+m.6047A>G,BA1.190,Benign
+m.6071T>C,BA1.191,Benign
+m.6150G>A,BA1.192,Benign
+m.6152T>C,BA1.193,Benign
+m.6185T>C,BA1.194,Benign
+m.6221T>C,BA1.195,Benign
+m.6253T>C,BA1.196,Benign
+m.6260G>A,BA1.197,Benign
+m.6266A>G,BA1.198,Benign
+m.6392T>C,BA1.199,Benign
+m.6455C>T,BA1.200,Benign
+m.6473C>T,BA1.201,Benign
+m.6548C>T,BA1.202,Benign
+m.6587C>T,BA1.203,Benign
+m.6620T>C,BA1.204,Benign
+m.6663A>G,BA1.205,Benign
+m.6680T>C,BA1.206,Benign
+m.6713C>T,BA1.207,Benign
+m.6719T>C,BA1.208,Benign
+m.6776T>C,BA1.209,Benign
+m.6815T>C,BA1.210,Benign
+m.6827T>C,BA1.211,Benign
+m.6962G>A,BA1.212,Benign
+m.6989A>G,BA1.213,Benign
+m.7028C>T,BA1.214,Benign
+m.7055A>G,BA1.215,Benign
+m.7124A>G,BA1.216,Benign
+m.7146A>G,BA1.217,Benign
+m.7175T>C,BA1.218,Benign
+m.7196C>A,BA1.219,Benign
+m.7256C>T,BA1.220,Benign
+m.7274C>T,BA1.221,Benign
+m.7337G>A,BA1.222,Benign
+m.7389T>C,BA1.223,Benign
+m.7424A>G,BA1.224,Benign
+m.7476C>T,BA1.225,Benign
+m.7521G>A,BA1.226,Benign
+m.7598G>A,BA1.227,Benign
+m.7624T>A,BA1.228,Benign
+m.7684T>C,BA1.229,Benign
+m.7768A>G,BA1.230,Benign
+m.7771A>G,BA1.231,Benign
+m.7789G>A,BA1.232,Benign
+m.7819C>A,BA1.233,Benign
+m.7853G>A,BA1.234,Benign
+m.7867C>T,BA1.235,Benign
+m.8027G>A,BA1.236,Benign
+m.8080C>T,BA1.237,Benign
+m.8113C>A,BA1.238,Benign
+m.8152G>A,BA1.239,Benign
+m.8206G>A,BA1.240,Benign
+m.8248A>G,BA1.241,Benign
+m.8251G>A,BA1.242,Benign
+m.8269G>A,BA1.243,Benign
+m.8271_8279delACCCCCTCT,BA1.244,Benign
+m.8281_8289delCCCCCTCTA,BA1.245,Benign
+m.8387G>A,BA1.246,Benign
+m.8414C>T,BA1.247,Benign
+m.8428C>T,BA1.248,Benign
+m.8468C>T,BA1.249,Benign
+m.8473T>C,BA1.250,Benign
+m.8527A>G,BA1.251,Benign
+m.8566A>G,BA1.252,Benign
+m.8584G>A,BA1.253,Benign
+m.8618T>C,BA1.254,Benign
+m.8655C>T,BA1.255,Benign
+m.8684C>T,BA1.256,Benign
+m.8697G>A,BA1.257,Benign
+m.8701A>G,BA1.258,Benign
+m.8790G>A,BA1.259,Benign
+m.8794C>T,BA1.260,Benign
+m.8860A>G,BA1.261,Benign
+m.8875T>C,BA1.262,Benign
+m.8932C>T,BA1.263,Benign
+m.8964C>T,BA1.264,Benign
+m.8994G>A,BA1.265,Benign
+m.9042C>T,BA1.266,Benign
+m.9053G>A,BA1.267,Benign
+m.9055G>A,BA1.268,Benign
+m.9072A>G,BA1.269,Benign
+m.9123G>A,BA1.270,Benign
+m.9221A>G,BA1.271,Benign
+m.9254A>G,BA1.272,Benign
+m.9347A>G,BA1.273,Benign
+m.9380G>A,BA1.274,Benign
+m.9438G>A,BA1.275,Benign
+m.9449C>T,BA1.276,Benign
+m.9477G>A,BA1.277,Benign
+m.9540T>C,BA1.278,Benign
+m.9545A>G,BA1.279,Benign
+m.9548G>A,BA1.280,Benign
+m.9554G>A,BA1.281,Benign
+m.9682T>C,BA1.282,Benign
+m.9698T>C,BA1.283,Benign
+m.9716T>C,BA1.284,Benign
+m.9755G>A,BA1.285,Benign
+m.9818C>T,BA1.286,Benign
+m.9824T>C,BA1.287,Benign
+m.9899T>C,BA1.288,Benign
+m.9950T>C,BA1.289,Benign
+m.10034T>C,BA1.290,Benign
+m.10086A>G,BA1.291,Benign
+m.10115T>C,BA1.292,Benign
+m.10142C>T,BA1.293,Benign
+m.10238T>C,BA1.294,Benign
+m.10310G>A,BA1.295,Benign
+m.10321T>C,BA1.296,Benign
+m.10373G>A,BA1.297,Benign
+m.10398A>G,BA1.298,Benign
+m.10400C>T,BA1.299,Benign
+m.10463T>C,BA1.300,Benign
+m.10550A>G,BA1.301,Benign
+m.10586G>A,BA1.302,Benign
+m.10589G>A,BA1.303,Benign
+m.10609T>C,BA1.304,Benign
+m.10664C>T,BA1.305,Benign
+m.10688G>A,BA1.306,Benign
+m.10810T>C,BA1.307,Benign
+m.10819A>G,BA1.308,Benign
+m.10873T>C,BA1.309,Benign
+m.10876A>G,BA1.310,Benign
+m.10915T>C,BA1.311,Benign
+m.10927T>C,BA1.312,Benign
+m.11002A>G,BA1.313,Benign
+m.11016G>A,BA1.314,Benign
+m.11176G>A,BA1.315,Benign
+m.11177C>T,BA1.316,Benign
+m.11251A>G,BA1.317,Benign
+m.11299T>C,BA1.318,Benign
+m.11332C>T,BA1.319,Benign
+m.11377G>A,BA1.320,Benign
+m.11440G>A,BA1.321,Benign
+m.11467A>G,BA1.322,Benign
+m.11641A>G,BA1.323,Benign
+m.11665C>T,BA1.324,Benign
+m.11674C>T,BA1.325,Benign
+m.11719G>A,BA1.326,Benign
+m.11812A>G,BA1.327,Benign
+m.11899T>C,BA1.328,Benign
+m.11914G>A,BA1.329,Benign
+m.11944T>C,BA1.330,Benign
+m.11947A>G,BA1.331,Benign
+m.11969G>A,BA1.332,Benign
+m.12007G>A,BA1.333,Benign
+m.12091T>C,BA1.334,Benign
+m.12121T>C,BA1.335,Benign
+m.12236G>A,BA1.336,Benign
+m.12239C>T,BA1.337,Benign
+m.12308A>G,BA1.338,Benign
+m.12358A>G,BA1.339,Benign
+m.12372G>A,BA1.340,Benign
+m.12405C>T,BA1.341,Benign
+m.12406G>A,BA1.342,Benign
+m.12414T>C,BA1.343,Benign
+m.12501G>A,BA1.344,Benign
+m.12519T>C,BA1.345,Benign
+m.12612A>G,BA1.346,Benign
+m.12618G>A,BA1.347,Benign
+m.12633C>A,BA1.348,Benign
+m.12693A>G,BA1.349,Benign
+m.12705C>T,BA1.350,Benign
+m.12720A>G,BA1.351,Benign
+m.12771G>A,BA1.352,Benign
+m.12810A>G,BA1.353,Benign
+m.12811T>C,BA1.354,Benign
+m.12882C>T,BA1.355,Benign
+m.12948A>G,BA1.356,Benign
+m.13020T>C,BA1.357,Benign
+m.13105A>G,BA1.358,Benign
+m.13145G>A,BA1.359,Benign
+m.13263A>G,BA1.360,Benign
+m.13276A>G,BA1.361,Benign
+m.13368G>A,BA1.362,Benign
+m.13485A>G,BA1.363,Benign
+m.13500T>C,BA1.364,Benign
+m.13506C>T,BA1.365,Benign
+m.13590G>A,BA1.366,Benign
+m.13617T>C,BA1.367,Benign
+m.13637A>G,BA1.368,Benign
+m.13650C>T,BA1.369,Benign
+m.13708G>A,BA1.370,Benign
+m.13734T>C,BA1.371,Benign
+m.13759G>A,BA1.372,Benign
+m.13780A>G,BA1.373,Benign
+m.13789T>C,BA1.374,Benign
+m.13803A>G,BA1.375,Benign
+m.13880C>A,BA1.376,Benign
+m.13886T>C,BA1.377,Benign
+m.13914C>A,BA1.378,Benign
+m.13928G>C,BA1.379,Benign
+m.13934C>T,BA1.380,Benign
+m.13958G>C,BA1.381,Benign
+m.13966A>G,BA1.382,Benign
+m.14000T>A,BA1.383,Benign
+m.14022A>G,BA1.384,Benign
+m.14059A>G,BA1.385,Benign
+m.14148A>G,BA1.386,Benign
+m.14152A>G,BA1.387,Benign
+m.14167C>T,BA1.388,Benign
+m.14178T>C,BA1.389,Benign
+m.14182T>C,BA1.390,Benign
+m.14203A>G,BA1.391,Benign
+m.14212T>C,BA1.392,Benign
+m.14233A>G,BA1.393,Benign
+m.14284C>T,BA1.394,Benign
+m.14308T>C,BA1.395,Benign
+m.14318T>C,BA1.396,Benign
+m.14470T>C,BA1.397,Benign
+m.14560G>A,BA1.398,Benign
+m.14566A>G,BA1.399,Benign
+m.14569G>A,BA1.400,Benign
+m.14620C>T,BA1.401,Benign
+m.14668C>T,BA1.402,Benign
+m.14766C>T,BA1.403,Benign
+m.14769A>G,BA1.404,Benign
+m.14783T>C,BA1.405,Benign
+m.14793A>G,BA1.406,Benign
+m.14798T>C,BA1.407,Benign
+m.14869G>A,BA1.408,Benign
+m.14905G>A,BA1.409,Benign
+m.14911C>T,BA1.410,Benign
+m.15043G>A,BA1.411,Benign
+m.15110G>A,BA1.412,Benign
+m.15115T>C,BA1.413,Benign
+m.15136C>T,BA1.414,Benign
+m.15204T>C,BA1.415,Benign
+m.15217G>A,BA1.416,Benign
+m.15218A>G,BA1.417,Benign
+m.15235A>G,BA1.418,Benign
+m.15236A>G,BA1.419,Benign
+m.15244A>G,BA1.420,Benign
+m.15257G>A,BA1.421,Benign
+m.15301G>A,BA1.422,Benign
+m.15311A>G,BA1.423,Benign
+m.15326A>G,BA1.424,Benign
+m.15431G>A,BA1.425,Benign
+m.15452C>A,BA1.426,Benign
+m.15466G>A,BA1.427,Benign
+m.15487A>T,BA1.428,Benign
+m.15514T>C,BA1.429,Benign
+m.15535C>T,BA1.430,Benign
+m.15607A>G,BA1.431,Benign
+m.15629T>C,BA1.432,Benign
+m.15670T>C,BA1.433,Benign
+m.15693T>C,BA1.434,Benign
+m.15746A>G,BA1.435,Benign
+m.15758A>G,BA1.436,Benign
+m.15784T>C,BA1.437,Benign
+m.15812G>A,BA1.438,Benign
+m.15824A>G,BA1.439,Benign
+m.15849C>T,BA1.440,Benign
+m.15884G>C,BA1.441,Benign
+m.15904C>T,BA1.442,Benign
+m.15924A>G,BA1.443,Benign
+m.15928G>A,BA1.444,Benign
+m.15930G>A,BA1.445,Benign
+m.15940delT,BA1.446,Benign
+m.15941T>C,BA1.447,Benign
+m.15942T>C,BA1.448,Benign
+m.15944delT,BA1.449,Benign
+m.16051A>G,BA1.450,Benign
+m.16069C>T,BA1.451,Benign
+m.16086T>C,BA1.452,Benign
+m.16092T>C,BA1.453,Benign
+m.16093T>C,BA1.454,Benign
+m.16111C>T,BA1.455,Benign
+m.16114C>A,BA1.456,Benign
+m.16124T>C,BA1.457,Benign
+m.16126T>C,BA1.458,Benign
+m.16129G>A,BA1.459,Benign
+m.16140T>C,BA1.460,Benign
+m.16145G>A,BA1.461,Benign
+m.16148C>T,BA1.462,Benign
+m.16162A>G,BA1.463,Benign
+m.16163A>G,BA1.464,Benign
+m.16168C>T,BA1.465,Benign
+m.16172T>C,BA1.466,Benign
+m.16182A>C,BA1.467,Benign
+m.16183A>C,BA1.468,Benign
+m.16184_16185delCC,BA1.469,Benign
+m.16185C>T,BA1.470,Benign
+m.16186C>T,BA1.471,Benign
+m.16187C>T,BA1.472,Benign
+m.16189T>C,BA1.473,Benign
+m.16189_16190insGC,BA1.474,Benign
+m.16192C>T,BA1.475,Benign
+m.16193C>T,BA1.476,Benign
+m.16209T>C,BA1.477,Benign
+m.16213G>A,BA1.478,Benign
+m.16217T>C,BA1.479,Benign
+m.16223C>T,BA1.480,Benign
+m.16224T>C,BA1.481,Benign
+m.16230A>G,BA1.482,Benign
+m.16231T>C,BA1.483,Benign
+m.16234C>T,BA1.484,Benign
+m.16239C>T,BA1.485,Benign
+m.16241A>G,BA1.486,Benign
+m.16243T>C,BA1.487,Benign
+m.16247A>G,BA1.488,Benign
+m.16249T>C,BA1.489,Benign
+m.16256C>T,BA1.490,Benign
+m.16260C>T,BA1.491,Benign
+m.16261C>T,BA1.492,Benign
+m.16263T>C,BA1.493,Benign
+m.16264C>T,BA1.494,Benign
+m.16265A>C,BA1.495,Benign
+m.16266C>A,BA1.496,Benign
+m.16266C>T,BA1.497,Benign
+m.16270C>T,BA1.498,Benign
+m.16274G>A,BA1.499,Benign
+m.16278C>T,BA1.500,Benign
+m.16290C>T,BA1.501,Benign
+m.16291C>T,BA1.502,Benign
+m.16292C>T,BA1.503,Benign
+m.16293A>G,BA1.504,Benign
+m.16294C>T,BA1.505,Benign
+m.16295C>T,BA1.506,Benign
+m.16296C>T,BA1.507,Benign
+m.16297T>C,BA1.508,Benign
+m.16298T>C,BA1.509,Benign
+m.16304T>C,BA1.510,Benign
+m.16309A>G,BA1.511,Benign
+m.16311T>C,BA1.512,Benign
+m.16319G>A,BA1.513,Benign
+m.16320C>T,BA1.514,Benign
+m.16325T>C,BA1.515,Benign
+m.16327C>T,BA1.516,Benign
+m.16343A>G,BA1.517,Benign
+m.16354C>T,BA1.518,Benign
+m.16355C>T,BA1.519,Benign
+m.16356T>C,BA1.520,Benign
+m.16357T>C,BA1.521,Benign
+m.16360C>T,BA1.522,Benign
+m.16362T>C,BA1.523,Benign
+m.16390G>A,BA1.524,Benign
+m.16391G>A,BA1.525,Benign
+m.16399A>G,BA1.526,Benign
+m.16482A>G,BA1.527,Benign
+m.16519T>C,BA1.528,Benign
+m.16526G>A,BA1.529,Benign
+m.16527C>T,BA1.530,Benign
+m.89T>C,BS1.001,More data needed
+m.95A>C,BS1.002,More data needed
+m.114C>T,BS1.003,More data needed
+m.183A>G,BS1.004,More data needed
+m.203G>A,BS1.005,More data needed
+m.215A>G,BS1.006,More data needed
+m.225G>A,BS1.007,More data needed
+m.226T>C,BS1.008,More data needed
+m.234A>G,BS1.009,More data needed
+m.242C>T,BS1.010,More data needed
+m.257A>G,BS1.011,More data needed
+m.282T>C,BS1.012,More data needed
+m.319T>C,BS1.013,More data needed
+m.340C>T,BS1.014,More data needed
+m.417G>A,BS1.015,More data needed
+m.418C>T,BS1.016,More data needed
+m.451_452insT,BS1.017,More data needed
+m.455_456insT,BS1.018,More data needed
+m.482T>C,BS1.019,More data needed
+m.513_514insCACA,BS1.020,More data needed
+m.513_514delGC,BS1.021,More data needed
+m.533A>G,BS1.022,More data needed
+m.573_574insC,BS1.023,More data needed
+m.593T>C,BS1.024,More data needed
+m.951G>A,BS1.025,More data needed
+m.960_961insC,BS1.026,More data needed
+m.961T>C,BS1.027,More data needed
+m.961T>G,BS1.028,More data needed
+m.1040T>C,BS1.029,More data needed
+m.1041A>G,BS1.030,More data needed
+m.1107T>C,BS1.031,More data needed
+m.1119T>C,BS1.032,More data needed
+m.1700T>C,BS1.033,More data needed
+m.1780T>C,BS1.034,More data needed
+m.2000C>T,BS1.035,More data needed
+m.2092C>T,BS1.036,More data needed
+m.2158T>C,BS1.037,More data needed
+m.2259C>T,BS1.038,More data needed
+m.2442T>C,BS1.039,More data needed
+m.3316G>A,BS1.040,Likely benign
+m.3348A>G,BS1.041,More data needed
+m.3434A>G,BS1.042,Likely benign
+m.3447A>G,BS1.043,More data needed
+m.3591G>A,BS1.044,More data needed
+m.3720A>G,BS1.045,More data needed
+m.3741C>T,BS1.046,More data needed
+m.3796A>G,BS1.047,Likely benign
+m.3796A>T,BS1.048,Likely benign
+m.3816A>G,BS1.049,More data needed
+m.3834G>A,BS1.050,More data needed
+m.3843A>G,BS1.051,More data needed
+m.3847T>C,BS1.052,More data needed
+m.3849G>A,BS1.053,More data needed
+m.3866T>C,BS1.054,More data needed
+m.3990C>T,BS1.055,More data needed
+m.4024A>G,BS1.056,Likely benign
+m.4025C>T,BS1.057,Likely benign
+m.4117T>C,BS1.058,More data needed
+m.4452T>C,BS1.059,More data needed
+m.4553T>C,BS1.060,More data needed
+m.4561T>C,BS1.061,Likely benign
+m.4655G>A,BS1.062,More data needed
+m.4688T>C,BS1.063,More data needed
+m.4703T>C,BS1.064,More data needed
+m.4732A>G,BS1.065,Likely benign
+m.4745A>G,BS1.066,More data needed
+m.4793A>G,BS1.067,More data needed
+m.4991G>A,BS1.068,More data needed
+m.5090T>C,BS1.069,More data needed
+m.5096T>C,BS1.070,More data needed
+m.5153A>G,BS1.071,More data needed
+m.5263C>T,BS1.072,Likely benign
+m.5301A>G,BS1.073,Likely benign
+m.5360C>T,BS1.074,More data needed
+m.5495T>C,BS1.075,More data needed
+m.5580T>C,BS1.076,More data needed
+m.5585G>A,BS1.077,More data needed
+m.5633C>T,BS1.078,More data needed
+m.5711A>G,BS1.079,More data needed
+m.5821G>A,BS1.080,More data needed
+m.5843A>G,BS1.081,More data needed
+m.5894_5895insC,BS1.082,More data needed
+m.5913G>A,BS1.083,More data needed
+m.5978A>G,BS1.084,More data needed
+m.6023G>A,BS1.085,More data needed
+m.6045C>T,BS1.086,More data needed
+m.6216T>C,BS1.087,More data needed
+m.6221T>A,BS1.088,More data needed
+m.6257G>A,BS1.089,More data needed
+m.6261G>A,BS1.090,More data needed
+m.6371C>T,BS1.091,More data needed
+m.6413T>C,BS1.092,More data needed
+m.6446G>A,BS1.093,More data needed
+m.6524T>C,BS1.094,More data needed
+m.6671T>C,BS1.095,More data needed
+m.6734G>A,BS1.096,More data needed
+m.6752A>G,BS1.097,More data needed
+m.6755G>A,BS1.098,More data needed
+m.6806A>G,BS1.099,More data needed
+m.6905A>G,BS1.100,More data needed
+m.6917G>A,BS1.101,More data needed
+m.6960C>T,BS1.102,More data needed
+m.7013G>A,BS1.103,More data needed
+m.7076A>G,BS1.104,More data needed
+m.7385A>G,BS1.105,More data needed
+m.7444G>A,BS1.106,More data needed
+m.7805G>A,BS1.107,Likely benign
+m.7828A>G,BS1.108,More data needed
+m.7861T>C,BS1.109,More data needed
+m.7864C>T,BS1.110,More data needed
+m.7960A>G,BS1.111,More data needed
+m.8020G>A,BS1.112,More data needed
+m.8137C>T,BS1.113,More data needed
+m.8149A>G,BS1.114,More data needed
+m.8188A>G,BS1.115,More data needed
+m.8270_8278delCACCCCCTC,BS1.116,More data needed
+m.8392G>A,BS1.117,More data needed
+m.8410C>T,BS1.118,More data needed
+m.8448T>C,BS1.119,Likely benign
+m.8460A>G,BS1.120,Likely benign
+m.8557G>A,BS1.121,More data needed
+m.8616G>T,BS1.122,Likely benign
+m.8705T>C,BS1.123,More data needed
+m.8784A>G,BS1.124,More data needed
+m.8818C>T,BS1.125,More data needed
+m.8838G>A,BS1.126,More data needed
+m.8843T>C,BS1.127,Likely benign
+m.8856G>A,BS1.128,More data needed
+m.8877T>C,BS1.129,More data needed
+m.9066A>G,BS1.130,More data needed
+m.9093A>G,BS1.131,More data needed
+m.9150A>G,BS1.132,More data needed
+m.9180A>G,BS1.133,More data needed
+m.9266G>A,BS1.134,More data needed
+m.9377A>G,BS1.135,More data needed
+m.9575G>A,BS1.136,More data needed
+m.9667A>G,BS1.137,Likely benign
+m.9932G>A,BS1.138,More data needed
+m.9947G>A,BS1.139,More data needed
+m.9966G>A,BS1.140,Likely benign
+m.10031T>C,BS1.141,More data needed
+m.10044A>G,BS1.142,More data needed
+m.10070C>T,BS1.143,More data needed
+m.10084T>C,BS1.144,Likely benign
+m.10143G>A,BS1.145,Likely benign
+m.10172G>A,BS1.146,More data needed
+m.10320G>A,BS1.147,Likely benign
+m.10370T>C,BS1.148,More data needed
+m.10397A>G,BS1.149,More data needed
+m.10499A>G,BS1.150,More data needed
+m.10640T>C,BS1.151,More data needed
+m.10667T>C,BS1.152,More data needed
+m.10685G>A,BS1.153,More data needed
+m.10792A>G,BS1.154,More data needed
+m.10793C>T,BS1.155,More data needed
+m.10816A>G,BS1.156,More data needed
+m.10828T>C,BS1.157,More data needed
+m.10834C>T,BS1.158,More data needed
+m.10978A>G,BS1.159,More data needed
+m.11143C>T,BS1.160,More data needed
+m.11164A>G,BS1.161,More data needed
+m.11172A>G,BS1.162,Likely benign
+m.11215C>T,BS1.163,More data needed
+m.11253T>C,BS1.164,More data needed
+m.11302C>T,BS1.165,More data needed
+m.11437T>C,BS1.166,More data needed
+m.11470A>G,BS1.167,More data needed
+m.11485T>C,BS1.168,More data needed
+m.11654A>G,BS1.169,Likely benign
+m.11696G>A,BS1.170,More data needed
+m.11840C>T,BS1.171,More data needed
+m.11854T>C,BS1.172,More data needed
+m.11887G>A,BS1.173,More data needed
+m.12049C>T,BS1.174,More data needed
+m.12127G>A,BS1.175,More data needed
+m.12172A>G,BS1.176,More data needed
+m.12248A>G,BS1.177,More data needed
+m.12279A>G,BS1.178,More data needed
+m.12346C>T,BS1.179,Likely benign
+m.12361A>G,BS1.180,Likely benign
+m.12397A>G,BS1.181,Likely benign
+m.12477T>C,BS1.182,More data needed
+m.12557C>T,BS1.183,Likely benign
+m.12630G>A,BS1.184,More data needed
+m.12672A>G,BS1.185,More data needed
+m.12879T>C,BS1.186,More data needed
+m.12940G>A,BS1.187,Likely benign
+m.12954T>C,BS1.188,More data needed
+m.13101A>C,BS1.189,More data needed
+m.13104A>G,BS1.190,More data needed
+m.13135G>A,BS1.191,Likely benign
+m.13149A>G,BS1.192,More data needed
+m.13188C>T,BS1.193,More data needed
+m.13197C>T,BS1.194,More data needed
+m.13254T>C,BS1.195,More data needed
+m.13326T>C,BS1.196,More data needed
+m.13395A>G,BS1.197,More data needed
+m.13563A>G,BS1.198,More data needed
+m.13626C>T,BS1.199,More data needed
+m.13651A>G,BS1.200,Likely benign
+m.13680C>T,BS1.201,More data needed
+m.13722A>G,BS1.202,More data needed
+m.13740T>C,BS1.203,More data needed
+m.13827A>G,BS1.204,More data needed
+m.13879T>C,BS1.205,Likely benign
+m.13924C>T,BS1.206,Likely benign
+m.13965T>C,BS1.207,More data needed
+m.13980G>A,BS1.208,More data needed
+m.14007A>G,BS1.209,More data needed
+m.14025T>C,BS1.210,More data needed
+m.14110T>C,BS1.211,Likely benign
+m.14133A>G,BS1.212,More data needed
+m.14139A>G,BS1.213,More data needed
+m.14180T>C,BS1.214,Likely benign
+m.14305G>A,BS1.215,More data needed
+m.14323G>A,BS1.216,More data needed
+m.14364G>A,BS1.217,More data needed
+m.14365C>T,BS1.218,More data needed
+m.14470T>A,BS1.219,More data needed
+m.14577T>C,BS1.220,Likely benign
+m.14582A>G,BS1.221,Likely benign
+m.14587A>G,BS1.222,More data needed
+m.14687A>G,BS1.223,More data needed
+m.14693A>G,BS1.224,More data needed
+m.14755A>G,BS1.225,More data needed
+m.14872C>T,BS1.226,More data needed
+m.15148G>A,BS1.227,More data needed
+m.15172G>A,BS1.228,More data needed
+m.15226A>G,BS1.229,More data needed
+m.15314G>A,BS1.230,More data needed
+m.15346G>A,BS1.231,More data needed
+m.15454T>C,BS1.232,More data needed
+m.15497G>A,BS1.233,Likely benign
+m.15766A>G,BS1.234,More data needed
+m.15833C>T,BS1.235,More data needed
+m.15883G>A,BS1.236,More data needed
+m.15884G>A,BS1.237,More data needed
+m.15905T>C,BS1.238,More data needed
+m.15907A>G,BS1.239,More data needed
+m.15927G>A,BS1.240,More data needed
+m.15951A>G,BS1.241,More data needed
+m.15978C>T,BS1.242,More data needed
+m.16108C>T,BS1.243,More data needed
+m.16129G>C,BS1.244,More data needed
+m.16136T>C,BS1.245,More data needed
+m.16144T>C,BS1.246,More data needed
+m.16153G>A,BS1.247,More data needed
+m.16167C>T,BS1.248,More data needed
+m.16169C>T,BS1.249,More data needed
+m.16176C>T,BS1.250,More data needed
+m.16179C>T,BS1.251,More data needed
+m.16182_16183delAA,BS1.252,More data needed
+m.16184C>T,BS1.253,More data needed
+m.16188C>G,BS1.254,More data needed
+m.16188C>T,BS1.255,More data needed
+m.16189delT,BS1.256,More data needed
+m.16193_16194insC,BS1.257,More data needed
+m.16214C>T,BS1.258,More data needed
+m.16215A>G,BS1.259,More data needed
+m.16218C>T,BS1.260,More data needed
+m.16219A>G,BS1.261,More data needed
+m.16220A>C,BS1.262,More data needed
+m.16221C>T,BS1.263,More data needed
+m.16222C>T,BS1.264,More data needed
+m.16235A>G,BS1.265,More data needed
+m.16242C>T,BS1.266,More data needed
+m.16248C>T,BS1.267,More data needed
+m.16257C>A,BS1.268,More data needed
+m.16259C>T,BS1.269,More data needed
+m.16265A>G,BS1.270,More data needed
+m.16265A>T,BS1.271,More data needed
+m.16271T>C,BS1.272,More data needed
+m.16286C>G,BS1.273,More data needed
+m.16286C>T,BS1.274,More data needed
+m.16287C>T,BS1.275,More data needed
+m.16288T>C,BS1.276,More data needed
+m.16300A>G,BS1.277,More data needed
+m.16301C>T,BS1.278,More data needed
+m.16316A>G,BS1.279,More data needed
+m.16318A>T,BS1.280,More data needed
+m.16324T>C,BS1.281,More data needed
+m.16344C>T,BS1.282,More data needed
+m.16352T>C,BS1.283,More data needed
+m.16368T>C,BS1.284,More data needed

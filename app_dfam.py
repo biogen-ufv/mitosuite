@@ -1,0 +1,719 @@
+import io
+import os
+import re
+import subprocess
+import tempfile
+import zipfile
+from datetime import datetime
+
+import altair as alt
+import matplotlib.patches as patches
+import matplotlib.pyplot as plt
+import pandas as pd
+import requests
+import streamlit as st
+
+from common import workspace
+from rq.job import Job
+from streamlit_autorefresh import st_autorefresh
+
+from common import notify
+from common.plots import PREVIEW_DPI, PUBLICATION_DPI, fig_to_bytes, show_matplotlib
+from common.queue import get_queue
+from common import jobs
+
+
+def run_dfam_job(
+    fasta_bytes: bytes,
+    hmm_db_path: str = "dfam/Dfam.hmm",
+    e_value: float = 1e-5,
+    cpu_cores: int = 2,
+    user_email: str = "",
+    notification_job_id: str = ""
+) -> dict:
+    """Wrapper function for running nhmmer Dfam search in background workers."""
+    start_time = datetime.now()
+    dataset_name = "Dfam Repeat Search Analysis"
+
+    # Send start email notification at job initiation
+    if user_email.strip():
+        notify.job_started(user_email, "MitoSuite Dfam Search", "Dfam repeat search", notification_job_id, dataset_name)
+
+    df_hits, align_preview = run_nhmmer_dfam(
+        fasta_bytes=fasta_bytes,
+        hmm_db_path=hmm_db_path,
+        e_value=e_value,
+        cpu_cores=cpu_cores
+    )
+    end_time = datetime.now()
+    duration_seconds = (end_time - start_time).total_seconds()
+    duration_str = notify.format_duration(duration_seconds)
+
+    # Send completion email notification with execution time
+    if user_email.strip():
+        notify.job_finished(user_email, "MitoSuite Dfam Search", "Dfam repeat search", notification_job_id, dataset_name, duration_str)
+
+    return {
+        "df_hits": df_hits,
+        "align_preview": align_preview,
+        "elapsed_time": duration_str
+    }
+
+
+def run_nhmmer_dfam(
+    fasta_bytes: bytes,
+    hmm_db_path: str = "dfam/Dfam.hmm",
+    e_value: float = 1e-5,
+    cpu_cores: int = 2,
+):
+    """Executes local nhmmer against the Dfam.hmm database using a FASTA formatted byte string."""
+    if not os.path.exists(hmm_db_path):
+        raise FileNotFoundError(
+            f"The HMM database was not found at path: '{hmm_db_path}'. "
+            "Please ensure the 'Dfam.hmm' file is decompressed inside the 'dfam' directory."
+        )
+
+    # 1. Input temp FASTA
+    with tempfile.NamedTemporaryFile(
+        delete=False, suffix=".fasta"
+    ) as tmp_fasta:
+        tmp_fasta.write(fasta_bytes)
+        tmp_fasta_path = tmp_fasta.name
+
+    # 2. Output temp files
+    with tempfile.NamedTemporaryFile(
+        delete=False, suffix=".tbl"
+    ) as tmp_tblout:
+        tmp_tblout_path = tmp_tblout.name
+
+    with tempfile.NamedTemporaryFile(delete=False, suffix=".txt") as tmp_align:
+        tmp_align_path = tmp_align.name
+
+    try:
+        # Pressed database (hmmpress dfam/Dfam.hmm -> .h3f/.h3i/.h3m/.h3p): nhmmscan, ~18x faster
+        # than re-reading the 11 GB text with nhmmer, and E-values corrected for the number of
+        # models searched (as in Dfam's dfamscan). Without the index: nhmmer, as before.
+        pressed = all(os.path.exists(f"{hmm_db_path}.{x}") for x in ("h3f", "h3i", "h3m", "h3p"))
+        program = "nhmmscan" if pressed else "nhmmer"
+        targets = [hmm_db_path, tmp_fasta_path]
+        cmd = [program, "--cpu", str(cpu_cores), "-E", str(e_value),
+               "--tblout", tmp_tblout_path, "-o", tmp_align_path] + targets
+
+        subprocess.run(
+            cmd, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE
+        )
+
+        seq_len = {}
+        for line in fasta_bytes.decode("utf-8", "replace").splitlines():
+            if line.startswith(">"):
+                cur = line[1:].split()[0] if line[1:].split() else ""
+                seq_len[cur] = 0
+            elif seq_len:
+                seq_len[cur] += len(line.strip())
+
+        hits = []
+        with open(tmp_tblout_path, "r") as tbl_file:
+            for line in tbl_file:
+                if line.startswith("#"):
+                    continue
+
+                parts = line.strip().split()
+                if len(parts) >= 15:
+                    if pressed:   # nhmmscan: target = Dfam model, query = user sequence
+                        dfam_model_name, dfam_model_acc, user_seq_name = parts[0], parts[1], parts[2]
+                        sq_len = seq_len.get(user_seq_name, 0)
+                    else:         # nhmmer: target = user sequence, query = Dfam model
+                        user_seq_name, dfam_model_name, dfam_model_acc = parts[0], parts[2], parts[3]
+                        sq_len = int(parts[10])
+
+                    hits.append(
+                        {
+                            "Hit_ID": f"{dfam_model_name} ({dfam_model_acc}) | Pos: {parts[6]}-{parts[7]} [{parts[11]}]",
+                            "Dfam_Family": dfam_model_name,
+                            "Dfam_Accession": dfam_model_acc,
+                            "User_Sequence": user_seq_name,
+                            "HMM_From": int(parts[4]),
+                            "HMM_To": int(parts[5]),
+                            "Ali_From": int(parts[6]),
+                            "Ali_To": int(parts[7]),
+                            "Env_From": int(parts[8]),
+                            "Env_To": int(parts[9]),
+                            "Sq_Len": sq_len,
+                            "Strand": parts[11],
+                            "E_Value": float(parts[12]),
+                            "Score": float(parts[13]),
+                            "Bias": float(parts[14]),
+                        }
+                    )
+
+        # Read raw alignment preview text
+        align_preview = ""
+        if os.path.exists(tmp_align_path):
+            with open(tmp_align_path, "r") as align_file:
+                align_preview = align_file.read(100000)  # Safe limit of 100kb
+
+        return pd.DataFrame(hits), align_preview
+
+    finally:
+        for path in [tmp_fasta_path, tmp_tblout_path, tmp_align_path]:
+            if os.path.exists(path):
+                os.remove(path)
+
+
+def resolve_overlaps(df: pd.DataFrame, max_overlap: float = 0.5) -> pd.DataFrame:
+    """Non-redundant hits, as dfamscan.pl does by default: per user sequence, hits sorted by
+    score; a hit overlapping an already kept one by more than max_overlap of its own length
+    (same or other strand) is dropped. Related Dfam families otherwise all hit the same place."""
+    keep = []
+    for _, g in df.sort_values("Score", ascending=False).groupby("User_Sequence", sort=False):
+        kept = []
+        for idx, r in g.iterrows():
+            a, b = sorted((int(r["Ali_From"]), int(r["Ali_To"])))
+            if all(min(b, y) - max(a, x) + 1 <= max_overlap * (b - a + 1) for x, y in kept):
+                kept.append((a, b))
+                keep.append(idx)
+    return df.loc[keep].sort_values(["User_Sequence", "Ali_From"]) if keep else df.iloc[0:0]
+
+
+def prepare_fasta_bytes(raw_input: str) -> bytes:
+    """Formats raw text input into clean FASTA bytes."""
+    clean_text = raw_input.strip()
+    if not clean_text:
+        return b""
+
+    if not clean_text.startswith(">"):
+        seq_lines = clean_text.splitlines()
+        clean_seq = "".join(line.strip() for line in seq_lines)
+        clean_text = f">User_Input_Sequence\n{clean_seq}"
+
+    return clean_text.encode("utf-8")
+
+
+@st.cache_data(ttl=3600)
+def fetch_dfam_summary(accession_or_name: str):
+    """Fetches the family summary from the Dfam REST API."""
+    match = re.search(r"(DF\d+|DR\d+)", accession_or_name)
+    accession = match.group(1) if match else accession_or_name
+
+    url = f"https://www.dfam.org/api/families/{accession}"
+    try:
+        response = requests.get(url, timeout=5)
+        if response.status_code == 200:
+            return response.json()
+    except Exception:
+        pass
+    return None
+
+
+def plot_sequence_repeat_map(
+    df_hits_seq: pd.DataFrame, query_name: str, query_length: int
+):
+    """Generates a non-overlapping Dfam/RepeatMasker style track diagram for a sequence."""
+    if df_hits_seq.empty:
+        fig, ax = plt.subplots(figsize=(10, 2), dpi=PREVIEW_DPI)
+        ax.text(0.5, 0.5, "No hits found for this sequence", ha="center", va="center")
+        return fig
+
+    df = df_hits_seq.copy()
+    df["start_pos"] = df.apply(lambda r: min(r["Ali_From"], r["Ali_To"]), axis=1)
+    df["end_pos"] = df.apply(lambda r: max(r["Ali_From"], r["Ali_To"]), axis=1)
+
+    # Separate Forward (+) and Reverse (-) strands
+    fwd_df = df[df["Strand"].isin(["+", "top"])].copy()
+    rev_df = df[~df["Strand"].isin(["+", "top"])].copy()
+
+    # Dynamic interval packing function to allocate non-overlapping tracks (lanes)
+    def assign_lanes(sub_df):
+        if sub_df.empty:
+            return sub_df, 0
+        sub_df = sub_df.sort_values(by="start_pos")
+        lanes = []
+        lane_assignments = []
+        min_gap = max(15, int(query_length * 0.01))
+
+        for _, row in sub_df.iterrows():
+            start = row["start_pos"]
+            end = row["end_pos"]
+            placed = False
+            for i, lane_end in enumerate(lanes):
+                if start >= lane_end + min_gap:
+                    lanes[i] = end
+                    lane_assignments.append(i)
+                    placed = True
+                    break
+            if not placed:
+                lanes.append(end)
+                lane_assignments.append(len(lanes) - 1)
+        sub_df["lane"] = lane_assignments
+        return sub_df, len(lanes)
+
+    fwd_df, n_fwd_lanes = assign_lanes(fwd_df)
+    rev_df, n_rev_lanes = assign_lanes(rev_df)
+
+    n_fwd_lanes_eff = max(n_fwd_lanes, 1)
+    n_rev_lanes_eff = max(n_rev_lanes, 1)
+
+    track_height = 0.175
+    track_gap = 0.05
+    label_fontsize = 6
+
+    total_lanes = n_fwd_lanes_eff + n_rev_lanes_eff
+    fig_height = max(2.5, total_lanes * 0.3 + 1.0)
+    fig, ax = plt.subplots(figsize=(11, fig_height), dpi=PREVIEW_DPI)
+
+    # Center sequence backbone line
+    ax.axhline(y=0, color="#555555", linestyle="-", linewidth=2.0, zorder=1)
+
+    colors = [
+        "#2b5c8f", "#d95f02", "#7570b3", "#e7298a",
+        "#66a61e", "#e6ab02", "#a6761d", "#1b9e77"
+    ]
+    family_colors = {}
+
+    # Render Forward Strand (+)
+    for _, row in fwd_df.iterrows():
+        name = row["Dfam_Family"]
+        if name not in family_colors:
+            family_colors[name] = colors[len(family_colors) % len(colors)]
+        color = family_colors[name]
+
+        start, end = row["start_pos"], row["end_pos"]
+        width = max(end - start, 1)
+        lane = row["lane"]
+        y_pos = 0.05 + lane * (track_height + track_gap)
+
+        rect = patches.Rectangle(
+            (start, y_pos), width, track_height,
+            facecolor=color, edgecolor="black", linewidth=0.5, alpha=0.9, zorder=2
+        )
+        ax.add_patch(rect)
+
+        if width > (query_length * 0.035):
+            ax.text(
+                start + width / 2, y_pos + track_height / 2,
+                f"{name} (+)", ha="center", va="center",
+                color="white", fontsize=label_fontsize, fontweight="bold",
+                clip_on=True
+            )
+
+    # Render Reverse Strand (-)
+    for _, row in rev_df.iterrows():
+        name = row["Dfam_Family"]
+        if name not in family_colors:
+            family_colors[name] = colors[len(family_colors) % len(colors)]
+        color = family_colors[name]
+
+        start, end = row["start_pos"], row["end_pos"]
+        width = max(end - start, 1)
+        lane = row["lane"]
+        y_pos = -0.05 - track_height - lane * (track_height + track_gap)
+
+        rect = patches.Rectangle(
+            (start, y_pos), width, track_height,
+            facecolor=color, edgecolor="black", linewidth=0.5, alpha=0.9, zorder=2
+        )
+        ax.add_patch(rect)
+
+        if width > (query_length * 0.035):
+            ax.text(
+                start + width / 2, y_pos + track_height / 2,
+                f"{name} (-)", ha="center", va="center",
+                color="white", fontsize=label_fontsize, fontweight="bold",
+                clip_on=True
+            )
+
+    # Set boundaries and formatting
+    top_y = 0.05 + n_fwd_lanes_eff * (track_height + track_gap) + 0.05
+    bottom_y = -0.05 - n_rev_lanes_eff * (track_height + track_gap) - 0.05
+
+    ax.set_xlim(-query_length * 0.02, query_length * 1.02)
+    ax.set_ylim(bottom_y, top_y)
+    ax.set_xlabel("Sequence Position (bp)", fontsize=10, fontweight="bold")
+    ax.set_yticks([])
+    ax.set_title(
+        f"Repeat Element Map: {query_name} ({query_length:,} bp)",
+        fontsize=11, fontweight="bold", pad=10
+    )
+
+    legend_elements = [
+        patches.Patch(facecolor=c, edgecolor="black", label=n)
+        for n, c in family_colors.items()
+    ]
+    if legend_elements:
+        ax.legend(
+            handles=legend_elements,
+            loc="upper left",
+            bbox_to_anchor=(1.02, 1.0),
+            borderaxespad=0.,
+            fontsize=8,
+            title="Dfam Families",
+            title_fontsize=9
+        )
+
+    plt.tight_layout()
+    return fig
+
+
+def generate_all_plots_zip(df_hits: pd.DataFrame) -> bytes:
+    """Draws the chart of every sequence and packs them into a ZIP file."""
+    zip_buffer = io.BytesIO()
+    with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as zip_file:
+        for seq_name in df_hits["User_Sequence"].unique():
+            df_seq_hits = df_hits[df_hits["User_Sequence"] == seq_name]
+            seq_length = int(df_seq_hits["Sq_Len"].iloc[0])
+
+            fig = plot_sequence_repeat_map(df_seq_hits, seq_name, seq_length)
+            png_bytes = fig_to_bytes(fig, "png", dpi=PUBLICATION_DPI)
+            plt.close(fig)
+
+            safe_name = re.sub(r'[^\w\-_\. ]', '_', str(seq_name))
+            zip_file.writestr(f"plot_{safe_name}.png", png_bytes)
+
+    return zip_buffer.getvalue()
+
+
+def to_excel_bytes(df: pd.DataFrame) -> bytes:
+    """Exports the DataFrame to an in-memory Excel file."""
+    output = io.BytesIO()
+    with pd.ExcelWriter(output, engine="openpyxl") as writer:
+        df.to_excel(writer, index=False, sheet_name="Dfam_Hits")
+    return output.getvalue()
+
+
+def main():
+    st.title("🧬 Dfam Search — Repeat Element Detection")
+    st.markdown(
+        "Identify repeat element families registered in the **Dfam** database via **HMMER** (nhmmscan on the pressed Dfam index)."
+    )
+
+    # --- REDIS CONFIGURATION & CONNECTION ---
+    redis_conn, q = get_queue()
+    redis_available = q is not None
+
+    # --- RECOVER RESULTS BY JOB ID ---
+    with st.expander("🔍 Recover Previous Results by Job ID", expanded=False):
+        col_rec1, col_rec2 = st.columns([3, 1])
+        with col_rec1:
+            input_job_id = st.text_input("Enter your Job ID:", placeholder="e.g., 550e8400-e29b-41d4-a716-446655440000")
+        with col_rec2:
+            st.write("")
+            st.write("")
+            if st.button("Fetch Results", use_container_width=True):
+                if input_job_id.strip():
+                    st.session_state["dfam_job_id"] = input_job_id.strip()
+                    st.rerun()
+
+    input_method = st.radio(
+        "Data Input Method:",
+        options=["📁 Upload FASTA File", "✍️ Type / Paste DNA Sequence"],
+        horizontal=True,
+    )
+
+    fasta_bytes = b""
+
+    if input_method == "📁 Upload FASTA File":
+        uploaded_fasta = workspace.uploader(
+            "Upload FASTA file (.fasta / .fa / .fna)",
+            type=["fasta", "fa", "fna"],
+        )
+        if uploaded_fasta:
+            fasta_bytes = uploaded_fasta.getvalue()
+    else:
+        text_sequence = st.text_area(
+            "Paste DNA sequence (with or without FASTA header):",
+            height=200,
+            placeholder=">my_sequence\nATGCGATCGATCGATCG...",
+        )
+        if text_sequence:
+            fasta_bytes = prepare_fasta_bytes(text_sequence)
+
+    col1, col2, col3 = st.columns(3)
+    with col1:
+        e_value = st.number_input(
+            "E-value Cutoff", value=1e-5, format="%.1e"
+        )
+    with col2:
+        cpu_cores = st.slider("Threads (CPU Cores)", 1, 8, 2)
+    with col3:
+        user_email = st.text_input(
+            "📧 Notification Email (Optional):",
+            value="",
+            placeholder="user@example.com",
+            help="Enter your email to receive a start notification with your Job ID and a completion notification with execution time."
+        )
+        user_email = user_email.strip()
+        bad_email = bool(user_email) and not notify.valid_email(user_email)
+        if bad_email:
+            st.error("Invalid e-mail address (one address only).")
+
+    # EXECUTION BUTTONS
+    col_btn1, col_btn2 = st.columns(2)
+
+    with col_btn1:
+        run_direct = st.button(
+            "🚀 Run Direct (Interactive)",
+            type="primary",
+            use_container_width=True,
+            disabled=not fasta_bytes,
+            help="Run analysis directly in this interactive session."
+        )
+
+    with col_btn2:
+        run_bg = st.button(
+            "⏳ Run in Background (Redis Queue)",
+            type="secondary",
+            use_container_width=True,
+            disabled=not (fasta_bytes and redis_available) or bad_email,
+            help="Run analysis in the background queue. You can close the browser and recover results anytime using your Job ID."
+        )
+
+    if fasta_bytes and not redis_available:
+        st.caption("ℹ️ **Note:** Background execution requires an active Redis service connection.")
+
+    # --- DIRECT EXECUTION ---
+    if run_direct and fasta_bytes:
+        try:
+            with st.spinner("Searching repeat elements in the Dfam database..."):
+                df_hits, align_preview = run_nhmmer_dfam(
+                    fasta_bytes=fasta_bytes,
+                    hmm_db_path="dfam/Dfam.hmm",
+                    e_value=e_value,
+                    cpu_cores=cpu_cores,
+                )
+                st.session_state["df_hits"] = df_hits
+                st.session_state["align_preview"] = align_preview
+                st.rerun()
+        except Exception as e:
+            st.error(f"Error executing nhmmer: {e}")
+
+    # --- BACKGROUND EXECUTION ---
+    RETENTION_HOURS = 24
+    RETENTION_SECONDS = RETENTION_HOURS * 3600
+
+    if run_bg and fasta_bytes and redis_available:
+        n_seq = fasta_bytes.count(b">") or 1
+        job = jobs.enqueue(q, run_dfam_job, tool="MitoSuite Dfam Search", what="Dfam repeat search",
+                           label=f"{n_seq} sequence(s)", page="dfam", email=user_email, ttl=RETENTION_SECONDS,
+                           fasta_bytes=fasta_bytes, hmm_db_path="dfam/Dfam.hmm", e_value=e_value,
+                           cpu_cores=cpu_cores)
+
+        st.session_state["dfam_job_id"] = job.id
+        st.success(f"🚀 Job queued! **Job ID:** `{job.id}` (Save this ID to recover results within {RETENTION_HOURS}h)")
+        if user_email.strip():
+            st.info(f"📧 Notification e-mails will be sent to `{user_email.strip()}` when the job is queued, starts and ends.")
+        st.rerun()
+
+    # --- BACKGROUND JOB MONITORING ---
+    if "dfam_job_id" in st.session_state and redis_available:
+        job_id = st.session_state["dfam_job_id"]
+        try:
+            job = Job.fetch(job_id, connection=redis_conn)
+            status = job.get_status()
+
+            if status in ["queued", "started"]:
+                st_autorefresh(interval=5000, key="dfam_job_status_refresh")
+                st.info(f"⏳ **Job Status ({job_id}):** {status.upper()} — You can close or refresh this page at any time; the job will continue running on the server!")
+
+            elif status == "finished":
+                result = job.result
+                st.session_state["df_hits"] = result["df_hits"]
+                st.session_state["align_preview"] = result["align_preview"]
+                del st.session_state["dfam_job_id"]
+                st.success(f"✅ Background job `{job_id}` completed successfully! Results loaded below.")
+                st.rerun()
+
+            elif status == "failed":
+                st.error(f"❌ Background job `{job_id}` failed during server execution.")
+                if st.button("Clear error status"):
+                    del st.session_state["dfam_job_id"]
+                    st.rerun()
+
+        except Exception as e:
+            st.warning(f"Could not retrieve active job status for ID `{job_id}`: {e}")
+
+    # Render results
+    if "df_hits" in st.session_state and not st.session_state["df_hits"].empty:
+        df_hits = st.session_state["df_hits"]
+        n_all = len(df_hits)
+        if st.checkbox("Non-redundant hits (best score per region, as dfamscan)", True, key="dfam_nr",
+                       help="Overlapping hits of related families to the same stretch are reduced to the "
+                            "highest-scoring one."):
+            df_hits = resolve_overlaps(df_hits)
+
+        st.success(f"Search completed! Found **{n_all}** hits" +
+                   (f", **{len(df_hits)}** non-redundant." if len(df_hits) != n_all else "."))
+
+        # --- Results Table ---
+        st.subheader("📊 Results Table")
+        st.dataframe(df_hits, use_container_width=True)
+
+        col_exp1, col_exp2 = st.columns(2)
+        with col_exp1:
+            st.download_button(
+                label="📥 Download Results (CSV)",
+                data=df_hits.to_csv(index=False).encode("utf-8"),
+                file_name="dfam_results.csv",
+                mime="text/csv", on_click="ignore"
+            )
+        with col_exp2:
+            st.download_button(
+                label="📊 Download Results (Excel)",
+                data=to_excel_bytes(df_hits),
+                file_name="dfam_results.xlsx",
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", on_click="ignore"
+            )
+
+        st.divider()
+
+        # --- Plot Section ---
+        st.subheader("📈 Graphical Sequence Annotation (Dfam Style)")
+
+        unique_user_seqs = df_hits["User_Sequence"].unique()
+
+        c_plot1, c_plot2 = st.columns([2, 1])
+        with c_plot1:
+            selected_seq_map = st.selectbox(
+                "Select Sequence to generate Map:", options=unique_user_seqs
+            )
+        with c_plot2:
+            st.write("")
+            st.write("")
+            zip_bytes = generate_all_plots_zip(df_hits)
+            st.download_button(
+                label="📦 Download All Plots (ZIP)",
+                data=zip_bytes,
+                file_name="dfam_plots.zip",
+                mime="application/zip", on_click="ignore"
+            )
+
+        if selected_seq_map:
+            df_seq_hits = df_hits[df_hits["User_Sequence"] == selected_seq_map]
+            seq_length = int(df_seq_hits["Sq_Len"].iloc[0])
+
+            fig_map = plot_sequence_repeat_map(
+                df_seq_hits, selected_seq_map, seq_length
+            )
+            safe_map_name = re.sub(r'[^\w\-_.]', '_', str(selected_seq_map))
+            show_matplotlib(fig_map, f"dfam_map_{safe_map_name}", key="dfam_seq_map")
+
+        col_g1, col_g2 = st.columns(2)
+        with col_g1:
+            st.markdown("**Most Abundant Families**")
+            counts = df_hits["Dfam_Family"].value_counts().reset_index()
+            counts.columns = ["Family", "Occurrences"]
+
+            bar_chart = (
+                alt.Chart(counts.head(10))
+                .mark_bar(color="#2b5c8f")
+                .encode(
+                    x=alt.X("Occurrences:Q", title="Number of Hits"),
+                    y=alt.Y("Family:N", sort="-x", title="Dfam Family"),
+                    tooltip=["Family", "Occurrences"],
+                )
+            )
+            st.altair_chart(bar_chart, use_container_width=True)
+
+        with col_g2:
+            st.markdown("**E-value vs Score Distribution**")
+            scatter_chart = (
+                alt.Chart(df_hits)
+                .mark_circle(size=60, color="#d95f02")
+                .encode(
+                    x=alt.X("Score:Q", title="Bit Score"),
+                    y=alt.Y(
+                        "E_Value:Q",
+                        scale=alt.Scale(type="log"),
+                        title="E-value (log scale)",
+                    ),
+                    tooltip=[
+                        "Dfam_Family",
+                        "Dfam_Accession",
+                        "User_Sequence",
+                        "E_Value",
+                        "Score",
+                    ],
+                )
+            )
+            st.altair_chart(scatter_chart, use_container_width=True)
+
+        st.divider()
+
+        # --- Hit Inspection & Dfam Summary ---
+        st.subheader("🔍 Hit Details & Dfam Summary")
+
+        filtered_hits = df_hits[df_hits["User_Sequence"] == selected_seq_map]
+        selected_hit_id = st.selectbox(
+            "Select Specific Hit:",
+            options=filtered_hits["Hit_ID"].tolist(),
+        )
+
+        if selected_hit_id:
+            hit_data = filtered_hits[
+                filtered_hits["Hit_ID"] == selected_hit_id
+            ].iloc[0]
+
+            dfam_family = hit_data["Dfam_Family"]
+            dfam_acc = hit_data["Dfam_Accession"]
+
+            # Metric Cards
+            col_a, col_b, col_c, col_d = st.columns(4)
+            col_a.metric("E-value", f"{hit_data['E_Value']:.2e}")
+            col_b.metric("Score", f"{hit_data['Score']}")
+            col_c.metric("Strand", hit_data["Strand"])
+            col_d.metric(
+                "Sequence Region",
+                f"{hit_data['Ali_From']} - {hit_data['Ali_To']}",
+            )
+
+            # Fetch Summary from Dfam API
+            with st.spinner("Fetching family details from Dfam API..."):
+                summary_data = fetch_dfam_summary(dfam_acc)
+
+            if summary_data:
+                st.markdown(f"### 📖 Dfam Summary: **{summary_data.get('title', dfam_family)}**")
+
+                sum_col1, sum_col2 = st.columns(2)
+                with sum_col1:
+                    st.write(f"**Accession:** {summary_data.get('accession', dfam_acc)}")
+                    st.write(f"**Classification:** {summary_data.get('classification', 'N/A')}")
+                with sum_col2:
+                    st.write(f"**Repeat Type:** {summary_data.get('repeat_type', 'N/A')}")
+                    st.write(f"**Repeat Subtype:** {summary_data.get('repeat_subtype', 'N/A')}")
+
+                desc = summary_data.get("description")
+                if desc:
+                    st.info(f"**Description:** {desc}")
+            else:
+                st.warning("Could not fetch summary data directly from Dfam API.")
+
+            match = re.search(r"(DF\d+|DR\d+)", dfam_acc)
+            if match:
+                dfam_entry_url = f"https://www.dfam.org/entry/{match.group(1)}"
+            else:
+                dfam_entry_url = (
+                    f"https://www.dfam.org/browse?keywords={dfam_family}"
+                )
+
+            st.link_button(
+                label=f"🌐 Open '{dfam_family}' ({dfam_acc}) family on Dfam Portal",
+                url=dfam_entry_url,
+            )
+
+            with st.expander(
+                "📄 View Raw Alignment Preview", expanded=False
+            ):
+                st.text_area(
+                    "Alignment",
+                    value=st.session_state.get("align_preview", ""),
+                    height=250,
+                    disabled=True,
+                )
+
+    elif "df_hits" in st.session_state and st.session_state["df_hits"].empty:
+        st.warning(
+            "No repeat elements were detected for the provided sequence and E-value cutoff."
+        )
+
+
+if __name__ == "__main__":
+    main()

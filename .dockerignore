@@ -1,0 +1,24 @@
+# Compressed image files
+mitosuite.tar
+mitosuite.tar.gz
+*.tar
+*.gz
+*.zip
+
+# Cache and temporary directories
+__pycache__/
+tmp/
+tmp_annotation/
+.git/
+
+# Build configuration
+.dockerignore
+Dockerfile
+
+# Secrets
+.env
+
+# Large data mounted as volumes (docker-compose.yml): not part of the image
+dfam/
+data/
+tests/
