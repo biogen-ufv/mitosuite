@@ -1,6 +1,7 @@
 """Extrator automático de 3' UTRs e 5' UTRs a partir de mRNAs (ORF) ou genoma + GFF3."""
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -97,19 +98,63 @@ def extract_utrs_from_mrna_fasta(
     )
 
 
+def _gff_attr(attrs: str, key: str) -> str:
+    for kv in attrs.split(";"):
+        if kv.startswith(key + "="):
+            return kv[len(key) + 1:].strip()
+    return ""
+
+
+def _derived_utrs(tx: dict, genome: dict, utr_type: str, min_utr_len: int) -> tuple[list, list]:
+    """UTRs of the transcripts with a CDS: the exon parts beyond the stop codon (3') or before the start (5'),
+    spliced; the longest one per gene. NCBI (RefSeq) GFF3 files have exons and CDS but no UTR features."""
+    best: dict[str, tuple[str, str]] = {}
+    for tid, t in tx.items():
+        if not t["cds"] or not t["exons"] or t["chrom"] not in genome:
+            continue
+        ref, strand = genome[t["chrom"]], t["strand"]
+        lo, hi = min(c[0] for c in t["cds"]), max(c[1] for c in t["cds"])
+        three = (strand == "-") == (utr_type == "5utr")      # pieces above the CDS: 3' on +, 5' on -
+        pieces = []
+        for s, e in sorted(t["exons"]):
+            if three and e > hi:
+                pieces.append((max(s, hi + 1), e))
+            elif not three and s < lo:
+                pieces.append((s, min(e, lo - 1)))
+        seq = "".join(ref[s - 1:e] for s, e in pieces)
+        if strand == "-":
+            seq = reverse_complement(seq)
+        if len(seq) < min_utr_len:
+            continue
+        gene = t["gene"] or tid
+        name = re.sub(r"^(rna|transcript)[-:]", "", tid)
+        if gene not in best or len(seq) > len(best[gene][1]):
+            span = f"{pieces[0][0]}-{pieces[-1][1]}" if pieces else ""
+            best[gene] = (f"{fasta_id_from_header(name)} {utr_type}:{t['chrom']}:{span}({strand}) gene={gene}", seq)
+    out = list(best.values())
+    return out, [len(x[1]) for x in out]
+
+
 def extract_utrs_from_gff3(
     genome_fasta: Path,
     gff3_path: Path,
     out_fasta: Path,
     utr_type: str = "3utr",
     min_utr_len: int = 30,
+    exclude: set[str] | None = None,
 ) -> UTRExtractionStats:
-    """Extrai regiões explicitamente anotadas como three_prime_UTR ou five_prime_UTR de um GFF3."""
+    """Regions annotated as three_prime_UTR / five_prime_UTR in a GFF3 (Ensembl, most genome projects). When the
+    file has none (NCBI RefSeq GFF3: exons and CDS only), the UTRs are derived from the exons and the CDS of
+    every coding transcript, the longest per gene. exclude: sequence IDs left out (organelle genomes)."""
     genome = read_fasta_dict(genome_fasta, use_short_id=True)
+    for sid in exclude or ():
+        genome.pop(sid, None)
     target_key = "three_prime_utr" if utr_type == "3utr" else "five_prime_utr"
     extracted: list[tuple[str, str]] = []
     lengths: list[int] = []
     seen_features = 0
+    tx: dict[str, dict] = {}
+    genes: dict[str, str] = {}
 
     with open_maybe_gzip(gff3_path, "rt") as fh:
         for line in fh:
@@ -120,7 +165,22 @@ def extract_utrs_from_gff3(
             if len(parts) < 9:
                 continue
             chrom, _, ftype, s_str, e_str, _, strand, _, attrs = parts[:9]
-            if ftype.lower() != target_key:
+            fl = ftype.lower()
+            if fl in ("exon", "cds"):
+                for parent in _gff_attr(attrs, "Parent").split(","):
+                    if not parent:
+                        continue
+                    t = tx.setdefault(parent, {"chrom": chrom, "strand": strand, "exons": [], "cds": [],
+                                               "gene": ""})
+                    t["exons" if fl == "exon" else "cds"].append((int(s_str), int(e_str)))
+                    t["gene"] = t["gene"] or _gff_attr(attrs, "gene")
+                continue
+            if fl in ("mrna", "transcript"):
+                tid = _gff_attr(attrs, "ID")
+                if tid:
+                    genes[tid] = _gff_attr(attrs, "gene") or _gff_attr(attrs, "Name") or _gff_attr(attrs, "Parent")
+                continue
+            if fl != target_key:
                 continue
             seen_features += 1
             ref = genome.get(chrom)
@@ -141,6 +201,11 @@ def extract_utrs_from_gff3(
                 extracted.append((f"{fasta_id_from_header(fid)} {utr_type}:{chrom}:{start+1}-{end}({strand})", sub))
                 lengths.append(len(sub))
 
+    if not seen_features:                                # no UTR features: from exons and CDS
+        for tid, t in tx.items():
+            t["gene"] = genes.get(tid) or t["gene"]
+        extracted, lengths = _derived_utrs(tx, genome, utr_type, min_utr_len)
+        seen_features = sum(1 for t in tx.values() if t["cds"])
     ensure_dir(out_fasta.parent)
     write_fasta(extracted, out_fasta)
     mean_len = (sum(lengths) / len(lengths)) if lengths else 0.0

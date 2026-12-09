@@ -97,9 +97,12 @@ def prepare_targets(d: Path, mode: str, utr_kind: str = "3utr", min_utr: int = 3
         s = ux.extract_utrs_from_bed(src, inp / "targets_source.bed", out, min_utr_len=int(min_utr))
         msg = f"{s.extracted_count} UTRs from {s.total_transcripts} BED intervals"
     elif mode == "gff":
+        from .genomes import organelle_ids
+        drop = organelle_ids(src)
         s = ux.extract_utrs_from_gff3(src, inp / "targets_source.gff3", out, utr_type=utr_kind,
-                                      min_utr_len=int(min_utr))
-        msg = f"{s.extracted_count} {utr_kind.upper()}s from the GFF3 features"
+                                      min_utr_len=int(min_utr), exclude=drop)
+        msg = f"{s.extracted_count} {utr_kind.upper()}s from the GFF3 annotation" + \
+            (f" (organelle sequences left out: {', '.join(sorted(drop))})" if drop else "")
     else:
         shutil.copyfile(src, out)
         from .io_utils import read_fasta
@@ -142,6 +145,19 @@ def _fetch_inputs(d: Path, cfg: dict, log) -> None:
         if parts:
             (inp / "targets_source.fasta").write_text("".join(p if p.endswith("\n") else p + "\n" for p in parts))
     shutil.rmtree(inp / "_ncbi", ignore_errors=True)
+    if cfg.get("nuclear_source") or cfg.get("targets_assembly"):
+        from . import genomes
+
+        def glog(msg):
+            log(msg)
+            _update(d, message=msg)
+        if cfg.get("nuclear_source") and not (inp / "nuclear.fasta").exists():
+            fna, _ = genomes.fetch(cfg["nuclear_source"], glog)
+            genomes.link(fna, inp / "nuclear.fasta")
+        if cfg.get("targets_assembly") and not (inp / "targets_source.fasta").exists():
+            fna, gff = genomes.fetch(cfg["targets_assembly"], glog, annotation=True)
+            genomes.link(gff, inp / "targets_source.gff3")
+            genomes.link(fna, inp / "targets_source.fasta")
     t = cfg.get("targets") or {}
     if (inp / "targets_source.fasta").exists() and not (inp / "targets.fasta").exists():
         log(prepare_targets(d, t.get("mode", "utr"), t.get("utr_kind", "3utr"), t.get("min_utr", 30),
@@ -150,10 +166,13 @@ def _fetch_inputs(d: Path, cfg: dict, log) -> None:
 
 def create(files: dict[str, bytes], reads: dict[str, bytes], accessions: list[str], params: Params,
            label: str = "", email: str = "", bams: dict[str, bytes] | None = None, mito_accession: str = "",
-           transcript_accessions: list[str] | None = None, targets: dict | None = None) -> str:
+           transcript_accessions: list[str] | None = None, targets: dict | None = None,
+           nuclear_source: str = "", targets_assembly: str = "") -> str:
     """files: {"mito.gb"|"mito.fasta"|"annotation.gb|.gff3"|"targets_source.fasta"|"targets_source.bed|.gff3"
     |"nuclear.fasta": bytes}; reads / bams: {file name: bytes}; accessions: ENA/SRA runs; mito_accession and
-    transcript_accessions: NCBI; targets: how to turn the nuclear sequences into UTRs (see prepare_targets)."""
+    transcript_accessions: NCBI; targets: how to turn the nuclear sequences into UTRs (see prepare_targets).
+    nuclear_source (NUMT filter) and targets_assembly (genome + GFF3 for the UTRs): an NCBI assembly accession
+    or a link, downloaded by the job into a shared cache (genomes too large to upload)."""
     from common.notify import valid_email
     accs = [a.strip().upper() for a in accessions if a.strip()]
     bad = [a for a in accs if not RUN_ACC.match(a)]
@@ -163,6 +182,14 @@ def create(files: dict[str, bytes], reads: dict[str, bytes], accessions: list[st
     for a in [mito_accession.strip()] * bool(mito_accession.strip()) + tacc:
         if not NCBI_ACC.match(a):
             raise ValueError(f"Not an NCBI nucleotide accession: {a}")
+    from .genomes import ASSEMBLY_ACC, check_source
+    nuclear_source, targets_assembly = nuclear_source.strip(), targets_assembly.strip().upper()
+    if nuclear_source and check_source(nuclear_source):
+        raise ValueError(check_source(nuclear_source))
+    if targets_assembly and not ASSEMBLY_ACC.match(targets_assembly):
+        raise ValueError(f"Not an NCBI assembly accession (GCF_/GCA_ + 9 digits): {targets_assembly}")
+    if targets_assembly:
+        targets = {**(targets or {}), "mode": "gff"}
     JOBS_DIR.mkdir(parents=True, exist_ok=True)
     jid = "sh-" + time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6]
     d = JOBS_DIR / jid
@@ -178,7 +205,8 @@ def create(files: dict[str, bytes], reads: dict[str, bytes], accessions: list[st
     email = email.strip() if valid_email(email or "") else ""
     _write_json(d / "job.json", {"params": asdict(params), "label": label, "email": email, "accessions": accs,
                                  "mito_accession": mito_accession.strip(), "transcript_accessions": tacc,
-                                 "targets": targets or {"mode": "utr"}})
+                                 "targets": targets or {"mode": "utr"}, "nuclear_source": nuclear_source,
+                                 "targets_assembly": targets_assembly})
     _update(d, state="queued", created=time.time(), label=label, message="queued", progress=0.0,
             n_libraries=len(reads) + len(accs) + len(bams or {}), notify=bool(email))
     _spawn(d, "run-job")

@@ -225,19 +225,30 @@ def _sha(path: Path) -> str:
 
 
 def nuclear_index(fasta: Path, threads: int, log: Callable) -> Path:
-    """Bowtie2 index of a nuclear genome, built once per distinct FASTA and shared by all jobs."""
-    d = INDEX_DIR / _sha(fasta)
+    """Bowtie2 index of a nuclear genome, built once per distinct FASTA and shared by all jobs. Organelle
+    sequences in the FASTA (assemblies usually carry the mitochondrial genome) are left out: the filter would
+    otherwise remove every mitochondrial read."""
+    from .genomes import organelle_ids, without
+    d = INDEX_DIR / (_sha(fasta) + "-nuclear")
     d.mkdir(parents=True, exist_ok=True)
     prefix = d / "nuc"
     with open(d / ".lock", "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)                  # one build at a time; others wait and reuse it
         if not (d / "done").exists():
-            log(f"Building the Bowtie2 index of the nuclear genome ({fasta.stat().st_size / 1e6:.0f} MB); "
+            src = Path(fasta).resolve()
+            drop = organelle_ids(src)
+            if drop:
+                log(f"Organelle sequence(s) left out of the nuclear genome: {', '.join(sorted(drop))}")
+                src = without(src, drop, d / "nuclear_only.fa")
+            log(f"Building the Bowtie2 index of the nuclear genome ({src.stat().st_size / 1e6:.0f} MB); "
                 "it is cached for later jobs")
-            alignment.build_bowtie2_index(fasta, prefix, threads=threads, log_fn=log)
-            (d / "done").write_text(time.strftime("%Y-%m-%d %H:%M:%S"))
+            alignment.build_bowtie2_index(src, prefix, threads=threads, log_fn=log)
+            if drop:
+                src.unlink(missing_ok=True)
+            (d / "done").write_text(time.strftime("%Y-%m-%d %H:%M:%S") + (f"\nwithout {sorted(drop)}" if drop else ""))
         else:
             log("Nuclear genome index found in the cache")
+        (d / "used").write_text(time.strftime("%Y-%m-%d %H:%M:%S"))   # kept while used (genomes.cleanup)
     return prefix
 
 

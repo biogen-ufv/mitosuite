@@ -20,7 +20,7 @@ TRIM_TOOLS = ["auto", "cutadapt", "fastp", "python"]
 DISTS = {"calibrate": "Calibrated on your 3'UTRs (RNAcalibrate)", "3utr_human": "Built-in: human 3'UTRs",
          "3utr_fly": "Built-in: fly 3'UTRs", "3utr_worm": "Built-in: worm 3'UTRs"}
 UTR_MODES = {"utr": "3'/5' UTRs (use as they are)", "mrna": "Full mRNAs / transcripts (UTR beyond the longest ORF)",
-             "bed": "Transcripts + BED of the UTRs (SmithHunter format)", "gff": "Genome + GFF3 with UTR features"}
+             "bed": "Transcripts + BED of the UTRs (SmithHunter format)", "gff": "Genome + GFF3 (UTR features, or exons + CDS)"}
 
 
 # ---------------------------------------------------------------------- helpers ---- #
@@ -208,26 +208,39 @@ def _w_targets(p: Params, k: str) -> dict:
     return out
 
 
-def _w_targets_input(k: str) -> tuple:
-    """Nuclear sequences for target prediction: file or NCBI accessions, and what they are."""
+def _w_targets_input(k: str, assembly: bool = False) -> tuple:
+    """Nuclear sequences for target prediction: file, NCBI accessions of mRNAs or (assembly=True, in a new job)
+    an NCBI genome assembly whose genome and GFF3 the job downloads; and what they are."""
     c1, c2 = st.columns(2)
     up = c1.file_uploader("Nuclear transcriptome / 3'UTRs / genome (FASTA)", type=["fasta", "fa", "fas", "fna", "gz"],
                           key=f"{k}tgt")
     accs = c1.text_input("…or NCBI accessions of mRNAs (comma-separated)", key=f"{k}tacc",
                          placeholder="e.g. NM_000518.5, NM_001101.5")
-    mode = c2.selectbox("These sequences are", list(UTR_MODES), format_func=UTR_MODES.get, key=f"{k}tmode")
+    asm = ""
+    if assembly:
+        asm = c1.text_input("…or NCBI genome assembly (genome + GFF3 downloaded by the job)", key=f"{k}tasm",
+                            placeholder="e.g. GCF_000001405.40",
+                            help="For genomes too large to upload. The 3'/5' UTRs of every coding transcript are "
+                                 "taken from the annotation (the longest per gene). The genome is kept in a cache "
+                                 "and reused by later jobs.").strip()
+    if asm:
+        mode = "gff"
+        c2.caption(f"**{asm}**: genome + GFF3 from NCBI; UTRs from the annotation.")
+    else:
+        mode = c2.selectbox("These sequences are", list(UTR_MODES), format_func=UTR_MODES.get, key=f"{k}tmode")
     extra = None
-    if mode == "bed":
+    if mode == "bed" and not asm:
         extra = c2.file_uploader("BED with the UTR intervals (e.g. SmithHunter test_UTR.bed)", type=["bed", "txt", "gz"],
                                  key=f"{k}tbed")
-    elif mode == "gff":
-        extra = c2.file_uploader("GFF3 with three_prime_UTR / five_prime_UTR features", type=["gff", "gff3", "gz"],
+    elif mode == "gff" and not asm:
+        extra = c2.file_uploader("GFF3 (three_prime_UTR / five_prime_UTR features, or exons + CDS)", type=["gff", "gff3", "gz"],
                                  key=f"{k}tgff")
     u1, u2, u3 = c2.columns(3)
     kind = u1.selectbox("UTR region", ["3utr", "5utr"], key=f"{k}tkind", disabled=mode in ("utr", "bed"))
     min_utr = u2.number_input("Min UTR length (nt)", 15, 500, 30, key=f"{k}tmin", disabled=mode == "utr")
     min_orf = u3.number_input("Min ORF length (nt)", 60, 1000, 150, key=f"{k}torf", disabled=mode != "mrna")
-    return up, [a.strip() for a in accs.split(",") if a.strip()], mode, extra, kind, int(min_utr), int(min_orf)
+    return (up, [a.strip() for a in accs.split(",") if a.strip()], mode, extra, kind, int(min_utr), int(min_orf),
+            asm)
 
 
 # ---------------------------------------------------------------------- submit ----- #
@@ -259,13 +272,34 @@ def _submit_form():
                                 key=f"{K}bam") or []
         st.caption("Reads on the reference with the ID or the length of the genome above are used; trimming, the "
                    "NUMT filter and mapping are skipped.")
-    nuc = None
+    nuc, nuc_src = None, ""
     if src != "BAM alignments (already mapped to this genome)":
-        nuc = st.file_uploader("Nuclear genome (FASTA, optional): removes NUMT / nuclear reads before mapping; indexed "
-                               "once and cached", type=["fasta", "fa", "fna", "gz"], key=f"{K}nuc")
+        st.markdown("**Nuclear genome (optional)**: removes NUMT / nuclear reads before mapping; its Bowtie2 index is "
+                    "built once and cached.")
+        how = st.radio("Nuclear genome", ["None", "FASTA file (up to 200 MB)", "NCBI genome assembly",
+                                          "Link to a FASTA (.fa / .fa.gz)"], horizontal=True, key=f"{K}nucsrc",
+                       label_visibility="collapsed")
+        if how.startswith("FASTA"):
+            nuc = st.file_uploader("Nuclear genome (FASTA)", type=["fasta", "fa", "fna", "gz"], key=f"{K}nuc")
+        elif how.startswith("NCBI"):
+            nuc_src = st.text_input("Assembly accession (downloaded by the job)", key=f"{K}nucacc",
+                                    placeholder="e.g. GCF_000001405.40 (human GRCh38)",
+                                    help="RefSeq (GCF_) or GenBank (GCA_). Without a version, the latest one. The "
+                                         "genome is kept in a cache: later jobs with the same assembly reuse it and "
+                                         "its index.").strip()
+        elif how.startswith("Link"):
+            nuc_src = st.text_input("Link (http, https or ftp; gzip or plain FASTA)", key=f"{K}nucurl",
+                                    placeholder="e.g. https://ftp.ensembl.org/pub/…/dna/…dna.toplevel.fa.gz").strip()
+        if nuc_src:
+            from smithhunter.genomes import check_source
+            if check_source(nuc_src):
+                st.error(check_source(nuc_src))
+            else:
+                st.caption("Downloaded when the job starts (a human genome takes some minutes; the first index "
+                           "about an hour), then cached for later jobs.")
 
     st.markdown("#### 3 · Nuclear sequences for target prediction (optional)")
-    tgt, tacc, tmode, textra, tkind, tmin, torf = _w_targets_input(K)
+    tgt, tacc, tmode, textra, tkind, tmin, torf, tasm = _w_targets_input(K, assembly=True)
 
     p = Params()
     if src != "BAM alignments (already mapped to this genome)":
@@ -303,7 +337,7 @@ def _submit_form():
             files["targets_source.bed" if tmode == "bed" else "targets_source.gff3"] = _gunzip(textra.getvalue())
         if nuc is not None:
             files["nuclear.fasta"] = _gunzip(nuc.getvalue())
-        if tmode in ("bed", "gff") and (tgt is None or textra is None):
+        if tmode in ("bed", "gff") and not tasm and (tgt is None or textra is None):
             st.error("This kind of nuclear input needs both the FASTA and the BED / GFF3 file.")
             return
         try:
@@ -311,7 +345,8 @@ def _submit_form():
                               label=label or (fq[0].name if fq else accs[0] if accs else bams[0].name if bams else ""),
                               email=email, bams={f.name: f.getvalue() for f in bams},
                               mito_accession="" if gb is not None else mito_acc, transcript_accessions=tacc,
-                              targets={"mode": tmode, "utr_kind": tkind, "min_utr": tmin, "min_orf": torf})
+                              targets={"mode": tmode, "utr_kind": tkind, "min_utr": tmin, "min_orf": torf},
+                              nuclear_source=nuc_src, targets_assembly=tasm)
         except ValueError as e:
             st.error(str(e))
             return
@@ -471,11 +506,14 @@ def _tab_targets(jid, d, sm, p, busy, k):
         st.caption("SmithHunter searches 3' UTRs (or 5' UTRs). Full mRNAs are converted through the longest "
                    "canonical ORF (non-model organisms), or UTRs are taken from a BED of transcripts or the GFF3 "
                    "of a genome.")
-        up, accs, mode, extra, kind, mnu, mno = _w_targets_input(f"{k}x_")
+        up, accs, mode, extra, kind, mnu, mno, _ = _w_targets_input(f"{k}x_")
         src = d / "inputs" / "targets_source.fasta"
         if st.button("✂️ Extract UTRs", key=f"{k}xgo", disabled=busy or (up is None and not accs and not src.exists())):
             try:
                 inp = d / "inputs"
+                for f in inp.glob("targets_source.*"):     # links to a cached genome: never write through them
+                    if f.is_symlink() and (up is not None or accs or extra is not None):
+                        f.unlink()
                 if up is not None:
                     src.write_bytes(_gunzip(up.getvalue()))
                 elif accs:
