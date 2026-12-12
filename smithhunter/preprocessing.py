@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import gzip
+import re
 import statistics
 from collections import Counter
 from dataclasses import dataclass
@@ -186,7 +187,15 @@ def trim_and_filter_reads(
         else:
             chosen = "python"
 
-    adapter_clean = adapter_3p.strip().upper()
+    adapter_clean = adapter_3p.strip().upper().replace("U", "T")
+    if not re.fullmatch(r"[ACGTNRYKMSWBDHV]{0,200}", adapter_clean):
+        raise ValueError(f"The 3' adapter must be a DNA sequence (IUPAC letters), got: {adapter_3p[:60]!r}")
+
+    if chosen == "fastp" and discard_untrimmed and adapter_clean:
+        # fastp cannot drop the reads without the adapter: another trimmer does it
+        chosen = "cutadapt" if has_tool("cutadapt") else "python"
+        if log_fn:
+            log_fn(f"fastp cannot discard untrimmed reads; using {chosen} for {in_fastq.name}.")
 
     if chosen == "cutadapt":
         if not has_tool("cutadapt"):

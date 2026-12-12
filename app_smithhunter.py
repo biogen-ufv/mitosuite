@@ -2,7 +2,10 @@
 nuclear targets, in the seven steps of SmithHunterPy. The long steps run in the background as a job (like
 The One RingMap annotations) and can be run again with other parameters; the analyses of tabs 4–7 run on the page."""
 import gzip
+import io
 import json
+import os
+import re
 import time
 from pathlib import Path
 
@@ -33,8 +36,22 @@ def _remember(jid: str) -> None:
         _my_jobs().append(jid)
 
 
+MAX_GUNZIP_BYTES = int(float(os.environ.get("SMITH_MAX_UPLOAD_GUNZIP_GB", 4)) * 1e9)
+
+
 def _gunzip(data: bytes) -> bytes:
-    return gzip.decompress(data) if data[:2] == b"\x1f\x8b" else data
+    """Decompresses a gzip upload, refusing archives that expand past MAX_GUNZIP_BYTES (gzip bombs)."""
+    if data[:2] != b"\x1f\x8b":
+        return data
+    try:
+        with gzip.GzipFile(fileobj=io.BytesIO(data)) as gz:
+            out = gz.read(MAX_GUNZIP_BYTES + 1)
+    except (OSError, EOFError) as exc:
+        raise ValueError(f"Damaged gzip file: {exc}") from None
+    if len(out) > MAX_GUNZIP_BYTES:
+        raise ValueError(f"A compressed upload expands past {MAX_GUNZIP_BYTES / 1e9:.0f} GB; give a smaller file "
+                         "or an NCBI accession / link instead.")
+    return out
 
 
 def _preview(png: Path) -> Path:
@@ -129,7 +146,9 @@ def _w_trim(p: Params, k: str) -> dict:
     q = c3.number_input("Minimum 3' Phred quality", 0, 40, int(p.min_qual), key=f"{k}q")
     tool = c3.selectbox("Trimming engine", TRIM_TOOLS, index=TRIM_TOOLS.index(p.trim_tool), key=f"{k}tt",
                         help="auto: Cutadapt, else fastp, else the built-in Python trimmer.")
-    disc = c3.checkbox("Discard untrimmed reads", p.discard_untrimmed, key=f"{k}du")
+    disc = c3.checkbox("Discard untrimmed reads", p.discard_untrimmed, key=f"{k}du",
+                       help="Reads without the adapter are dropped (cutadapt --trimmed-only). fastp has no such "
+                            "option: with fastp chosen, cutadapt (or the built-in trimmer) is used instead.")
     return {"adapter": adapter, "min_len": int(mn), "max_len": int(mx), "min_qual": int(q), "trim_tool": tool,
             "discard_untrimmed": disc}
 
@@ -139,7 +158,12 @@ def _w_align(p: Params, k: str) -> dict:
     mode = c1.selectbox("Bowtie2 mode", ["end-to-end", "local"], index=["end-to-end", "local"].index(p.align_mode),
                         key=f"{k}am")
     mm = c2.selectbox("Seed mismatches (-N)", [0, 1], index=int(p.mismatches), key=f"{k}mm")
-    return {"align_mode": mode, "mismatches": int(mm)}
+    opts = [-1, 0, 1, 2, 3]
+    mx = c2.selectbox("Max mismatches per read", opts, index=opts.index(p.max_mismatches) if p.max_mismatches in opts
+                      else 0, key=f"{k}mx", format_func=lambda v: "no limit" if v < 0 else str(v),
+                      help="Bowtie2 -N limits only the seed; alignments with more mismatches in the whole read "
+                           "(XM / NM tag) are left out. Also applied to uploaded BAM files that carry these tags.")
+    return {"align_mode": mode, "mismatches": int(mm), "max_mismatches": int(mx)}
 
 
 def _w_filters(p: Params, k: str, n_libs: int | None = None) -> dict:
@@ -326,28 +350,31 @@ def _submit_form():
         if p.min_len > p.max_len:
             st.error("Minimum length cannot exceed maximum length.")
             return
-        files = {}
-        if gb is not None:
-            files["mito.gb" if gb.getvalue().lstrip().upper().startswith(b"LOCUS") else "mito.fasta"] = gb.getvalue()
-        if ann is not None:
-            files["annotation.gff3" if ann.name.lower().endswith(("gff", "gff3")) else "annotation.gb"] = ann.getvalue()
-        if tgt is not None:
-            files["targets_source.fasta"] = _gunzip(tgt.getvalue())
-        if textra is not None:
-            files["targets_source.bed" if tmode == "bed" else "targets_source.gff3"] = _gunzip(textra.getvalue())
-        if nuc is not None:
-            files["nuclear.fasta"] = _gunzip(nuc.getvalue())
         if tmode in ("bed", "gff") and not tasm and (tgt is None or textra is None):
             st.error("This kind of nuclear input needs both the FASTA and the BED / GFF3 file.")
             return
+        if not re.fullmatch(r"[ACGTUNRYKMSWBDHV]{0,200}", (p.adapter or "").strip().upper()):
+            st.error("The 3' adapter must be a DNA sequence (A, C, G, T or IUPAC letters).")
+            return
         try:
-            jid = jobs.create(files, {f.name: f.getvalue() for f in fq}, accs, p,
+            files = {}
+            if gb is not None:
+                files["mito.gb" if gb.getvalue().lstrip().upper().startswith(b"LOCUS") else "mito.fasta"] = gb.getvalue()
+            if ann is not None:
+                files["annotation.gff3" if ann.name.lower().endswith(("gff", "gff3")) else "annotation.gb"] = ann.getvalue()
+            if tgt is not None:
+                files["targets_source.fasta"] = _gunzip(tgt.getvalue())
+            if textra is not None:
+                files["targets_source.bed" if tmode == "bed" else "targets_source.gff3"] = _gunzip(textra.getvalue())
+            if nuc is not None:
+                files["nuclear.fasta"] = _gunzip(nuc.getvalue())
+            jid = jobs.create(files, {f.name: f for f in fq}, accs, p,                 # streamed to disk
                               label=label or (fq[0].name if fq else accs[0] if accs else bams[0].name if bams else ""),
-                              email=email, bams={f.name: f.getvalue() for f in bams},
+                              email=email, bams={f.name: f for f in bams},
                               mito_accession="" if gb is not None else mito_acc, transcript_accessions=tacc,
                               targets={"mode": tmode, "utr_kind": tkind, "min_utr": tmin, "min_orf": torf},
                               nuclear_source=nuc_src, targets_assembly=tasm)
-        except ValueError as e:
+        except (ValueError, OSError, EOFError) as e:     # also a corrupt .gz
             st.error(str(e))
             return
         _remember(jid)
@@ -902,8 +929,9 @@ def _results(jid: str):
         return
     st.markdown(f"### {s.get('label') or jid}")
     st.caption(f"Job `{jid}` · submitted {time.strftime('%Y-%m-%d %H:%M', time.localtime(s.get('created', 0)))}")
+    busy = jobs.busy(jid)                 # a job whose worker died is marked failed here
+    s = jobs.read_status(jid) or s
     _status(jid)
-    busy = s.get("state") in ("queued", "running")
     if s.get("state") == "failed":
         st.error(f"The last run failed: {s.get('message', '')}")
         log = d / "pipeline.log"
@@ -927,6 +955,10 @@ def _results(jid: str):
     m[5].metric("Convergent targets", sm.get("n_convergent") if sm.get("n_convergent") is not None else "–")
     for w in sm.get("warnings", []):
         st.warning(w)
+    if (s or {}).get("inputs_removed"):
+        st.info(f"This job failed more than {jobs.FAILED_KEEP_DAYS:g} days ago: its raw reads, BAM files and nuclear "
+                "genome were removed to free disk space. Jobs with ENA runs download them again; otherwise "
+                "submit a new job.")
     if busy:
         st.info("The job is running: the results below are from the previous run and the actions are disabled "
                 "until it finishes.")

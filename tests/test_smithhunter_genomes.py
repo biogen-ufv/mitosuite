@@ -109,6 +109,9 @@ class Fetch(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
+        from smithhunter import netsafe
+        cls._allow = netsafe.ALLOW_PRIVATE
+        netsafe.ALLOW_PRIVATE = True            # the test server is on 127.0.0.1
         cls.www = Path(tempfile.mkdtemp())
         (cls.www / "g.fa.gz").write_bytes(gzip.compress(f">chr1\n{CHR}\n".encode()))
         (cls.www / "g.fa").write_text(f">chrX\n{CHR}\n")
@@ -121,6 +124,8 @@ class Fetch(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
+        from smithhunter import netsafe
+        netsafe.ALLOW_PRIVATE = cls._allow
         cls.srv.shutdown()
 
     def setUp(self):

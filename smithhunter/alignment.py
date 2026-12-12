@@ -278,20 +278,25 @@ def fold_circular(read: "MappedRead", lengths: dict[str, int] | None) -> "Mapped
 
 def collapse_bams(bam_paths: list[Path], lengths: dict[str, int] | None = None,
                   sample_names: list[str] | None = None,
-                  log_fn: Callable[[str], None] | None = None) -> tuple[list[tuple["MappedRead", int]], dict[str, int]]:
+                  log_fn: Callable[[str], None] | None = None, max_mismatches: int | None = None,
+                  dropped: dict | None = None) -> tuple[list[tuple["MappedRead", int]], dict[str, int]]:
     """Distinct alignments of all BAMs with their counts (read names dropped), and mapped reads per
-    sample. Positions folded onto the circular genome."""
+    sample (after the mismatch limit; the reads over it go to dropped[sample]). Positions folded onto the
+    circular genome."""
     from collections import Counter
     c: Counter = Counter()
     mapped: dict[str, int] = {}
     for i, bam in enumerate(bam_paths):
         sname = sample_names[i] if sample_names else sample_id_from_path(bam)
-        n = 0
-        for r in iter_bam_alignments(bam, sample_name=sname, log_fn=log_fn):
+        n, over = 0, []
+        for r in iter_bam_alignments(bam, sample_name=sname, log_fn=log_fn, max_mismatches=max_mismatches,
+                                     dropped=over):
             r = fold_circular(r, lengths)
             c[MappedRead(r.chrom, r.start, r.end, r.strand, r.seq_rna, "", r.sample)] += 1
             n += 1
         mapped[sname] = n
+        if dropped is not None:
+            dropped[sname] = over[0] if over else 0
     return list(c.items()), mapped
 
 
@@ -312,20 +317,50 @@ def count_bam_mapped_reads(bam_path: Path) -> int:
     return 0
 
 
+def _mismatch_count(tags: dict) -> int | None:
+    """Mismatches of an alignment: XM (bowtie2) or else NM (edit distance); None without either tag."""
+    for t in ("XM", "NM"):
+        if t in tags:
+            try:
+                return int(tags[t])
+            except (TypeError, ValueError):
+                return None
+    return None
+
+
 def iter_bam_alignments(
     bam_path: Path,
     sample_name: str | None = None,
     log_fn: Callable[[str], None] | None = None,
+    max_mismatches: int | None = None,
+    dropped: list | None = None,
 ) -> Iterator[MappedRead]:
     """
     Itera sobre alinhamentos primários mapeados de um BAM retornando sempre
     a sequência na orientação biológica 5'->3' do RNA (corrige fita reversa!).
+    max_mismatches: alignments with more mismatches (XM, else NM tag) are skipped and counted in dropped[0];
+    alignments without either tag are kept.
     """
     sname = sample_name or sample_id_from_path(bam_path)
+    limit = None if max_mismatches is None or int(max_mismatches) < 0 else int(max_mismatches)
+
+    def too_many(tags: dict) -> bool:
+        if limit is None:
+            return False
+        n = _mismatch_count(tags)
+        if n is not None and n > limit:
+            if dropped is not None:
+                dropped[0] += 1
+            return True
+        return False
+    if dropped is not None and not dropped:
+        dropped.append(0)
     if pysam is not None:
         with pysam.AlignmentFile(str(bam_path), "rb") as bf:
             for aln in bf.fetch(until_eof=True):
                 if aln.is_unmapped or aln.is_secondary or aln.is_supplementary:
+                    continue
+                if limit is not None and too_many(dict(aln.get_tags())):
                     continue
                 seq_fwd = aln.get_forward_sequence()
                 if not seq_fwd:
@@ -361,6 +396,8 @@ def iter_bam_alignments(
         cigar = parts[5]
         seq_sam = parts[9].upper()
         if chrom == "*" or not seq_sam or seq_sam == "*":
+            continue
+        if limit is not None and too_many({t[:2]: t[5:] for t in parts[11:] if len(t) > 5 and t[2] == ":"}):
             continue
         is_rev = bool(flag & 0x10)
         seq_rna = reverse_complement(seq_sam) if is_rev else seq_sam

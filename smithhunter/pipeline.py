@@ -25,6 +25,7 @@ import contextlib
 import fcntl
 import gzip
 import hashlib
+import io
 import json
 import os
 import shutil
@@ -76,7 +77,8 @@ class Params:
     discard_untrimmed: bool = False
     # mapping and SmithHunter filters (tab 2)
     align_mode: str = "end-to-end"          # end-to-end | local
-    mismatches: int = 1
+    mismatches: int = 1                     # seed mismatches (bowtie2 -N)
+    max_mismatches: int = -1                # mismatches allowed in the whole read (XM/NM tag); -1 = no limit
     seed_len: int = 16
     min_total_reads: int = 20
     min_reads_per_rep: int = 5
@@ -346,7 +348,8 @@ def stage_preprocess(d: Path, p: Params, log: Callable) -> None:
                                                                "trim_tool", "discard_untrimmed")})
 
 
-def _bam_reads_to_mito(bams: list[Path], samples: list[str], mito_id: str, mito_len: int, log: Callable):
+def _bam_reads_to_mito(bams: list[Path], samples: list[str], mito_id: str, mito_len: int, log: Callable,
+                       max_mismatches: int = -1, dropped: dict | None = None):
     """External BAMs: the reads on the reference of the mitochondrial genome (same ID or length, or the
     only reference) are taken, under the ID of the genome given."""
     import pysam
@@ -358,12 +361,15 @@ def _bam_reads_to_mito(bams: list[Path], samples: list[str], mito_id: str, mito_
             if not ok and len(bf.references) == 1:
                 ok = set(bf.references)
         found |= bool(ok)
-        n = 0
-        for r in alignment.iter_bam_alignments(bam, sample_name=sname, log_fn=log):
+        n, over = 0, []
+        for r in alignment.iter_bam_alignments(bam, sample_name=sname, log_fn=log, max_mismatches=max_mismatches,
+                                               dropped=over):
             if r.chrom in ok:
                 c[MappedRead(mito_id, r.start, r.end, r.strand, r.seq_rna, "", sname)] += 1
                 n += 1
         mapped[sname] = n
+        if dropped is not None:
+            dropped[sname] = over[0] if over else 0
     if not found:
         raise ValueError(f"No reference in the BAM files matches the mitochondrial genome ({mito_id}, "
                          f"{mito_len} bp).")
@@ -384,8 +390,9 @@ def stage_map(d: Path, p: Params, log: Callable) -> None:
             s["warnings"].append(msg)
     update_summary(d, meta)
     nuc = Path(d) / "inputs" / "nuclear.fasta"
+    over: dict = {}
     if mode == "bam":
-        collapsed, mapped = _bam_reads_to_mito(libs, samples, mito_id, mito_len, log)
+        collapsed, mapped = _bam_reads_to_mito(libs, samples, mito_id, mito_len, log, p.max_mismatches, over)
         df_map = pd.DataFrame([{"sample": k, "total_reads": None, "nuclear_filtered": None, "reads_to_mito": None,
                                 "mito_mapped": v, "mito_rate_pct": None} for k, v in mapped.items()])
     else:
@@ -405,7 +412,12 @@ def stage_map(d: Path, p: Params, log: Callable) -> None:
                          "reads_to_mito": ms.reads_to_mito, "mito_mapped": ms.mito_mapped_reads,
                          "mito_rate_pct": ms.mito_mapping_rate_pct})
         df_map = pd.DataFrame(rows)
-        collapsed, _ = alignment.collapse_bams(bams, lengths, list(df_map["sample"]), log_fn=log)
+        collapsed, _ = alignment.collapse_bams(bams, lengths, list(df_map["sample"]), log_fn=log,
+                                               max_mismatches=p.max_mismatches, dropped=over)
+    if p.max_mismatches >= 0:
+        df_map["over_max_mismatches"] = df_map["sample"].map(over).fillna(0).astype(int)
+        log(f"Alignments with more than {p.max_mismatches} mismatch(es) left out: "
+            + ", ".join(f"{k} {v}" for k, v in over.items()))
     df_map.to_csv(res / "mapping_stats.csv", index=False)
     pd.DataFrame([{"sample": r.sample, "chrom": r.chrom, "start": r.start, "end": r.end, "strand": r.strand,
                    "seq": r.seq_rna, "count": w} for r, w in collapsed],
@@ -413,7 +425,7 @@ def stage_map(d: Path, p: Params, log: Callable) -> None:
         res / "collapsed_alignments.csv.gz", index=False)
     figs = _fig("map", plotting.plot_mapping_summary(df_map.fillna(0), fd, name="mapping_summary"),
                 "mapping", "Alignment summary per library")
-    _finish(d, "map", figs, {k: getattr(p, k) for k in ("align_mode", "mismatches", "seed_len")},
+    _finish(d, "map", figs, {k: getattr(p, k) for k in ("align_mode", "mismatches", "max_mismatches", "seed_len")},
             nuclear_filter=nuc.exists(), n_alignments=len(collapsed), input_mode=mode)
     if not collapsed:
         raise ValueError("No reads mapped to the mitochondrial genome: check the species, the adapter and the "
@@ -717,9 +729,10 @@ def mirbase_mature() -> Path:
         return out
     req = urllib.request.Request("https://mirbase.org/download/mature.fa", headers={"User-Agent": "MitoSuite"})
     with urllib.request.urlopen(req, timeout=180) as r:
-        data = r.read()
+        data = r.read(200 << 20)                         # mature.fa is ~4 MB
     if data[:2] == b"\x1f\x8b":
-        data = gzip.decompress(data)
+        with gzip.GzipFile(fileobj=io.BytesIO(data)) as gz:
+            data = gz.read(500 << 20)
     if not data.lstrip().startswith(b">"):
         raise ValueError("miRBase did not return a FASTA file.")
     tmp = out.with_suffix(".tmp")

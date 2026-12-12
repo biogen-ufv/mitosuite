@@ -182,14 +182,11 @@ def _stream_download(url: str, out_path: Path, timeout: int = 120, chunk_size: i
     """Baixa um arquivo via HTTP/HTTPS em streaming para não estourar a RAM."""
     ensure_dir(out_path.parent)
     tmp_path = out_path.with_suffix(out_path.suffix + ".part")
-    req = urllib.request.Request(url, headers={"User-Agent": "SmithHunterPy/1.0.0"})
+    from .netsafe import copy_capped, urlopen
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp, open(tmp_path, "wb") as out_fh:
-            while True:
-                chunk = resp.read(chunk_size)
-                if not chunk:
-                    break
-                out_fh.write(chunk)
+        with urlopen(url, {"User-Agent": "SmithHunterPy/1.0.0"}, timeout=timeout) as resp, \
+                open(tmp_path, "wb") as out_fh:
+            copy_capped(resp, out_fh, chunk=chunk_size)      # public hosts only, size capped
         tmp_path.replace(out_path)
     except Exception:
         if tmp_path.exists():
@@ -275,7 +272,7 @@ def download_sra_or_ncbi_srna(
         try:
             req = urllib.request.Request(api_url, headers={"User-Agent": "SmithHunterPy/1.0.0"})
             with urllib.request.urlopen(req, timeout=30) as resp:
-                content = resp.read().decode("utf-8").strip()
+                content = resp.read(4 << 20).decode("utf-8", "replace").strip()
             lines = content.splitlines()
             if len(lines) >= 2:
                 cols = lines[1].split("\t")
@@ -333,7 +330,7 @@ def download_bam_file(
     try:
         req = urllib.request.Request(api_url, headers={"User-Agent": "SmithHunterPy/1.0.0"})
         with urllib.request.urlopen(req, timeout=30) as resp:
-            content = resp.read().decode("utf-8").strip()
+            content = resp.read(4 << 20).decode("utf-8", "replace").strip()
         lines = content.splitlines()
         if len(lines) >= 2:
             cols = lines[1].split("\t")

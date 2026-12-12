@@ -13,11 +13,12 @@ import hashlib
 import json
 import re
 import shutil
+import os
 import time
-import urllib.request
 from pathlib import Path
 from typing import Callable
 
+from . import netsafe
 from .pipeline import DATA_DIR
 
 GENOMES_DIR = DATA_DIR / "genomes"
@@ -25,6 +26,9 @@ ASSEMBLY_ACC = re.compile(r"^GC[AF]_\d{9}(\.\d+)?$")
 URL_RE = re.compile(r"^(https?|ftp)://\S+$", re.I)
 NCBI_FTP = "https://ftp.ncbi.nlm.nih.gov/genomes/all"
 UA = {"User-Agent": "MitoSuite-SmithHunter"}
+# uncompressed genome size cap; the largest assemblies (some plants, lungfish) pass 40 GB
+MAX_GENOME_BYTES = int(float(os.environ.get("SMITH_MAX_GENOME_GB", 50)) * 1e9)
+MIN_FREE_BYTES = 5 * 10**9        # never fill the disk: keep this much free after a download
 
 
 # headers of organelle sequences in genome assemblies: NCBI "... mitochondrion, complete genome", Ensembl ">MT dna:...",
@@ -72,9 +76,11 @@ def without(fasta: Path, ids: set[str], out: Path) -> Path:
 def check_source(source: str) -> str:
     """'' when the source is an assembly accession or a URL, else the error message."""
     s = (source or "").strip()
-    if ASSEMBLY_ACC.match(s.upper()) or URL_RE.match(s):
+    if ASSEMBLY_ACC.match(s.upper()):
         return ""
-    return f"Not an NCBI assembly accession (GCF_/GCA_ + 9 digits) nor an http(s)/ftp link: {s}"
+    if URL_RE.match(s):
+        return netsafe.check_syntax(s)
+    return f"Not an NCBI assembly accession (GCF_/GCA_ + 9 digits) nor an http(s)/ftp link: {netsafe.redact(s)}"
 
 
 def _key(source: str) -> str:
@@ -90,8 +96,8 @@ def assembly_folder(acc: str) -> str:
     base, _, ver = acc.partition(".")
     digits = base[4:]
     parent = f"{NCBI_FTP}/{base[:3]}/{digits[0:3]}/{digits[3:6]}/{digits[6:9]}/"
-    with urllib.request.urlopen(urllib.request.Request(parent, headers=UA), timeout=60) as r:
-        listing = r.read().decode("utf-8", "replace")
+    with netsafe.urlopen(parent, UA, timeout=60) as r:
+        listing = r.read(16 << 20).decode("utf-8", "replace")
     dirs = sorted(set(re.findall(rf'href="({re.escape(base)}\.(\d+)_[^"/]*)/', listing)), key=lambda x: int(x[1]))
     if ver:
         dirs = [d for d in dirs if d[1] == ver]
@@ -103,28 +109,28 @@ def assembly_folder(acc: str) -> str:
 def _download(url: str, out: Path, log: Callable, what: str) -> None:
     """Streams url to disk (progress in the log), then decompresses it when it is gzip (by its magic bytes)."""
     raw = out.with_name(out.name + ".download")
-    t0, last, got = time.time(), 0.0, 0
+    t0, last = time.time(), [0.0]
+    limit = min(MAX_GENOME_BYTES, _room(out))
     try:
-        with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=120) as r, \
-                open(raw, "wb") as fh:
+        with netsafe.urlopen(url, UA, timeout=120) as r, open(raw, "wb") as fh:
             total = int(r.headers.get("Content-Length") or 0)
-            while True:
-                b = r.read(8 << 20)
-                if not b:
-                    break
-                fh.write(b)
-                got += len(b)
-                if time.time() - last > 15:
-                    last = time.time()
+            if total > limit:
+                raise netsafe.TooLarge(f"The {what} has {total / 1e9:.1f} GB; the limit here is {limit / 1e9:.1f} GB "
+                                       "(SMITH_MAX_GENOME_GB, free disk space).")
+
+            def tick(got):
+                if time.time() - last[0] > 15:
+                    last[0] = time.time()
                     pct = f" of {total / 1e6:.0f} MB" if total else ""
                     log(f"Downloading {what}: {got / 1e6:.0f} MB{pct} ({time.time() - t0:.0f} s)")
+            got = netsafe.copy_capped(r, fh, limit, on_chunk=tick)
         with open(raw, "rb") as fh:
             gz = fh.read(2) == b"\x1f\x8b"
         if gz:
             log(f"Decompressing {what} ({got / 1e6:.0f} MB)")
             part = out.with_name(out.name + ".part")
-            with gzip.open(raw, "rb") as src, open(part, "wb") as dst:
-                shutil.copyfileobj(src, dst, 8 << 20)
+            with gzip.open(raw, "rb") as src, open(part, "wb") as dst:     # capped: no gzip bomb
+                netsafe.copy_capped(src, dst, min(MAX_GENOME_BYTES, _room(out) + got))
             part.replace(out)
             raw.unlink()
         else:
@@ -132,6 +138,14 @@ def _download(url: str, out: Path, log: Callable, what: str) -> None:
     finally:
         for f in (raw, out.with_name(out.name + ".part")):
             f.unlink(missing_ok=True)
+
+
+def _room(path: Path) -> int:
+    """Bytes that may still be written next to path, keeping MIN_FREE_BYTES free."""
+    try:
+        return max(0, shutil.disk_usage(path.parent).free - MIN_FREE_BYTES)
+    except OSError:
+        return MAX_GENOME_BYTES
 
 
 def _check_fasta(path: Path) -> None:
@@ -160,17 +174,18 @@ def fetch(source: str, log: Callable, annotation: bool = False) -> tuple[Path, P
             name = folder.rstrip("/").rsplit("/", 1)[-1] if is_asm else ""
             if not fna.exists():
                 url = f"{folder}{name}_genomic.fna.gz" if is_asm else source
-                log(f"Downloading the nuclear genome {source} ({url})")
+                log(f"Downloading the nuclear genome {netsafe.redact(source)} ({netsafe.redact(url)})")
                 _download(url, fna, log, "genome")
                 _check_fasta(fna)
-                (d / "source.json").write_text(json.dumps({"source": source, "url": url,
+                (d / "source.json").write_text(json.dumps({"source": netsafe.redact(source),
+                                                           "url": netsafe.redact(url),
                                                            "date": time.strftime("%Y-%m-%d %H:%M:%S")}))
                 log(f"Nuclear genome saved ({fna.stat().st_size / 1e6:.0f} MB); later jobs reuse it")
             if need_gff:
                 log(f"Downloading the annotation (GFF3) of {source}")
                 _download(f"{folder}{name}_genomic.gff.gz", gff, log, "annotation")
         else:
-            log(f"Nuclear genome {source} found in the cache")
+            log(f"Nuclear genome {netsafe.redact(source)} found in the cache")
         (d / "used").write_text(time.strftime("%Y-%m-%d %H:%M:%S"))
     if annotation and not gff.exists():
         raise RuntimeError(f"No GFF3 annotation for {source}: give an NCBI assembly with annotation (GCF_ "
@@ -209,7 +224,7 @@ def cleanup(days: float) -> int:
         if not base.is_dir():
             continue
         for d in base.iterdir():
-            if not d.is_dir() or d in linked:
+            if not d.is_dir() or d.resolve() in linked:
                 continue
             stamp = d / "used" if (d / "used").exists() else d
             try:

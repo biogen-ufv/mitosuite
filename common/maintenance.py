@@ -1,6 +1,6 @@
 """Housekeeping run from the app at most once an hour: old The One RingMap and SmithHunter jobs (ANNOT_JOB_RETENTION_DAYS,
 default 30 days after they finish), SmithHunter's cached nuclear genomes and indexes unused as long,
-smAUG's NCBI BLAST cache entries (SMAUG_BLAST_CACHE_DAYS, default 90) and MitoPhylo hand-off files (24 h).
+the raw reads of failed SmithHunter jobs (SMITH_FAILED_KEEP_DAYS, default 3), smAUG's NCBI BLAST cache entries (SMAUG_BLAST_CACHE_DAYS, default 90) and MitoPhylo hand-off files (24 h).
 Session temp dirs are pruned by common.files; RQ results expire in Redis by themselves."""
 from __future__ import annotations
 
@@ -51,6 +51,11 @@ def run(force: bool = False) -> dict:
                     removed["smithhunter_jobs"] += 1
             except (OSError, ValueError):
                 continue
+    try:                                         # large inputs of failed SmithHunter jobs (SMITH_FAILED_KEEP_DAYS)
+        from smithhunter import jobs as sh_jobs
+        removed["smithhunter_failed_inputs"] = sh_jobs.cleanup_failed_inputs()
+    except Exception:
+        pass
     try:                                         # SmithHunter's cached nuclear genomes and their indexes
         from smithhunter import genomes
         removed["smithhunter_genomes"] = genomes.cleanup(days)

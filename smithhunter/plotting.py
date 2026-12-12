@@ -1140,10 +1140,15 @@ def create_network_graph(
                   cdn_resources="in_line")
     net.barnes_hut(gravity=-4000, central_gravity=0.35, spring_length=130)
 
+    import html as _html
+
+    def safe(x) -> str:        # IDs and descriptions come from user FASTA headers: shown as text, never as HTML
+        return _html.escape(str(x))[:200]
+
     added: set[str] = set()
     for _, row in df.iterrows():
-        c, t = str(row["cluster_id"]), str(row["target_id"])
-        desc = str(row.get("target_description", t))
+        c, t = safe(row["cluster_id"]), safe(row["target_id"])
+        desc = safe(row.get("target_description", row["target_id"]))
         energy, pval = row.get("energy"), row.get("pvalue")
         if c not in added:
             net.add_node(c, label=c, color="#3b82f6", shape="dot", size=20, title=f"smithRNA: {c}")

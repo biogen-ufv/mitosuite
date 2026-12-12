@@ -13,11 +13,9 @@ from .io_utils import (
     dna_to_rna,
     extract_circular_subseq,
     fasta_id_from_header,
-    read_fasta,
     read_fasta_dict,
     reverse_complement,
     rna_to_dna,
-    sample_id_from_path,
 )
 from .quantification import clean_target_id
 from .targets import evaluate_precursor_hairpins
@@ -346,7 +344,6 @@ def classify_trf_subtypes(
         c_strand = str(item.get("strand", "+"))
         c_len = max(1, c_end - c_start)
 
-        from .annotation import best_feature
         best_feat, best_ov = best_feature(c_start, c_end, c_strand, mito_features, genome_len)
         if best_feat is None or best_ov <= 0:
             item["sncrna_subtype"] = "Intergenic"
