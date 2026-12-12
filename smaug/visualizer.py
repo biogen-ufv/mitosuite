@@ -313,13 +313,18 @@ def _compute_gc_ring_path(
     r_base: float,
     r_amp: float,
     bins: int = 180,
+    reference: Optional[float] = None,
 ) -> str:
-    """Compute a smooth closed SVG polygon path for sliding-window GC content."""
+    """Compute a smooth closed SVG polygon path for sliding-window GC content.
+
+    The base circle (r_base) is `reference` GC (a fraction, e.g. 0.5), or the genome's mean GC when None;
+    r_amp is the radial excursion of a ±25 percentage-point deviation.
+    """
     n = len(seq)
     if n < 30:
         return ""
     seq_u = seq.upper()
-    mean_gc = (seq_u.count("G") + seq_u.count("C")) / n
+    mean_gc = reference if reference is not None else (seq_u.count("G") + seq_u.count("C")) / n
     win = max(30, n // bins)
     pts: List[str] = []
     for i in range(bins):
@@ -350,11 +355,18 @@ def render_circular_svg(
     show_trna_labels: bool = False,
     max_orf_labels: int = 16,
     show_orfs: bool = True,
+    show_title: bool = True,
+    radii: Optional[Dict[str, float]] = None,
+    gc_reference: Optional[float] = None,
 ) -> str:
     """Render a publication-grade circular mitochondrial genome map as SVG.
 
     show_orfs=False draws the genome layout only (canonical genes, scale, GC profile and legend): no hidden
     ORF rings, markers, counts or ORF legend, and the GC profile takes the room the ORF rings leave free.
+    show_title=False leaves out the header (title and subtitle) and moves the map up.
+    radii overrides track radii (px, from the centre): "scale" (ruler ring; its kb labels sit 16 px inside),
+    "gc" (GC base circle), "gc_amp" (GC profile excursion) and "center" (central circle).
+    gc_reference: GC fraction of the base circle (e.g. 0.5); None = the genome's mean GC.
     """
     genome = result.genome
     g_len = max(1, genome.length)
@@ -366,7 +378,9 @@ def render_circular_svg(
     lw = float(width) - lx - 24.0
 
     cx = min(440.0, lx / 2.0)
-    cy = height / 2.0 + 18.0
+    cy = height / 2.0 + (18.0 if show_title else 0.0)
+    if not show_title:
+        ly = 28.0
 
     # Highlight marker colors (intentionally unused in canonical/context palettes for max visibility)
     mdp_marker_color = "#FDE047"    # Vivid lemon yellow (diamond)
@@ -405,7 +419,24 @@ def render_circular_svg(
         # Layout only: the GC profile moves out into the band of the (absent) ORF rings
         r_gc_base = 168.0
         r_gc_amp = 34.0
+    if radii:
+        r_scale = float(radii.get("scale", r_scale))
+        r_scale_lbl = r_scale - 16.0
+        r_gc_base = float(radii.get("gc", r_gc_base))
+        r_gc_amp = max(0.0, float(radii.get("gc_amp", r_gc_amp)))
+        r_medallion = float(radii.get("center", r_medallion))
 
+    header: List[str] = [
+        '<text x="28" y="34" font-size="20" font-weight="700" fill="#0F172A">'
+        + ("smAUG — Circular Mitochondrial Genome &amp; Hidden ORF Map" if show_orfs
+           else "Circular Mitochondrial Genome Map") + "</text>",
+        f'<text x="28" y="54" font-size="12" fill="#475569">'
+        f'{_esc(genome.name)} ({_esc(genome.accession or genome.record_id)}) • '
+        f'{g_len:,} bp • GC {genome.gc_content:.1f}% • '
+        f'Genetic Code Table {result.config.genetic_code}'
+        + (f' • Preset: {_esc(result.config.preset)}' if show_orfs else '') + '</text>',
+        f'<line x1="28" y1="64" x2="{width - 28}" y2="64" stroke="#E2E8F0" stroke-width="1"/>',
+    ] if show_title else []
     parts: List[str] = [
         f'<svg xmlns="http://www.w3.org/2000/svg" id="smaug-circular-svg" '
         f'viewBox="0 0 {width} {height}" width="{width}" height="{height}" '
@@ -417,15 +448,7 @@ def render_circular_svg(
         "</defs>",
         # Subtle background & header bar
         f'<rect x="0" y="0" width="{width}" height="{height}" fill="#FFFFFF"/>',
-        '<text x="28" y="34" font-size="20" font-weight="700" fill="#0F172A">'
-        + ("smAUG — Circular Mitochondrial Genome &amp; Hidden ORF Map" if show_orfs
-           else "Circular Mitochondrial Genome Map") + "</text>",
-        f'<text x="28" y="54" font-size="12" fill="#475569">'
-        f'{_esc(genome.name)} ({_esc(genome.accession or genome.record_id)}) • '
-        f'{g_len:,} bp • GC {genome.gc_content:.1f}% • '
-        f'Genetic Code Table {result.config.genetic_code}'
-        + (f' • Preset: {_esc(result.config.preset)}' if show_orfs else '') + '</text>',
-        f'<line x1="28" y1="64" x2="{width - 28}" y2="64" stroke="#E2E8F0" stroke-width="1"/>',
+        *header,
     ]
 
     # Guide track circles
@@ -510,7 +533,7 @@ def render_circular_svg(
         )
         if hits_scale_label:
             # Break connector around the scale-label band (226..242) so lines never strike through text
-            segs = [(r_start, 225.5), (242.5, r_end)]
+            segs = [(r_start, r_scale_lbl - 8.5), (r_scale_lbl + 8.5, r_end)]
         else:
             segs = [(r_start, r_end)]
         for ra, rb in segs:
@@ -528,7 +551,7 @@ def render_circular_svg(
 
     # GC-content inner ring
     if show_gc:
-        gc_path = _compute_gc_ring_path(genome.sequence, cx, cy, r_gc_base, r_gc_amp)
+        gc_path = _compute_gc_ring_path(genome.sequence, cx, cy, r_gc_base, r_gc_amp, reference=gc_reference)
         parts.append(
             f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_gc_base:.1f}" fill="none" stroke="#CBD5E1" stroke-width="0.8" stroke-dasharray="2,2"/>'
         )
@@ -579,7 +602,7 @@ def render_circular_svg(
     # Draw 2D collision-free canonical gene labels (leader lines behind gene arcs, text on top)
     right_cands = [c for c in label_candidates if math.cos(c[0]) >= 0.0]
     left_cands = [c for c in label_candidates if math.cos(c[0]) < 0.0]
-    y_lbl_min, y_lbl_max = 82.0, float(height) - 18.0
+    y_lbl_min, y_lbl_max = (82.0 if show_title else 18.0), float(height) - 18.0
     placed_right = _layout_hemisphere_labels(
         right_cands, cx, cy, r_label_outer, y_lbl_min, y_lbl_max, 14.5, is_right=True
     )
@@ -594,6 +617,9 @@ def render_circular_svg(
         for orig_a, x2, y2, lbl, _color, anchor_r in placed_list:
             x0, y0 = _polar(cx, cy, anchor_r + 1.5, orig_a)
             x1, y1 = _polar(cx, cy, r_label_elbow, orig_a)
+            # Near the poles the stacked label can land on the inner side of its elbow: the leader then
+            # turned back under the text and ran into the neighbours' (ATP8 between ATP6 and COX2)
+            x2 = max(x2, x1 + 6.0) if is_right else min(x2, x1 - 6.0)
             tx = x2 + (5.0 if is_right else -5.0)
             avail_w = ((lx - 14.0) - tx) if is_right else (tx - 14.0)
             safe_lbl = _truncate_label(lbl, max(24.0, avail_w))

@@ -162,3 +162,41 @@ def test_layout_only_svg_has_no_orf_content():
                               show_orfs=False)
     assert "ORF" not in svg and "smaug-orf" not in svg
     assert "ND5" in svg and "16,569 bp" in svg
+
+
+def test_layout_options_title_radii_and_gc_reference():
+    import re
+
+    from smaug.models import AnalysisConfig, AnalysisResult
+    from smaug.parsers import load_genome
+    from smaug.visualizer import render_circular_svg
+
+    g = load_genome(SAMPLE_GBK)
+    res = AnalysisResult(genome=g, config=AnalysisConfig(genetic_code=g.genetic_code))
+    with_title = render_circular_svg(res, show_orfs=False)
+    no_title = render_circular_svg(res, show_orfs=False, show_title=False, height=820,
+                                   radii={"scale": 200, "gc": 120, "gc_amp": 20, "center": 60}, gc_reference=0.5)
+    assert "Circular Mitochondrial Genome Map" in with_title
+    assert "Circular Mitochondrial Genome Map" not in no_title and 'height="820"' in no_title
+    circles = {float(r) for r in re.findall(r'<circle [^>]*r="([\d.]+)"', no_title)}
+    assert {200.0, 120.0, 60.0} <= circles
+
+
+def test_gene_labels_never_turn_back_under_their_text():
+    """Each leader's last point lies on the outer side of its elbow (ATP8 between ATP6 and COX2)."""
+    import re
+
+    from smaug.models import AnalysisConfig, AnalysisResult
+    from smaug.parsers import load_genome
+    from smaug.visualizer import render_circular_svg
+
+    g = load_genome(SAMPLE_GBK)
+    svg = render_circular_svg(AnalysisResult(genome=g, config=AnalysisConfig(genetic_code=g.genetic_code)),
+                              show_orfs=False, show_title=False, height=820)
+    cx = None
+    for pts in re.findall(r'<polyline points="([^"]+)"', svg):
+        (x0, _), (x1, _), (x2, _) = [tuple(map(float, p.split(","))) for p in pts.split()]
+        if cx is None:
+            cx = float(re.search(r'<circle cx="([\d.]+)"', svg).group(1))
+        right = x1 >= cx
+        assert (x2 > x1) if right else (x2 < x1), pts
