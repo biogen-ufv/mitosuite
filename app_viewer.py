@@ -362,80 +362,45 @@ def draw_map(gbk, species_name: str, o: dict, class_colors: dict):
 
 # ------------------------------------------------------------------ smAUG map style ---- #
 STYLE_CLASSIC = "🗺️ Classic (pyCirclize)"
-STYLE_SMAUG = "🐉 smAUG (hidden ORFs)"
+STYLE_SMAUG = "🐉 smAUG layout"
 
 
 def _smaug_settings() -> dict:
-    """Options of the smAUG drawing style (the classic colour and pyCirclize settings do not apply)."""
-    from smaug.genetic_codes import list_genetic_codes
-    from smaug.models import PRESETS
-
-    codes = {tid: name for tid, name, _, _ in list_genetic_codes()}
-    with st.expander("🐉 smAUG Map Settings", expanded=True):
-        c1, c2, c3 = st.columns(3)
-        preset = c1.selectbox("Hidden ORF preset", ["mdp", "standard", "strict"],
-                              format_func=lambda k: PRESETS[k]["label"], key="vw_smaug_preset")
-        gcode = c2.selectbox("Genetic code", ["auto"] + sorted(codes), key="vw_smaug_gcode",
-                             format_func=lambda t: "From the file (/transl_table)" if t == "auto"
-                             else f"Table {t} — {codes[t]}")
-        view = c3.radio("Figure", ["circular", "host"], horizontal=True, key="vw_smaug_view",
-                        format_func={"circular": "Circular map", "host": "Host-gene architecture"}.get)
+    """Options of the smAUG layout (the classic colour and pyCirclize settings do not apply)."""
+    with st.expander("🐉 smAUG Layout Settings", expanded=True):
         d1, d2, d3 = st.columns(3)
-        show_gc = d1.checkbox("GC content ring", value=True, key="vw_smaug_gc", disabled=view == "host")
-        show_trna = d2.checkbox("tRNA labels", value=False, key="vw_smaug_trna", disabled=view == "host")
+        show_gc = d1.checkbox("GC content profile", value=True, key="vw_smaug_gc")
+        show_trna = d2.checkbox("tRNA labels", value=False, key="vw_smaug_trna")
         dpi = d3.select_slider("PNG resolution (DPI)", options=[300, 600], value=300, key="vw_smaug_dpi")
-    st.caption("smAUG draws the canonical genes of each record with the hidden ORFs and mitochondrial-derived "
-               "peptides it finds in all six frames. Full analysis, BLAST and exports: 🐉 smAUG page.")
-    return dict(preset=preset, gcode=gcode, view=view, show_gc=show_gc, show_trna=show_trna, dpi=dpi)
+    st.caption("The genome drawn with the smAUG figure layout: canonical genes on the two strands, scale, "
+               "GC profile and legend. Hidden ORF search: 🐉 smAUG page.")
+    return dict(show_gc=show_gc, show_trna=show_trna, dpi=dpi)
 
 
 def _render_smaug_map(idx: int, species_name: str, gb_text: str | None, so: dict) -> None:
-    """One record drawn in the smAUG style, with SVG / PNG / ORF table downloads."""
-    import pandas as pd
+    """One GenBank record drawn with the smAUG layout (genes only, no ORF search), SVG / PNG downloads."""
     import streamlit.components.v1 as components
 
-    from smaug.annotator import export_tabular
-    from smaug.models import MAX_GENOME_BP, AnalysisConfig
+    from smaug.models import AnalysisConfig, AnalysisResult
     from smaug.parsers import load_genomes_from_text
-    from smaug.pipeline import run_analysis
-    from smaug.visualizer import (png_backend_available, render_circular_svg, render_host_genes_svg,
-                                  svg_to_png_bytes, svg_viewer_html)
+    from smaug.visualizer import png_backend_available, render_circular_svg, svg_to_png_bytes, svg_viewer_html
 
     if not gb_text:
-        st.warning("The smAUG style needs a GenBank record (annotation and sequence): GFF files are drawn "
+        st.warning("The smAUG layout needs a GenBank record (annotation and sequence): GFF files are drawn "
                    "in the classic style only.")
         return
     cache = st.session_state.setdefault("vw_smaug_cache", {})
     if len(cache) > 48:
         cache.clear()
-    rkey = (hashlib.sha256(gb_text.encode("utf-8", errors="replace")).hexdigest(), so["preset"], so["gcode"])
-    if rkey not in cache:
-        rec = load_genomes_from_text(gb_text, filename="record.gb")[0]
-        if rec.length > MAX_GENOME_BP:
-            st.error(f"{rec.length:,} bp exceeds the smAUG limit of {MAX_GENOME_BP:,} bp "
-                     "(designed for mitochondrial genomes).")
-            return
-        gcode = rec.genetic_code if so["gcode"] == "auto" else int(so["gcode"])
-        cfg = AnalysisConfig.from_preset(so["preset"], genetic_code=gcode, circular=rec.topology != "linear")
-        with st.spinner("Scanning hidden ORFs with smAUG..."):
-            cache[rkey] = run_analysis(rec, cfg)
-    res = cache[rkey]
-
-    host = so["view"] == "host"
-    skey = rkey + (("host",) if host else ("circ", so["show_gc"], so["show_trna"]))
+    skey = (hashlib.sha256(gb_text.encode("utf-8", errors="replace")).hexdigest(), so["show_gc"], so["show_trna"])
     if skey not in cache:
-        cache[skey] = (render_host_genes_svg(res) if host
-                       else render_circular_svg(res, show_gc=so["show_gc"], show_trna_labels=so["show_trna"]))
+        rec = load_genomes_from_text(gb_text, filename="record.gb")[0]
+        layout = AnalysisResult(genome=rec, config=AnalysisConfig(genetic_code=rec.genetic_code))
+        cache[skey] = render_circular_svg(layout, show_orfs=False, show_gc=so["show_gc"],
+                                          show_trna_labels=so["show_trna"])
     svg = cache[skey]
 
-    m1, m2, m3 = st.columns(3)
-    m1.metric("Hidden ORFs", len(res.orfs), f"{res.config.min_aa}–{res.config.max_aa} aa")
-    m2.metric("Inside host genes", res.summary["orfs_inside_or_overlapping_genes"],
-              f"{res.summary['orfs_intergenic']} intergenic")
-    m3.metric("Curated MDPs", res.summary["known_mdp_matches"], f"Code table {res.config.genetic_code}")
-
-    stem = common_files.safe_filename(species_name.replace(" ", "_"), "map") + (
-        "_smaug_host_genes" if host else "_smaug_map")
+    stem = common_files.safe_filename(species_name.replace(" ", "_"), "map") + "_map"
     png = None
     if png_backend_available():
         pkey = skey + ("png", so["dpi"])
@@ -446,24 +411,14 @@ def _render_smaug_map(idx: int, species_name: str, gb_text: str | None, so: dict
     if png:
         st.image(png, use_container_width=True)
     else:
-        components.html(svg_viewer_html(svg, f"{stem}_300dpi.png"), height=880 if host else 920, scrolling=True)
+        components.html(svg_viewer_html(svg, f"{stem}_300dpi.png"), height=920, scrolling=True)
 
-    b1, b2, b3 = st.columns(3)
+    b1, b2, _ = st.columns([1, 1, 2])
     b1.download_button("📥 Download SVG", svg.encode("utf-8"), f"{stem}.svg", "image/svg+xml",
                        key=f"dl_smaug_svg_{idx}", on_click="ignore")
     if png:
         b2.download_button(f"📥 Download PNG ({so['dpi']} DPI)", png, f"{stem}_{so['dpi']}dpi.png", "image/png",
                            key=f"dl_smaug_png_{idx}", on_click="ignore")
-    b3.download_button("📥 Hidden ORFs (.tsv)", export_tabular(res, "\t").encode("utf-8"),
-                       f"{stem.rsplit('_smaug', 1)[0]}_smaug_orfs.tsv", "text/tab-separated-values",
-                       key=f"dl_smaug_tsv_{idx}", on_click="ignore")
-    if res.orfs:
-        with st.expander(f"📋 Hidden ORFs ({len(res.orfs)})", expanded=False):
-            st.dataframe(pd.DataFrame([{
-                "ORF ID": o.orf_id, "Host Gene": o.primary_host_gene or "Intergenic",
-                "Localization": o.host_summary, "Coords": f"{o.start}..{o.end}", "Strand": o.strand_symbol,
-                "aa": o.aa_length, "Score": o.mdp_score, "Curated MDP": o.known_mdp_match or "",
-            } for o in res.orfs]), hide_index=True, use_container_width=True)
 
 
 def render_genome_viewer():
@@ -482,8 +437,8 @@ def render_genome_viewer():
 
     if uploaded_files:
         map_style = st.radio("Map style", [STYLE_CLASSIC, STYLE_SMAUG], horizontal=True, key="vw_map_style",
-                             help="smAUG: canonical genes plus the hidden ORFs and mitochondrial-derived peptides "
-                                  "found in all six frames (GenBank records).")
+                             help="smAUG layout: the figure style of the smAUG maps, with the canonical genes "
+                                  "only (GenBank records).")
         smaug_mode = map_style == STYLE_SMAUG
         if smaug_mode:
             smaug_opts = _smaug_settings()

@@ -349,11 +349,16 @@ def render_circular_svg(
     show_gc: bool = True,
     show_trna_labels: bool = False,
     max_orf_labels: int = 16,
+    show_orfs: bool = True,
 ) -> str:
-    """Render a publication-grade circular mitochondrial genome map as SVG."""
+    """Render a publication-grade circular mitochondrial genome map as SVG.
+
+    show_orfs=False draws the genome layout only (canonical genes, scale, GC profile and legend): no hidden
+    ORF rings, markers, counts or ORF legend, and the GC profile takes the room the ORF rings leave free.
+    """
     genome = result.genome
     g_len = max(1, genome.length)
-    orfs = result.orfs
+    orfs = result.orfs if show_orfs else []
 
     # Right-side publication Legend Panel coordinates
     lx = float(width) - 332.0
@@ -396,6 +401,10 @@ def render_circular_svg(
     r_gc_base = 122.0
     r_gc_amp = 16.0
     r_medallion = 94.0
+    if not show_orfs:
+        # Layout only: the GC profile moves out into the band of the (absent) ORF rings
+        r_gc_base = 168.0
+        r_gc_amp = 34.0
 
     parts: List[str] = [
         f'<svg xmlns="http://www.w3.org/2000/svg" id="smaug-circular-svg" '
@@ -408,11 +417,14 @@ def render_circular_svg(
         "</defs>",
         # Subtle background & header bar
         f'<rect x="0" y="0" width="{width}" height="{height}" fill="#FFFFFF"/>',
-        '<text x="28" y="34" font-size="20" font-weight="700" fill="#0F172A">smAUG — Circular Mitochondrial Genome &amp; Hidden ORF Map</text>',
+        '<text x="28" y="34" font-size="20" font-weight="700" fill="#0F172A">'
+        + ("smAUG — Circular Mitochondrial Genome &amp; Hidden ORF Map" if show_orfs
+           else "Circular Mitochondrial Genome Map") + "</text>",
         f'<text x="28" y="54" font-size="12" fill="#475569">'
         f'{_esc(genome.name)} ({_esc(genome.accession or genome.record_id)}) • '
         f'{g_len:,} bp • GC {genome.gc_content:.1f}% • '
-        f'Genetic Code Table {result.config.genetic_code} • Preset: {_esc(result.config.preset)}</text>',
+        f'Genetic Code Table {result.config.genetic_code}'
+        + (f' • Preset: {_esc(result.config.preset)}' if show_orfs else '') + '</text>',
         f'<line x1="28" y1="64" x2="{width - 28}" y2="64" stroke="#E2E8F0" stroke-width="1"/>',
     ]
 
@@ -421,8 +433,7 @@ def render_circular_svg(
         (r_canon_plus_out, "", "#E2E8F0"),
         (r_canon_minus_in, "", "#E2E8F0"),
         (r_scale, "", "#CBD5E1"),
-        (r_orf_plus_out, "3,3", "#E2E8F0"),
-        (r_orf_minus_in, "3,3", "#E2E8F0"),
+        *([(r_orf_plus_out, "3,3", "#E2E8F0"), (r_orf_minus_in, "3,3", "#E2E8F0")] if show_orfs else []),
     ]:
         dash_attr = f' stroke-dasharray="{dash}"' if dash else ""
         parts.append(
@@ -745,18 +756,25 @@ def render_circular_svg(
         f'<text x="{cx:.1f}" y="{cy + 23:.1f}" font-size="10" fill="#334155" text-anchor="middle">'
         f'{len(genome.features)} canonical features</text>'
     )
-    parts.append(
-        f'<text x="{cx:.1f}" y="{cy + 39:.1f}" font-size="10.5" font-weight="700" fill="#DB2777" text-anchor="middle">'
-        f'{len(orfs)} hidden ORFs found</text>'
-    )
-    blast_hits_n = sum(1 for o in orfs if o.blast_hits)
-    mdp_n = sum(1 for o in orfs if o.known_mdp_match)
-    sub_stat = f"{mdp_n} MDP match • {blast_hits_n} BLAST hit"
-    parts.append(
-        f'<text x="{cx:.1f}" y="{cy + 54:.1f}" font-size="9" fill="#64748B" text-anchor="middle">{_esc(sub_stat)}</text>'
-    )
+    if show_orfs:
+        parts.append(
+            f'<text x="{cx:.1f}" y="{cy + 39:.1f}" font-size="10.5" font-weight="700" fill="#DB2777" text-anchor="middle">'
+            f'{len(orfs)} hidden ORFs found</text>'
+        )
+        blast_hits_n = sum(1 for o in orfs if o.blast_hits)
+        mdp_n = sum(1 for o in orfs if o.known_mdp_match)
+        sub_stat = f"{mdp_n} MDP match • {blast_hits_n} BLAST hit"
+        parts.append(
+            f'<text x="{cx:.1f}" y="{cy + 54:.1f}" font-size="9" fill="#64748B" text-anchor="middle">{_esc(sub_stat)}</text>'
+        )
+    else:
+        parts.append(
+            f'<text x="{cx:.1f}" y="{cy + 39:.1f}" font-size="10" fill="#334155" text-anchor="middle">'
+            f'GC {genome.gc_content:.1f}% • {_esc(genome.topology)}</text>'
+        )
 
     # Right-side publication Legend Panel
+    legend_box_idx = len(parts)
     parts.append(
         f'<rect x="{lx:.1f}" y="{ly:.1f}" width="{lw:.1f}" height="{height - ly - 28:.1f}" '
         f'rx="10" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>'
@@ -769,9 +787,8 @@ def render_circular_svg(
     track_notes = [
         "Outer Ring (+): H-strand canonical genes",
         "Second Ring (-): L-strand canonical genes",
-        "Third Ring (+): H-strand hidden ORFs",
-        "Fourth Ring (-): L-strand hidden ORFs",
-        "Inner Trace: Sliding GC% profile",
+        *(["Third Ring (+): H-strand hidden ORFs", "Fourth Ring (-): L-strand hidden ORFs"] if show_orfs else []),
+        *(["Inner Trace: Sliding GC% profile"] if show_gc else []),
     ]
     for tn in track_notes:
         parts.append(f'<text x="{lx + 16:.1f}" y="{cur_y:.1f}" font-size="10" fill="#475569">• {_esc(tn)}</text>')
@@ -788,6 +805,15 @@ def render_circular_svg(
         parts.append(f'<rect x="{lx + 16:.1f}" y="{cur_y - 9:.1f}" width="12" height="10" rx="2" fill="{col}"/>')
         parts.append(f'<text x="{lx + 34:.1f}" y="{cur_y:.1f}" font-size="10.5" fill="#1E293B">{_esc(label)}</text>')
         cur_y += 18.0
+
+    if not show_orfs:
+        # Layout only: the legend box ends with the gene legend instead of the full map height
+        parts[legend_box_idx] = (
+            f'<rect x="{lx:.1f}" y="{ly:.1f}" width="{lw:.1f}" height="{cur_y - ly + 6:.1f}" '
+            f'rx="10" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>'
+        )
+        parts.append("</svg>")
+        return "\n".join(parts)
 
     cur_y += 14.0
     parts.append(
