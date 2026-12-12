@@ -120,36 +120,88 @@ def test_blast_cache_cleanup(tmp_path):
     assert cleanup_cache(tmp_path / "missing", 90) == 0
 
 
-def test_genome_viewer_draws_classic_and_smaug_layout():
-    """Circular Genome Viewer: the smAUG layout draws the genes only (no ORF search); classic still works."""
+def test_genome_viewer_three_styles_shared_colours_and_legend():
+    """Arrow, Box and Dual-ring: Dual-ring draws genes only (no ORF search) with the shared gene-group colours;
+    every style draws without error, with or without the legend."""
     from streamlit.testing.v1 import AppTest
 
     gb_bytes = SAMPLE_GBK.read_bytes()
     harness = (
         f"import sys; sys.path.insert(0, {str(ROOT)!r})\n"
         "from unittest.mock import patch\n"
+        "import streamlit as st\n"
         "import app_viewer\n"
+        "import smaug.visualizer as V\n"
         "class _Up:\n"
         "    name = 'human.gb'\n"
         f"    def getvalue(self): return {gb_bytes!r}\n"
         "def _no_scan(*a, **k):\n"
         "    raise AssertionError('the viewer must not search ORFs')\n"
+        "_orig = V.render_circular_svg\n"
+        "def _spy(*a, **k):\n"
+        "    st.session_state['_dual_kwargs'] = {x: k[x] for x in ('colors', 'show_legend', 'width')}\n"
+        "    return _orig(*a, **k)\n"
         "with patch('common.workspace.uploader', return_value=[_Up()]), \\\n"
-        "     patch('smaug.pipeline.run_analysis', _no_scan), patch('smaug.orf_finder.find_hidden_orfs', _no_scan):\n"
+        "     patch('smaug.pipeline.run_analysis', _no_scan), patch('smaug.orf_finder.find_hidden_orfs', _no_scan), \\\n"
+        "     patch.object(V, 'render_circular_svg', _spy):\n"
         "    app_viewer.render_genome_viewer()\n"
     )
-    at = AppTest.from_string(harness, default_timeout=120)
+    at = AppTest.from_string(harness, default_timeout=180)
     at.run()
     assert not at.exception, at.exception
-    at.radio(key="vw_map_style").set_value(at.radio(key="vw_map_style").options[1]).run()
-    assert not at.exception, at.exception
+    styles = at.radio(key="vw_style").options
+    assert len(styles) == 3 and "smAUG" not in " ".join(styles)
     [b for b in at.button if "Generate" in b.label][0].click().run()
-    assert not at.exception, at.exception
-    assert not at.error, [e.value for e in at.error]
+    for style in styles:
+        for legend in (True, False):
+            at.radio(key="vw_style").set_value(style)
+            at.checkbox(key="vw_legend").set_value(legend)
+            at.run()
+            assert not at.exception, (style, legend, at.exception)
+            assert not at.error, (style, legend, [e.value for e in at.error])
     assert not at.metric
 
-    at.radio(key="vw_map_style").set_value(at.radio(key="vw_map_style").options[0]).run()
-    assert not at.exception and not at.error
+    at.radio(key="vw_style").set_value(styles[2])
+    at.checkbox(key="vw_legend").set_value(True)
+    at.color_picker(key="g_cnd").set_value("#123456")
+    at.run()
+    kw = at.session_state["_dual_kwargs"]
+    assert kw["colors"]["complex_i"] == "#123456" and kw["show_legend"] is True and kw["width"] == 1220
+
+
+def test_classic_map_has_gene_group_legend():
+    import io as _io
+
+    from Bio import SeqIO
+    from pycirclize.parser import Genbank
+
+    import app_viewer
+    from common.genes import DEFAULT_CLASS_COLORS
+
+    rec = next(SeqIO.parse(str(SAMPLE_GBK), "genbank"))
+    buf = _io.StringIO()
+    SeqIO.write(rec, buf, "genbank")
+    import tempfile
+
+    with tempfile.NamedTemporaryFile("w", suffix=".gb", delete=False) as fh:
+        fh.write(buf.getvalue())
+        path = fh.name
+    try:
+        gbk = Genbank(path)
+        o = dict(start_angle=0, fwd_center=90, rev_center=80, plotstyle="box", gene_height=15, alpha=1, lw=0.7,
+                 fig_size=8, tick_interval=1000, tick_r=65, tick_label_size=8, center_font_size=10,
+                 label_margin=2, show_labels=False, ignore_hypothetical=True, label_r=100, label_size=7,
+                 max_label_length=20, label_place="outside", label_black=False, font="DejaVu Sans",
+                 show_gc_content=False, gc_r=(50, 60), show_gc_skew=False, skew_r=(39, 49), show_spacers=False,
+                 gc_colors=("#000000",) * 4, show_legend=True)
+        fig, _ = app_viewer.draw_map(gbk, "Homo sapiens", o, dict(DEFAULT_CLASS_COLORS))
+        texts = [t.get_text() for leg in fig.legends for t in leg.get_texts()]
+        assert "Complex I (ND1–ND6, ND4L)" in texts and "tRNA genes" in texts
+        o["show_legend"] = False
+        fig2, _ = app_viewer.draw_map(gbk, "Homo sapiens", o, dict(DEFAULT_CLASS_COLORS))
+        assert not fig2.legends
+    finally:
+        os.unlink(path)
 
 
 def test_layout_only_svg_has_no_orf_content():
@@ -218,3 +270,16 @@ def test_layout_centre_text_and_custom_colours():
     assert "canonical features" not in svg and "NC_012920" not in " ".join(centre)
     assert 'fill="#123456"' in svg and 'stroke="#ABCDEF"' in svg
     assert "onload" not in svg  # invalid colour ignored, default kept
+
+
+def test_viewer_and_gene_order_share_the_smaug_palette():
+    import app_viewer
+    from common.genes import DEFAULT_CLASS_COLORS
+    from smaug.visualizer import CANONICAL_COLORS, GC_PROFILE_COLOR
+
+    for group, dual_key in app_viewer.DUAL_RING_KEYS.items():
+        assert DEFAULT_CLASS_COLORS[group].upper() == CANONICAL_COLORS[dual_key][0].upper(), group
+    assert app_viewer.VIEWER_COLORS["GC"] == GC_PROFILE_COLOR
+    for page, prefix in (("app_viewer.py", "VIEWER_COLORS"), ("app_mito_order.py", "DEFAULT_CLASS_COLORS")):
+        src = (ROOT / page).read_text()
+        assert f'color_picker("Cytochrome c oxidase (COX)", {prefix}["COX"]' in src, page

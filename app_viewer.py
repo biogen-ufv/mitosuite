@@ -357,27 +357,56 @@ def draw_map(gbk, species_name: str, o: dict, class_colors: dict):
                                    label_margin=o["label_margin"],
                                    show_endlabel=glen % o["tick_interval"] > o["tick_interval"] / 2)
     fig = circos.plotfig(figsize=(S, S), dpi=PREVIEW_DPI)
+    if o.get("show_legend"):
+        present = [k for k in CLASS_LABELS if fwd_groups.get(k) or rev_groups.get(k)]
+        if spacers:
+            present.append("SPACER")
+        _add_classic_legend(fig, class_colors, present, max(6.0, o["label_size"] + 1))
     return fig, heavy
 
 
 # ------------------------------------------------------------------ smAUG map style ---- #
-STYLE_CLASSIC = "🗺️ Classic (pyCirclize)"
-STYLE_SMAUG = "🐉 smAUG layout"
+STYLE_ARROW = "➡️ Arrow"
+STYLE_BOX = "▬ Box"
+STYLE_DUAL = "◎ Dual-ring"
+MAP_STYLES = [STYLE_ARROW, STYLE_BOX, STYLE_DUAL]
+
+# Legend text of each gene group, the same in every map style
+CLASS_LABELS = {
+    "ND": "Complex I (ND1–ND6, ND4L)", "CYTB": "Complex III (CYTB)", "COX": "Complex IV (COX1–COX3)",
+    "ATP": "Complex V (ATP6, ATP8)", "CDS": "Other CDS", "RRNA": "rRNA (12S / 16S)", "TRNA": "tRNA genes",
+    "DLOOP": "D-loop / Control Region", "SPACER": "Intergenic spacers",
+}
+# viewer gene groups -> groups of the Dual-ring drawing (smaug.visualizer)
+DUAL_RING_KEYS = {"ND": "complex_i", "CYTB": "complex_iii", "COX": "complex_iv", "ATP": "complex_v",
+                  "RRNA": "rrna", "TRNA": "trna", "DLOOP": "dloop", "CDS": "other"}
+
+
+def _viewer_default_colors() -> dict:
+    """Default colours of the viewer, all styles: the shared gene-class palette plus the GC profile colour."""
+    try:
+        from smaug.visualizer import GC_PROFILE_COLOR
+    except ImportError:
+        GC_PROFILE_COLOR = "#0284C7"
+    return {**DEFAULT_CLASS_COLORS, "GC": GC_PROFILE_COLOR}
+
+
+VIEWER_COLORS = _viewer_default_colors()
+
+
+def _add_classic_legend(fig, class_colors: dict, present: list, size: float) -> None:
+    """Gene-group legend to the right of an Arrow / Box map (kept by the tight bounding box on export)."""
+    from matplotlib.patches import Patch
+    handles = [Patch(facecolor=class_colors[k], edgecolor="#111111", linewidth=0.5, label=CLASS_LABELS[k])
+               for k in CLASS_LABELS if k in present]
+    if handles:
+        fig.legend(handles=handles, loc="center left", bbox_to_anchor=(1.0, 0.5), frameon=False,
+                   fontsize=size, handlelength=1.2, handleheight=1.0, borderaxespad=0.0)
 
 
 def _smaug_settings() -> dict:
-    """Options of the smAUG layout (the classic colour and pyCirclize settings do not apply)."""
-    from smaug.visualizer import CANONICAL_COLORS, GC_PROFILE_COLOR
-
-    with st.expander("🎨 smAUG Colours", expanded=False):
-        swatches = [(k, label, col) for k, (col, label) in CANONICAL_COLORS.items()]
-        swatches.append(("gc", "GC content profile", GC_PROFILE_COLOR))
-        colors = {}
-        for row in range(0, len(swatches), 5):
-            cols = st.columns(5)
-            for c, (k, label, default) in zip(cols, swatches[row:row + 5]):
-                colors[k] = c.color_picker(label, default, key=f"vw_smaug_col_{k}")
-    with st.expander("🐉 smAUG Layout Settings", expanded=True):
+    """Options of the Dual-ring style (the pyCirclize settings do not apply; colours are shared)."""
+    with st.expander("◎ Dual-ring Settings", expanded=True):
         d1, d2, d3 = st.columns(3)
         show_gc = d1.checkbox("GC content profile", value=True, key="vw_smaug_gc")
         show_trna = d2.checkbox("tRNA labels", value=False, key="vw_smaug_trna")
@@ -393,15 +422,14 @@ def _smaug_settings() -> dict:
         r_center = r4.slider("Central circle", 40, 160, 94, step=1, key="vw_smaug_r_center")
         gc_ref = st.radio("GC reference", ["50", "mean"], horizontal=True, key="vw_smaug_gc_ref", disabled=not show_gc,
                           format_func={"50": "50% GC", "mean": "Genome mean GC"}.get)
-    st.caption("The genome drawn with the smAUG figure layout: canonical genes on the two strands, scale, "
-               "GC profile and legend. Hidden ORF search: 🐉 smAUG page.")
     return dict(show_gc=show_gc, show_trna=show_trna, dpi=dpi,
                 radii={"scale": r_scale, "gc": r_gc, "gc_amp": r_gc_amp, "center": r_center},
-                gc_reference=0.5 if gc_ref == "50" else None, colors=colors)
+                gc_reference=0.5 if gc_ref == "50" else None)
 
 
-def _render_smaug_map(idx: int, species_name: str, gb_text: str | None, so: dict) -> None:
-    """One GenBank record drawn with the smAUG layout (genes only, no ORF search), SVG / PNG downloads."""
+def _render_smaug_map(idx: int, species_name: str, gb_text: str | None, so: dict, class_colors: dict,
+                      gc_color: str, show_legend: bool) -> None:
+    """One GenBank record in the Dual-ring style (smAUG figure layout, genes only, no ORF search)."""
     import streamlit.components.v1 as components
 
     from smaug.models import AnalysisConfig, AnalysisResult
@@ -409,21 +437,24 @@ def _render_smaug_map(idx: int, species_name: str, gb_text: str | None, so: dict
     from smaug.visualizer import png_backend_available, render_circular_svg, svg_to_png_bytes, svg_viewer_html
 
     if not gb_text:
-        st.warning("The smAUG layout needs a GenBank record (annotation and sequence): GFF files are drawn "
-                   "in the classic style only.")
+        st.warning("The Dual-ring style needs a GenBank record (annotation and sequence): GFF files are drawn "
+                   "in the Arrow or Box style only.")
         return
+    colors = {DUAL_RING_KEYS[k]: v for k, v in class_colors.items() if k in DUAL_RING_KEYS}
+    colors["gc"] = gc_color
     cache = st.session_state.setdefault("vw_smaug_cache", {})
     if len(cache) > 48:
         cache.clear()
     skey = (hashlib.sha256(gb_text.encode("utf-8", errors="replace")).hexdigest(), so["show_gc"], so["show_trna"],
-            tuple(sorted(so["radii"].items())), so["gc_reference"], tuple(sorted(so["colors"].items())))
+            tuple(sorted(so["radii"].items())), so["gc_reference"], tuple(sorted(colors.items())), show_legend)
     if skey not in cache:
         rec = load_genomes_from_text(gb_text, filename="record.gb")[0]
         layout = AnalysisResult(genome=rec, config=AnalysisConfig(genetic_code=rec.genetic_code))
         cache[skey] = render_circular_svg(layout, show_orfs=False, show_title=False, height=820,
+                                          width=1220 if show_legend else 880, show_legend=show_legend,
                                           show_gc=so["show_gc"], show_trna_labels=so["show_trna"],
                                           radii=so["radii"], gc_reference=so["gc_reference"],
-                                          colors=so["colors"])
+                                          colors=colors)
     svg = cache[skey]
 
     stem = common_files.safe_filename(species_name.replace(" ", "_"), "map") + "_map"
@@ -462,44 +493,47 @@ def render_genome_viewer():
     )
 
     if uploaded_files:
-        map_style = st.radio("Map style", [STYLE_CLASSIC, STYLE_SMAUG], horizontal=True, key="vw_map_style",
-                             help="smAUG layout: the figure style of the smAUG maps, with the canonical genes "
-                                  "only (GenBank records).")
-        smaug_mode = map_style == STYLE_SMAUG
+        sc1, sc2 = st.columns([3, 1])
+        map_style = sc1.radio("Map style", MAP_STYLES, horizontal=True, key="vw_style",
+                              help="Arrow / Box: pyCirclize maps with genes as arrows or boxes. Dual-ring: genes on "
+                                   "two strand rings with callout labels and a GC profile (GenBank records).")
+        show_legend = sc2.checkbox("Show legend", value=True, key="vw_legend")
+        smaug_mode = map_style == STYLE_DUAL
+        with st.expander("🎨 Color Scheme", expanded=False):
+            st.markdown("**Genes**")
+            cc = st.columns(5)
+            color_cox = cc[0].color_picker("Cytochrome c oxidase (COX)", VIEWER_COLORS["COX"], key="g_ccox")
+            color_cytb = cc[1].color_picker("Cytochrome b (CYTB)", VIEWER_COLORS["CYTB"], key="g_ccytb")
+            color_atp = cc[2].color_picker("ATP synthase (ATP)", VIEWER_COLORS["ATP"], key="g_catp")
+            color_nd = cc[3].color_picker("NADH dehydrogenase (ND)", VIEWER_COLORS["ND"], key="g_cnd")
+            color_cds_other = cc[4].color_picker("Other CDS", VIEWER_COLORS["CDS"], key="g_ccds")
+            cc2 = st.columns(5)
+            color_rrna = cc2[0].color_picker("rRNA", VIEWER_COLORS["RRNA"], key="g_crrna2")
+            color_trna = cc2[1].color_picker("tRNA", VIEWER_COLORS["TRNA"], key="g_ctrna2")
+            color_dloop = cc2[2].color_picker("D-loop / OL / Control", VIEWER_COLORS["DLOOP"], key="g_cdloop2")
+            color_spacer = cc2[3].color_picker("Intergenic spacers", VIEWER_COLORS["SPACER"], key="g_cspacer")
+            show_spacers = cc2[4].checkbox("Show spacers", value=True, key="g_show_spacers")
+
+            st.markdown("**GC tracks**")
+            col_gc6, col_gc7, col_gc8, col_gc9 = st.columns(4)
+            with col_gc6:
+                color_gc_pos = st.color_picker("GC Content (+)", VIEWER_COLORS["GC"], key="g_gc_p",
+                                               help="Also the colour of the GC profile in the Dual-ring style.")
+            with col_gc7:
+                color_gc_neg = st.color_picker("GC Content (-)", "#808080", key="g_gc_n")
+            with col_gc8:
+                color_skew_pos = st.color_picker("GC Skew (+)", "#808000", key="g_sk_p")
+            with col_gc9:
+                color_skew_neg = st.color_picker("GC Skew (-)", "#800080", key="g_sk_n")
+
+        class_colors = {
+            "COX": color_cox, "CYTB": color_cytb, "ATP": color_atp, "ND": color_nd, "CDS": color_cds_other,
+            "RRNA": color_rrna, "TRNA": color_trna, "DLOOP": color_dloop, "SPACER": color_spacer,
+        }
+
         if smaug_mode:
             smaug_opts = _smaug_settings()
         else:
-            with st.expander("🎨 Color Scheme", expanded=False):
-                st.markdown("**Genes**")
-                cc = st.columns(5)
-                color_cox = cc[0].color_picker("Cytochrome c oxidase (COX)", DEFAULT_CLASS_COLORS["COX"], key="g_ccox")
-                color_cytb = cc[1].color_picker("Cytochrome b (CYTB)", DEFAULT_CLASS_COLORS["CYTB"], key="g_ccytb")
-                color_atp = cc[2].color_picker("ATP synthase (ATP)", DEFAULT_CLASS_COLORS["ATP"], key="g_catp")
-                color_nd = cc[3].color_picker("NADH dehydrogenase (ND)", DEFAULT_CLASS_COLORS["ND"], key="g_cnd")
-                color_cds_other = cc[4].color_picker("Other CDS", DEFAULT_CLASS_COLORS["CDS"], key="g_ccds")
-                cc2 = st.columns(5)
-                color_rrna = cc2[0].color_picker("rRNA", DEFAULT_CLASS_COLORS["RRNA"], key="g_crrna2")
-                color_trna = cc2[1].color_picker("tRNA", DEFAULT_CLASS_COLORS["TRNA"], key="g_ctrna2")
-                color_dloop = cc2[2].color_picker("D-loop / OL / Control", DEFAULT_CLASS_COLORS["DLOOP"], key="g_cdloop2")
-                color_spacer = cc2[3].color_picker("Intergenic spacers", DEFAULT_CLASS_COLORS["SPACER"], key="g_cspacer")
-                show_spacers = cc2[4].checkbox("Show spacers", value=True, key="g_show_spacers")
-
-                st.markdown("**GC tracks**")
-                col_gc6, col_gc7, col_gc8, col_gc9 = st.columns(4)
-                with col_gc6:
-                    color_gc_pos = st.color_picker("GC Content (+)", "#000000", key="g_gc_p")
-                with col_gc7:
-                    color_gc_neg = st.color_picker("GC Content (-)", "#808080", key="g_gc_n")
-                with col_gc8:
-                    color_skew_pos = st.color_picker("GC Skew (+)", "#808000", key="g_sk_p")
-                with col_gc9:
-                    color_skew_neg = st.color_picker("GC Skew (-)", "#800080", key="g_sk_n")
-
-            class_colors = {
-                "COX": color_cox, "CYTB": color_cytb, "ATP": color_atp, "ND": color_nd, "CDS": color_cds_other,
-                "RRNA": color_rrna, "TRNA": color_trna, "DLOOP": color_dloop, "SPACER": color_spacer,
-            }
-
             if not PYCIRCLIZE_AVAILABLE:
                 st.error("The `pycirclize` library is not installed in the Python environment.")
                 return
@@ -511,7 +545,6 @@ def render_genome_viewer():
                     pyc_start_angle = st.slider("Start Angle", 0, 360, 0, step=15, key="pyc_sa")
                     pyc_fwd_center = st.slider("Forward Strand Radius (+)", 50.0, 100.0, 90.0, step=0.5, key="pyc_fc")
                     pyc_rev_center = st.slider("Reverse Strand Radius (-)", 50.0, 100.0, 80.0, step=0.5, key="pyc_rc")
-                    pyc_plotstyle = st.selectbox("Gene Style", ["arrow", "box"], index=0, key="pyc_ps")
                     pyc_gene_height = st.slider("Gene Feature Thickness", 2.0, 20.0, 15.0, step=0.5, key="pyc_gh")
                     pyc_alpha = st.slider("Feature Opacity", 0.1, 1.0, 1.0, step=0.1, key="pyc_al")
                     pyc_lw = st.slider("Border Thickness (lw)", 0.0, 2.0, 0.7, step=0.1, key="pyc_lw")
@@ -547,6 +580,8 @@ def render_genome_viewer():
                     pyc_gc_r = st.slider("GC Content Radius Range", 5, 100, (50, 60), step=1, key="pyc_gcr")
                     show_gc_skew = st.checkbox("Display GC Skew", value=True, key="pyc_skew")
                     pyc_skew_r = st.slider("GC Skew Radius Range", 5, 100, (39, 49), step=1, key="pyc_skr")
+
+            pyc_plotstyle = "box" if map_style == STYLE_BOX else "arrow"
 
         temp_files_to_clean = []
         parsed_objects = []
@@ -626,7 +661,8 @@ def render_genome_viewer():
                     st.markdown(f"### 🧬 Sequence {idx+1}: **{species_name}** ({gbk.genome_length:,} bp)")
                     if smaug_mode:
                         try:
-                            _render_smaug_map(idx, species_name, gb_text, smaug_opts)
+                            _render_smaug_map(idx, species_name, gb_text, smaug_opts, class_colors,
+                                              color_gc_pos, show_legend)
                         except Exception as err:
                             st.error(f"smAUG could not draw {species_name}: {err}")
                         continue
@@ -641,7 +677,7 @@ def render_genome_viewer():
                                     label_size=pyc_feature_label_size, max_label_length=pyc_max_label_length,
                                     label_place=label_place, label_black=label_black, font=label_font,
                                     show_gc_content=show_gc_content, gc_r=pyc_gc_r, show_gc_skew=show_gc_skew,
-                                    skew_r=pyc_skew_r, show_spacers=show_spacers,
+                                    skew_r=pyc_skew_r, show_spacers=show_spacers, show_legend=show_legend,
                                     gc_colors=(color_gc_pos, color_gc_neg, color_skew_pos, color_skew_neg))
                         buf_png, buf_svg, heavy = render_map(gbk, species_name, opts, class_colors, pyc_dpi)
                         b64 = base64.b64encode(buf_svg).decode()

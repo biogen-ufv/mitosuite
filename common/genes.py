@@ -66,16 +66,17 @@ def order_label(name, ftype: str | None = None) -> str:
     return ORDER_LABELS.get(c, c)
 
 
-# Default colours per gene class (shared by Circular Genome Viewer and Gene Order Analysis)
+# Default colours per gene class (shared by Circular Genome Viewer and Gene Order Analysis): the smAUG palette
+# (smaug.visualizer.CANONICAL_COLORS, kept equal by tests/test_smaug_improvements.py)
 DEFAULT_CLASS_COLORS = {
-    "COX": "#1f4eb4",     # cytochrome c oxidase: blue
-    "CYTB": "#17becf",    # cytochrome b: cyan
-    "ATP": "#8e44ad",     # ATP synthase: purple
-    "ND": "#f1c40f",      # NADH dehydrogenase: yellow
-    "CDS": "#8c564b",     # other / unidentified CDS: brown
-    "RRNA": "#ff7f0e",    # rRNA: orange
-    "TRNA": "#2ca02c",    # tRNA: green
-    "DLOOP": "#d62728",   # D-loop / control region / OL: red
+    "COX": "#059669",     # complex IV, cytochrome c oxidase: green
+    "CYTB": "#D97706",    # complex III, cytochrome b: amber
+    "ATP": "#7C3AED",     # complex V, ATP synthase: violet
+    "ND": "#2563EB",      # complex I, NADH dehydrogenase: blue
+    "CDS": "#475569",     # other / unidentified CDS: slate
+    "RRNA": "#E11D48",    # rRNA: rose
+    "TRNA": "#0891B2",    # tRNA: cyan
+    "DLOOP": "#64748B",   # D-loop / control region / OL: grey-blue
     "SPACER": "#b0b0b0",  # intergenic spacers: grey
 }
 

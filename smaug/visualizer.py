@@ -374,6 +374,7 @@ def render_circular_svg(
     radii: Optional[Dict[str, float]] = None,
     gc_reference: Optional[float] = None,
     colors: Optional[Dict[str, str]] = None,
+    show_legend: bool = True,
 ) -> str:
     """Render a publication-grade circular mitochondrial genome map as SVG.
 
@@ -384,6 +385,7 @@ def render_circular_svg(
     "gc" (GC base circle), "gc_amp" (GC profile excursion) and "center" (central circle).
     gc_reference: GC fraction of the base circle (e.g. 0.5); None = the genome's mean GC.
     colors: #RRGGBB overrides of the gene class colours (CANONICAL_COLORS keys) and "gc" (GC profile).
+    show_legend=False leaves out the legend panel and centres the map in `width` (e.g. 880).
     """
     pal = _palette(colors)
     genome = result.genome
@@ -396,6 +398,9 @@ def render_circular_svg(
     lw = float(width) - lx - 24.0
 
     cx = min(440.0, lx / 2.0)
+    if not show_legend:
+        cx = width / 2.0
+        lx = float(width)  # labels may use the whole width
     cy = height / 2.0 + (18.0 if show_title else 0.0)
     if not show_title:
         ly = 28.0
@@ -826,6 +831,10 @@ def render_circular_svg(
         parts.append(
             f'<text x="{cx:.1f}" y="{cy + 54:.1f}" font-size="9" fill="#64748B" text-anchor="middle">{_esc(sub_stat)}</text>'
         )
+
+    if not show_legend:
+        parts.append("</svg>")
+        return "\n".join(parts)
 
     # Right-side publication Legend Panel
     legend_box_idx = len(parts)
