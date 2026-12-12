@@ -39,6 +39,7 @@ TOOLS = {
     "rflp": ("MitoSuite MitoRFLP", "PCR-RFLP marker design"),
     "trna": ("MitoSuite tRNA Structures", "tRNA folding & LocARNA consensus"),
     "rrna": ("MitoSuite rRNA Structures", "rRNA folding & LocARNA consensus"),
+    "smaug": ("MitoSuite smAUG", "hidden ORF scan & remote NCBI BLAST"),
     "repeats": ("MitoSuite Repeats", "RNAfold of whole sequences"),
 }
 

@@ -80,6 +80,24 @@ def _save_cached_hits(cache_dir: Optional[str], key: str, hits: List[BlastHit]) 
         pass
 
 
+def cleanup_cache(cache_dir: str | Path, max_age_days: float) -> int:
+    """Remove cached BLAST results written more than `max_age_days` ago, and stale temp files. Returns the count."""
+    d = Path(cache_dir)
+    if max_age_days <= 0 or not d.is_dir():
+        return 0
+    limit = time.time() - max_age_days * 86400
+    n = 0
+    for f in d.iterdir():
+        try:
+            stale_tmp = f.name.endswith(".tmp") and f.stat().st_mtime < time.time() - 3600
+            if f.is_file() and (stale_tmp or (f.suffix == ".json" and f.stat().st_mtime < limit)):
+                f.unlink()
+                n += 1
+        except OSError:
+            continue
+    return n
+
+
 def parse_blast_xml(xml_text: str, max_hits: int = 5) -> Dict[str, List[BlastHit]]:
     """Parse NCBI BLAST XML output (single or multi-query batch) into {query_id: [BlastHit]}."""
     results: Dict[str, List[BlastHit]] = {}

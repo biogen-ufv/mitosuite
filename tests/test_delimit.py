@@ -76,4 +76,12 @@ else:
     gap = D.barcode_gap(res["dist"], labels)
     check("barcode gap for every sequence", int((gap["barcode gap"] > 0).sum()), len(gap))
 print("\n", "ALL OK" if not fails else f"{len(fails)} FAILED: {fails}")
-sys.exit(1 if fails else 0)
+
+
+def test_all_checks_pass():
+    """pytest entry point: the checks above ran at import."""
+    assert not fails, fails
+
+
+if __name__ == "__main__":
+    sys.exit(1 if fails else 0)

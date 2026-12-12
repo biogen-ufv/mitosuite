@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+import re
 import textwrap
 import urllib.parse
 from datetime import datetime, timezone
@@ -201,6 +202,18 @@ def export_gff3(result: AnalysisResult) -> str:
     return "\n".join(lines) + "\n"
 
 
+_FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
+_NUMBER_RE = re.compile(r"^[+-]?\d+(\.\d+)?([eE][+-]?\d+)?$")
+
+
+def _spreadsheet_safe(value: object) -> object:
+    """Neutralise text a spreadsheet would run as a formula (=, +, -, @): gene names, products and BLAST
+    titles come from uploaded files or NCBI. Signed numbers such as frame "+1" are left as they are."""
+    if isinstance(value, str) and value.startswith(_FORMULA_START) and not _NUMBER_RE.match(value):
+        return "'" + value
+    return value
+
+
 def export_tabular(result: AnalysisResult, delimiter: str = "\t") -> str:
     """Export hidden ORFs summary table as TSV or CSV."""
     buf = io.StringIO()
@@ -251,7 +264,7 @@ def export_tabular(result: AnalysisResult, delimiter: str = "\t") -> str:
             for h in orf.host_overlaps
         )
         writer.writerow(
-            [
+            _spreadsheet_safe(v) for v in [
                 orf.orf_id,
                 orf.start,
                 orf.end,

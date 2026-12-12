@@ -70,6 +70,26 @@ def run_analysis(
     return result
 
 
+def run_job(genome: GenomeRecord, config: AnalysisConfig, progress=None) -> Dict[str, object]:
+    """Background entry point (common.bg, RQ worker): analysis, BLAST and both maps.
+
+    `progress(fraction, text)` is fed from the BLAST progress callback.
+    """
+    step = progress or (lambda _f, _t="": None)
+    step(0.02, "Scanning hidden ORFs")
+
+    def _on_blast(done: int, total: int, msg: str) -> None:
+        step(0.05 + 0.9 * (done / total if total else 0.0), f"NCBI BLAST ({done}/{total}): {msg}")
+
+    result = run_analysis(genome, config, on_blast_progress=_on_blast)
+    step(0.97, "Drawing maps")
+    return {
+        "result": result,
+        "circ_svg": render_circular_svg(result),
+        "host_svg": render_host_genes_svg(result),
+    }
+
+
 def export_full_bundle(
     result: AnalysisResult,
     output_dir: str | Path,

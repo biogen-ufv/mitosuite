@@ -1,0 +1,5 @@
+# Test and lint tools (not installed in the production image).
+# Run inside the app image, which has the scientific dependencies:
+#   docker compose run --rm --no-deps app sh -c "pip install -q -r requirements-dev.txt && python -m pytest -q tests"
+pytest>=8
+pyflakes>=3

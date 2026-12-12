@@ -17,7 +17,7 @@ from common import notify
 # page key -> session key the module reads to show a job's results
 RESULT_KEYS = {"mauve": "mauve_job_id", "dfam": "dfam_job_id",
                # pages with common.bg background runs: the page shows the job and loads its result
-               **{p: f"bg_job_{p}" for p in ("delimit", "diversity", "report", "haplo", "rflp", "trna", "rrna", "repeats")}}
+               **{p: f"bg_job_{p}" for p in ("delimit", "diversity", "report", "haplo", "rflp", "trna", "rrna", "repeats", "smaug")}}
 
 
 def _session() -> list[dict]:

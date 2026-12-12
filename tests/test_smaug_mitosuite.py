@@ -12,15 +12,14 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-SAMPLE_GBK = Path("/home/doctor/SMAUG/examples/sample_human_mtdna.gbk")
-MITOSUITE_SMOKE_GB = ROOT / "tests" / "smoke" / "data" / "smith_NC_000857.1.gb"
+# Human mitogenome (RefSeq NC_012920, rCRS) kept with the smoke-test data: curated MDPs
+# (Humanin, SHLPs) match inside its rRNAs, so it exercises the curated-MDP path too.
+SAMPLE_GBK = ROOT / "tests" / "smoke" / "data" / "homo_sapiens-mitNC_012920.gb"
 
 
 def _pick_sample_gbk() -> Path:
     if SAMPLE_GBK.exists():
         return SAMPLE_GBK
-    if MITOSUITE_SMOKE_GB.exists():
-        return MITOSUITE_SMOKE_GB
     raise FileNotFoundError("No sample GenBank file available for SMAUG test.")
 
 

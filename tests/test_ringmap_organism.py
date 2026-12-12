@@ -20,4 +20,12 @@ for d, exp in cases.items():
 recs,_ = parse_fasta(">NC_012920.1 Homo sapiens mitochondrion\nACGT\n")
 uid, desc, _ = recs[0]; line = f"{uid} {desc}"
 print("run_job:", f(line[len(uid):]))
-sys.exit(bad)
+
+
+def test_organism_from_header():
+    """pytest entry point: the cases above ran at import."""
+    assert bad == 0, f"{bad} header(s) parsed wrongly"
+
+
+if __name__ == "__main__":
+    sys.exit(bad)

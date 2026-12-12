@@ -119,4 +119,12 @@ check("human CDS ENc within 20..62", bool(cds.ENc.between(20, 62).all() and cds[
 check("human COX1 codon_start stored", int(cds[cds.Gene == "COX1"].Codon_start.iloc[0]), 1)
 
 print("\n", "ALL OK" if not fails else f"{len(fails)} FAILED: {fails}")
-sys.exit(1 if fails else 0)
+
+
+def test_all_checks_pass():
+    """pytest entry point: the checks above ran at import."""
+    assert not fails, fails
+
+
+if __name__ == "__main__":
+    sys.exit(1 if fails else 0)

@@ -1,6 +1,7 @@
 """Housekeeping run from the app at most once an hour: old RingMap and SmithHunter jobs (ANNOT_JOB_RETENTION_DAYS,
-default 30 days after they finish), SmithHunter's cached nuclear genomes and indexes unused as long, and
-MitoPhylo hand-off files (24 h). Session temp dirs are pruned by common.files; RQ results expire in Redis by themselves."""
+default 30 days after they finish), SmithHunter's cached nuclear genomes and indexes unused as long,
+smAUG's NCBI BLAST cache entries (SMAUG_BLAST_CACHE_DAYS, default 90) and MitoPhylo hand-off files (24 h).
+Session temp dirs are pruned by common.files; RQ results expire in Redis by themselves."""
 from __future__ import annotations
 
 import json
@@ -53,6 +54,12 @@ def run(force: bool = False) -> dict:
     try:                                         # SmithHunter's cached nuclear genomes and their indexes
         from smithhunter import genomes
         removed["smithhunter_genomes"] = genomes.cleanup(days)
+    except Exception:
+        pass
+    try:                                         # smAUG's NCBI BLAST result cache
+        from smaug.blast import cleanup_cache
+        cache = Path(os.getenv("SMAUG_DATA_DIR", "/app/data/smaug")) / "blast_cache"
+        removed["smaug_blast_cache"] = cleanup_cache(cache, float(os.getenv("SMAUG_BLAST_CACHE_DAYS", "90")))
     except Exception:
         pass
     try:                                         # results of background page analyses (common.bg)

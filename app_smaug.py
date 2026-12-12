@@ -17,8 +17,8 @@ import pandas as pd
 import streamlit as st
 import streamlit.components.v1 as components
 
+from common import bg, workspace
 from common import files as common_files
-from common import workspace
 from smaug.annotator import (
     export_fasta,
     export_genbank,
@@ -168,8 +168,24 @@ def _load_uploaded_genomes(uploaded_files, gff_file) -> List[GenomeRecord]:
     return records
 
 
+def _store_result(result: AnalysisResult, circ_svg: str, host_svg: str) -> None:
+    st.session_state[f"{K}result"] = result
+    st.session_state[f"{K}circ_svg"] = circ_svg
+    st.session_state[f"{K}host_svg"] = host_svg
+    st.session_state[f"{K}result_fp"] = _genome_fingerprint(result.genome)
+    st.session_state.pop(f"{K}derived", None)
+    st.session_state.pop("bg_loaded_smaug", None)  # common.bg sets it again for a background result
+
+
+def _apply_bg_result(res: dict) -> None:
+    """Load a finished background job (smaug.pipeline.run_job) into the page's session state."""
+    if isinstance(res, dict) and isinstance(res.get("result"), AnalysisResult):
+        _store_result(res["result"], res.get("circ_svg", ""), res.get("host_svg", ""))
+
+
 def main() -> None:
     st.title("🐉 smAUG - mito ORFs finder")
+    bg.watch("smaug", _apply_bg_result)
     st.markdown(
         "Discover hidden mitochondrial ORFs and mitochondrial-derived peptides (**MDPs** such as *Humanin*, "
         "*MOTS-c*, and *SHLPs*), identify **exactly which canonical gene contains each hidden ORF**, "
@@ -234,6 +250,10 @@ def main() -> None:
         candidate_genomes = [st.session_state[f"{K}ncbi_record"]]
 
     if not candidate_genomes:
+        if f"{K}result" in st.session_state:
+            # e.g. a background job opened from 📋 My Jobs: its genome travels with the result
+            _render_results()
+            return
         st.info(
             "Upload a GenBank (`.gb`/`.gbk`/`.gbff`) or FASTA (`.fa`/`.fasta`, optionally paired with `.gff3`) "
             "file above — or select a genome from the **MitoSuite Workspace** in the sidebar — to run SMAUG."
@@ -359,7 +379,18 @@ def main() -> None:
             disabled=not enable_blast,
         )
 
-    run_btn = st.button("🚀 Run SMAUG Analysis", type="primary", key=f"{K}run_btn", use_container_width=True)
+    choice = None
+    if enable_blast:
+        choice = bg.controls(
+            "smaug",
+            default_background=True,
+            hint="Remote BLAST follows NCBI's usage rules and takes minutes: in the background the job keeps "
+                 "running on the server, is listed in 📋 My Jobs and can e-mail you when it finishes.",
+        )
+    run_btn = st.button(
+        "🚀 Run SMAUG Analysis", type="primary", key=f"{K}run_btn", use_container_width=True,
+        disabled=choice is not None and not choice.ok,
+    )
 
     # ------------------------------------------------------------------
     # 3. Execute Pipeline
@@ -367,7 +398,7 @@ def main() -> None:
     if run_btn and min_aa > max_aa:
         st.error(f"Min aa ({min_aa}) must not exceed Max aa ({max_aa}).")
         run_btn = False
-    if run_btn and enable_blast:
+    if run_btn and enable_blast and not (choice and choice.background):
         st.info(
             "Remote BLAST follows NCBI's usage rules (one request every 10 s, each job polled once a minute): "
             "expect a few minutes per batch of 10 ORFs. Results are cached for later runs."
@@ -393,6 +424,15 @@ def main() -> None:
             circular=is_circular,
             blast=blast_cfg,
         )
+        if choice is not None and choice.background:
+            bg.submit(
+                "smaug",
+                "smaug.pipeline:run_job",
+                dict(genome=selected_genome, config=cfg),
+                label=f"{selected_genome.accession or selected_genome.record_id} · {blast_db} {blast_program}",
+                email=choice.email,
+            )
+            return  # bg.submit reruns the page; never run the same analysis here as well
 
         prog_bar = (
             st.progress(0.0, text="Scanning hidden ORFs and preparing NCBI BLAST queries...")
@@ -416,17 +456,19 @@ def main() -> None:
             if prog_bar is not None:
                 prog_bar.progress(1.0, text="SMAUG analysis complete!")
 
-            st.session_state[f"{K}result"] = result
-            st.session_state[f"{K}circ_svg"] = circ_svg
-            st.session_state[f"{K}host_svg"] = host_svg
-            st.session_state[f"{K}result_fp"] = genome_fp
-            st.session_state.pop(f"{K}derived", None)
+            _store_result(result, circ_svg, host_svg)
         except Exception as exc:
             st.error(f"SMAUG analysis failed: {exc}")
             return
 
+    _render_results()
+
+
+def _render_results() -> None:
     if f"{K}result" not in st.session_state:
         return
+    if st.session_state.get("bg_loaded_smaug"):
+        bg.loaded_caption("smaug")
 
     result: AnalysisResult = st.session_state[f"{K}result"]
     circ_svg: str = st.session_state[f"{K}circ_svg"]
