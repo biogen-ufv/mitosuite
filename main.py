@@ -44,6 +44,16 @@ MODULE_CATALOG = [
                      "mitochondrial small rna", "retrograde"],
     },
     {
+        "display_title": "🐉 smAUG - mito ORFs finder",
+        "desc": "Simple Mitochondrial ORF Finder (smAUG): discover hidden ORFs and mitochondrial-derived "
+                "peptides (Humanin, MOTS-c, SHLPs), identify exact host genes, run remote NCBI BLAST, "
+                "and draw circular & host-gene architecture maps (SVG/PNG).",
+        "key": "smaug",
+        "category": "Analysis Modules",
+        "keywords": ["smaug", "hidden orf", "cryptic orf", "mdp", "micropeptide", "humanin", "mots-c",
+                     "shlp", "alternative frame", "antisense orf", "blast", "host gene", "mitochondrial peptide"],
+    },
+    {
         "display_title": "📋 My Jobs",
         "desc": "All background jobs of this session (RingMap, SmithHunter, Mauve, Dfam): state, duration, open results, open by ID.",
         "key": "jobs",
@@ -202,7 +212,7 @@ MODULE_CATALOG = [
     },
     {
         "display_title": "🧬 tRNA Structural Analysis",
-        "desc": "Structure prediction, cloverleaf fold, and annotation of tRNA genes.",
+        "desc": "Cloverleaf folding, consensus 2D structure drawing, LocARNA structural alignment & dendrogram, and publication-ready single-page / per-species supplementary PDF plates.",
         "key": "trna",
         "category": "Analysis Modules",
         "keywords": [
@@ -210,13 +220,18 @@ MODULE_CATALOG = [
             "transfer rna",
             "cloverleaf",
             "secondary structure",
+            "consensus",
+            "locarna",
+            "dendrogram",
+            "supplement",
+            "pdf",
             "anticodon",
             "trnascan",
         ],
     },
     {
         "display_title": "🧬 rRNA Structural Analysis",
-        "desc": "Structural annotation and alignment of 12S and 16S rRNA genes.",
+        "desc": "12S & 16S rRNA 2D folding, consensus structure drawing, LocARNA structural alignment & dendrogram, publication supplementary PDF plates, and functional integrity scoring.",
         "key": "rrna",
         "category": "Analysis Modules",
         "keywords": [
@@ -225,6 +240,11 @@ MODULE_CATALOG = [
             "12s",
             "16s",
             "secondary structure",
+            "consensus",
+            "locarna",
+            "dendrogram",
+            "supplement",
+            "pdf",
             "rRNA alignment",
         ],
     },
@@ -531,7 +551,7 @@ HUBS = [
 ]
 HUB_OF = {m: h for h in HUBS for m in h["members"]}
 SIDEBAR_ANALYSIS = ["mitosearch", "annotation", "phylo", "viewer", "hub_stats", "hub_order", "hub_rna",
-                    "smithhunter", "hub_repeats", "hub_variants", "report"]
+                    "smithhunter", "smaug", "hub_repeats", "hub_variants", "report"]
 
 
 # Helper function to execute module entrypoint safely
@@ -814,6 +834,10 @@ def main():
             elif page == "smithhunter":
                 import app_smithhunter
                 _run_module(app_smithhunter, ["main"])
+
+            elif page == "smaug":
+                import app_smaug
+                _run_module(app_smaug, ["main"])
 
             elif page == "report":
                 import app_report

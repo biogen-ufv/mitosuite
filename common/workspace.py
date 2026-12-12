@@ -43,6 +43,7 @@ TARGETS = {
     "rflp": "✂️ MitoRFLP",
     "delimit": "🧬 Species Delimitation",
     "smithhunter": "🧬 SmithHunter",
+    "smaug": "🐉 smAUG - mito ORFs finder",
 }
 
 

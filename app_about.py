@@ -29,6 +29,13 @@ TOOLS = {
     "muscle": (["muscle", "-version"], "Alignment fallback", "Edgar RC (2022) MUSCLE5. Nat Commun 13:6968."),
     "RNAfold": (["RNAfold", "--version"], "RNA folding and free energies (ViennaRNA)",
                 "Lorenz R et al. (2011) ViennaRNA Package 2.0. Algorithms Mol Biol 6:26."),
+    "RNAalifold": (["RNAalifold", "--version"], "Consensus tRNA/rRNA secondary structures (ViennaRNA)",
+                   "Bernhart SH, Hofacker IL, Will S, Gruber AR, Stadler PF (2008) RNAalifold: improved consensus "
+                   "structure prediction for RNA alignments. BMC Bioinformatics 9:474."),
+    "mlocarna": (["mlocarna", "--version"], "Simultaneous tRNA/rRNA structural alignment & dendrogram (LocARNA)",
+                 "Will S, Reiche K, Hofacker IL, Stadler PF, Backofen R (2007) Inferring noncoding RNA families "
+                 "and classes by means of genome-scale structure-based clustering. PLoS Comput Biol 3:e65; "
+                 "Will S et al. (2012) LocARNA-P. RNA 18:900–914."),
     "progressiveMauve": (["progressiveMauve", "--version"], "Mauve alignment",
                          "Darling AE, Mau B, Perna NT (2010) progressiveMauve. PLoS ONE 5:e11147."),
     "nhmmscan": (["nhmmscan", "-h"], "Dfam search (HMMER)",

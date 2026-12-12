@@ -37,7 +37,8 @@ TOOLS = {
     "report": ("MitoSuite Mitogenome Report", "report"),
     "haplo": ("MitoSuite MitoHaplo", "haplotype network"),
     "rflp": ("MitoSuite MitoRFLP", "PCR-RFLP marker design"),
-    "rrna": ("MitoSuite rRNA Structures", "rRNA folding"),
+    "trna": ("MitoSuite tRNA Structures", "tRNA folding & LocARNA consensus"),
+    "rrna": ("MitoSuite rRNA Structures", "rRNA folding & LocARNA consensus"),
     "repeats": ("MitoSuite Repeats", "RNAfold of whole sequences"),
 }
 

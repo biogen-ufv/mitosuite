@@ -1,0 +1,114 @@
+"""High-level analysis pipeline orchestrating ORF discovery, host-gene localization, BLAST, and reporting."""
+
+from __future__ import annotations
+
+from collections import Counter
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Dict, Optional
+
+from .annotator import write_all_annotations
+from .blast import ProgressCallback, run_remote_blast
+from .context import annotate_host_context, summarize_by_host_gene
+from .models import AnalysisConfig, AnalysisResult, GenomeRecord
+from .orf_finder import find_hidden_orfs
+from .report import render_html_report
+from .visualizer import render_circular_svg, render_host_genes_svg, svg_to_png_bytes
+
+
+def build_summary(result: AnalysisResult) -> Dict[str, object]:
+    """Compute structured summary statistics for an AnalysisResult."""
+    orfs = result.orfs
+    ctx_counts = Counter(o.genomic_context for o in orfs)
+    host_counts = {k: len(v) for k, v in summarize_by_host_gene(orfs).items()}
+    return {
+        "genome_length_bp": result.genome.length,
+        "gc_content_pct": result.genome.gc_content,
+        "canonical_features": len(result.genome.features),
+        "total_hidden_orfs": len(orfs),
+        "orfs_inside_or_overlapping_genes": sum(1 for o in orfs if o.primary_host_gene is not None),
+        "orfs_intergenic": sum(1 for o in orfs if o.primary_host_gene is None),
+        "known_mdp_matches": sum(1 for o in orfs if o.known_mdp_match),
+        "blast_hits": sum(1 for o in orfs if o.blast_hits),
+        "context_breakdown": dict(ctx_counts),
+        "host_gene_breakdown": dict(sorted(host_counts.items(), key=lambda x: (-x[1], x[0]))),
+    }
+
+
+def run_analysis(
+    genome: GenomeRecord,
+    config: Optional[AnalysisConfig] = None,
+    *,
+    on_blast_progress: Optional[ProgressCallback] = None,
+) -> AnalysisResult:
+    """Execute the full SMAUG analysis pipeline on a GenomeRecord."""
+    cfg = config or AnalysisConfig.from_preset("mdp", genetic_code=genome.genetic_code or 2)
+    warnings = []
+    if not genome.features:
+        warnings.append(
+            "Input genome has no canonical gene annotations (e.g., plain FASTA without GFF3). "
+            "All discovered ORFs will be classified as intergenic/unannotated. "
+            "Provide a GenBank (.gb/.gbk) file or FASTA + GFF3 to map ORFs inside host genes."
+        )
+
+    orfs = find_hidden_orfs(genome, cfg)
+    annotate_host_context(genome, orfs)
+
+    if cfg.blast.enabled and orfs:
+        blast_warnings = run_remote_blast(orfs, cfg.blast, on_progress=on_blast_progress)
+        warnings.extend(blast_warnings)
+
+    # Sort final ORFs by genomic coordinate (preserving sequential IDs)
+    result = AnalysisResult(
+        genome=genome,
+        config=cfg,
+        orfs=orfs,
+        warnings=warnings,
+        generated_at=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
+    )
+    result.summary = build_summary(result)
+    return result
+
+
+def export_full_bundle(
+    result: AnalysisResult,
+    output_dir: str | Path,
+    *,
+    png_scale: float = 3.0,
+) -> Dict[str, Path]:
+    """Write all annotations, SVG maps, high-DPI PNG maps (when backend available), and HTML report."""
+    out = Path(output_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    stem = (result.genome.accession or result.genome.record_id or "smaug").replace(" ", "_")
+
+    paths = write_all_annotations(result, out)
+
+    circ_svg = render_circular_svg(result)
+    host_svg = render_host_genes_svg(result)
+
+    circ_svg_path = out / f"{stem}_circular_map.svg"
+    host_svg_path = out / f"{stem}_host_genes_map.svg"
+    circ_svg_path.write_text(circ_svg, encoding="utf-8")
+    host_svg_path.write_text(host_svg, encoding="utf-8")
+    paths["circular_svg"] = circ_svg_path
+    paths["host_genes_svg"] = host_svg_path
+
+    # High-DPI PNGs if cairosvg / rsvg-convert / inkscape is available
+    circ_png = svg_to_png_bytes(circ_svg, scale=png_scale)
+    if circ_png:
+        circ_png_path = out / f"{stem}_circular_map_300dpi.png"
+        circ_png_path.write_bytes(circ_png)
+        paths["circular_png"] = circ_png_path
+
+    host_png = svg_to_png_bytes(host_svg, scale=png_scale)
+    if host_png:
+        host_png_path = out / f"{stem}_host_genes_map_300dpi.png"
+        host_png_path.write_bytes(host_png)
+        paths["host_genes_png"] = host_png_path
+
+    report_html = render_html_report(result, circular_svg=circ_svg, host_svg=host_svg)
+    report_path = out / f"{stem}_smaug_report.html"
+    report_path.write_text(report_html, encoding="utf-8")
+    paths["html_report"] = report_path
+
+    return paths
