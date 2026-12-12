@@ -6,6 +6,8 @@ import os
 from dataclasses import asdict, dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
+# smAUG scans 6 frames of a mitochondrial genome: anything far larger is a wrong input (or abuse)
+MAX_GENOME_BP = int(os.environ.get("SMAUG_MAX_GENOME_BP", 3_000_000))
 
 PRESETS: Dict[str, Dict[str, Any]] = {
     "mdp": {

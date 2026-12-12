@@ -118,3 +118,37 @@ def test_blast_cache_cleanup(tmp_path):
     assert cleanup_cache(tmp_path, 90) == 2
     assert new.exists() and not old.exists() and not tmp.exists()
     assert cleanup_cache(tmp_path / "missing", 90) == 0
+
+
+def test_genome_viewer_draws_classic_and_smaug_styles():
+    """Circular Genome Viewer: the smAUG style draws the record with its hidden ORFs; classic still works."""
+    from streamlit.testing.v1 import AppTest
+
+    gb_bytes = SAMPLE_GBK.read_bytes()
+    harness = (
+        f"import sys; sys.path.insert(0, {str(ROOT)!r})\n"
+        "from unittest.mock import patch\n"
+        "import app_viewer\n"
+        "class _Up:\n"
+        "    name = 'human.gb'\n"
+        f"    def getvalue(self): return {gb_bytes!r}\n"
+        "with patch('common.workspace.uploader', return_value=[_Up()]):\n"
+        "    app_viewer.render_genome_viewer()\n"
+    )
+    at = AppTest.from_string(harness, default_timeout=120)
+    at.run()
+    assert not at.exception, at.exception
+    at.radio(key="vw_map_style").set_value(at.radio(key="vw_map_style").options[1]).run()
+    assert not at.exception, at.exception
+    [b for b in at.button if "Generate" in b.label][0].click().run()
+    assert not at.exception, at.exception
+    assert not at.error, [e.value for e in at.error]
+    assert [m.label for m in at.metric][:3] == ["Hidden ORFs", "Inside host genes", "Curated MDPs"]
+    assert int(at.metric[0].value) > 0
+
+    at.radio(key="vw_smaug_view").set_value("host").run()
+    assert not at.exception and not at.error
+
+    at.radio(key="vw_map_style").set_value(at.radio(key="vw_map_style").options[0]).run()
+    assert not at.exception and not at.error
+    assert not at.metric  # classic map: no smAUG metrics

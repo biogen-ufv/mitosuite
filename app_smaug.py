@@ -33,6 +33,7 @@ from smaug.models import (
     AnalysisResult,
     BlastConfig,
     GenomeRecord,
+    MAX_GENOME_BP,
     PRESETS,
 )
 from smaug.parsers import fetch_ncbi_genbank, load_genomes_from_text
@@ -47,9 +48,7 @@ from smaug.visualizer import (
 )
 
 K = "smaug_"
-# smAUG scans 6 frames of a mitochondrial genome: anything far larger is a wrong input (or abuse)
 MAX_UPLOAD_BYTES = int(os.environ.get("SMAUG_MAX_UPLOAD_MB", 64)) * 1024 * 1024
-MAX_GENOME_BP = int(os.environ.get("SMAUG_MAX_GENOME_BP", 3_000_000))
 
 
 def _blast_cache_dir() -> str:

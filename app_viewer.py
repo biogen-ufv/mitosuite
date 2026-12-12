@@ -1,4 +1,5 @@
 import base64
+import hashlib
 import os
 import tempfile
 from io import StringIO
@@ -8,6 +9,7 @@ from Bio.SeqFeature import FeatureLocation, SeqFeature
 import numpy as np
 import streamlit as st
 
+from common import files as common_files
 from common import workspace
 from common.genes import DEFAULT_CLASS_COLORS, cds_class_name, feature_name, infer_leu_ser_anticodons
 from common.plots import PREVIEW_DPI, PUBLICATION_DPI, fig_to_bytes
@@ -358,6 +360,112 @@ def draw_map(gbk, species_name: str, o: dict, class_colors: dict):
     return fig, heavy
 
 
+# ------------------------------------------------------------------ smAUG map style ---- #
+STYLE_CLASSIC = "🗺️ Classic (pyCirclize)"
+STYLE_SMAUG = "🐉 smAUG (hidden ORFs)"
+
+
+def _smaug_settings() -> dict:
+    """Options of the smAUG drawing style (the classic colour and pyCirclize settings do not apply)."""
+    from smaug.genetic_codes import list_genetic_codes
+    from smaug.models import PRESETS
+
+    codes = {tid: name for tid, name, _, _ in list_genetic_codes()}
+    with st.expander("🐉 smAUG Map Settings", expanded=True):
+        c1, c2, c3 = st.columns(3)
+        preset = c1.selectbox("Hidden ORF preset", ["mdp", "standard", "strict"],
+                              format_func=lambda k: PRESETS[k]["label"], key="vw_smaug_preset")
+        gcode = c2.selectbox("Genetic code", ["auto"] + sorted(codes), key="vw_smaug_gcode",
+                             format_func=lambda t: "From the file (/transl_table)" if t == "auto"
+                             else f"Table {t} — {codes[t]}")
+        view = c3.radio("Figure", ["circular", "host"], horizontal=True, key="vw_smaug_view",
+                        format_func={"circular": "Circular map", "host": "Host-gene architecture"}.get)
+        d1, d2, d3 = st.columns(3)
+        show_gc = d1.checkbox("GC content ring", value=True, key="vw_smaug_gc", disabled=view == "host")
+        show_trna = d2.checkbox("tRNA labels", value=False, key="vw_smaug_trna", disabled=view == "host")
+        dpi = d3.select_slider("PNG resolution (DPI)", options=[300, 600], value=300, key="vw_smaug_dpi")
+    st.caption("smAUG draws the canonical genes of each record with the hidden ORFs and mitochondrial-derived "
+               "peptides it finds in all six frames. Full analysis, BLAST and exports: 🐉 smAUG page.")
+    return dict(preset=preset, gcode=gcode, view=view, show_gc=show_gc, show_trna=show_trna, dpi=dpi)
+
+
+def _render_smaug_map(idx: int, species_name: str, gb_text: str | None, so: dict) -> None:
+    """One record drawn in the smAUG style, with SVG / PNG / ORF table downloads."""
+    import pandas as pd
+    import streamlit.components.v1 as components
+
+    from smaug.annotator import export_tabular
+    from smaug.models import MAX_GENOME_BP, AnalysisConfig
+    from smaug.parsers import load_genomes_from_text
+    from smaug.pipeline import run_analysis
+    from smaug.visualizer import (png_backend_available, render_circular_svg, render_host_genes_svg,
+                                  svg_to_png_bytes, svg_viewer_html)
+
+    if not gb_text:
+        st.warning("The smAUG style needs a GenBank record (annotation and sequence): GFF files are drawn "
+                   "in the classic style only.")
+        return
+    cache = st.session_state.setdefault("vw_smaug_cache", {})
+    if len(cache) > 48:
+        cache.clear()
+    rkey = (hashlib.sha256(gb_text.encode("utf-8", errors="replace")).hexdigest(), so["preset"], so["gcode"])
+    if rkey not in cache:
+        rec = load_genomes_from_text(gb_text, filename="record.gb")[0]
+        if rec.length > MAX_GENOME_BP:
+            st.error(f"{rec.length:,} bp exceeds the smAUG limit of {MAX_GENOME_BP:,} bp "
+                     "(designed for mitochondrial genomes).")
+            return
+        gcode = rec.genetic_code if so["gcode"] == "auto" else int(so["gcode"])
+        cfg = AnalysisConfig.from_preset(so["preset"], genetic_code=gcode, circular=rec.topology != "linear")
+        with st.spinner("Scanning hidden ORFs with smAUG..."):
+            cache[rkey] = run_analysis(rec, cfg)
+    res = cache[rkey]
+
+    host = so["view"] == "host"
+    skey = rkey + (("host",) if host else ("circ", so["show_gc"], so["show_trna"]))
+    if skey not in cache:
+        cache[skey] = (render_host_genes_svg(res) if host
+                       else render_circular_svg(res, show_gc=so["show_gc"], show_trna_labels=so["show_trna"]))
+    svg = cache[skey]
+
+    m1, m2, m3 = st.columns(3)
+    m1.metric("Hidden ORFs", len(res.orfs), f"{res.config.min_aa}–{res.config.max_aa} aa")
+    m2.metric("Inside host genes", res.summary["orfs_inside_or_overlapping_genes"],
+              f"{res.summary['orfs_intergenic']} intergenic")
+    m3.metric("Curated MDPs", res.summary["known_mdp_matches"], f"Code table {res.config.genetic_code}")
+
+    stem = common_files.safe_filename(species_name.replace(" ", "_"), "map") + (
+        "_smaug_host_genes" if host else "_smaug_map")
+    png = None
+    if png_backend_available():
+        pkey = skey + ("png", so["dpi"])
+        if pkey not in cache:
+            cache[pkey] = svg_to_png_bytes(svg, scale=so["dpi"] / 96)
+        png = cache[pkey]
+
+    if png:
+        st.image(png, use_container_width=True)
+    else:
+        components.html(svg_viewer_html(svg, f"{stem}_300dpi.png"), height=880 if host else 920, scrolling=True)
+
+    b1, b2, b3 = st.columns(3)
+    b1.download_button("📥 Download SVG", svg.encode("utf-8"), f"{stem}.svg", "image/svg+xml",
+                       key=f"dl_smaug_svg_{idx}", on_click="ignore")
+    if png:
+        b2.download_button(f"📥 Download PNG ({so['dpi']} DPI)", png, f"{stem}_{so['dpi']}dpi.png", "image/png",
+                           key=f"dl_smaug_png_{idx}", on_click="ignore")
+    b3.download_button("📥 Hidden ORFs (.tsv)", export_tabular(res, "\t").encode("utf-8"),
+                       f"{stem.rsplit('_smaug', 1)[0]}_smaug_orfs.tsv", "text/tab-separated-values",
+                       key=f"dl_smaug_tsv_{idx}", on_click="ignore")
+    if res.orfs:
+        with st.expander(f"📋 Hidden ORFs ({len(res.orfs)})", expanded=False):
+            st.dataframe(pd.DataFrame([{
+                "ORF ID": o.orf_id, "Host Gene": o.primary_host_gene or "Intergenic",
+                "Localization": o.host_summary, "Coords": f"{o.start}..{o.end}", "Strand": o.strand_symbol,
+                "aa": o.aa_length, "Score": o.mdp_score, "Curated MDP": o.known_mdp_match or "",
+            } for o in res.orfs]), hide_index=True, use_container_width=True)
+
+
 def render_genome_viewer():
     """Main rendering function to be imported into larger Streamlit applications."""
     st.title("🧬 Circular Genome Viewer (pyCirclize)")
@@ -373,87 +481,95 @@ def render_genome_viewer():
     )
 
     if uploaded_files:
-        with st.expander("🎨 Color Scheme", expanded=False):
-            st.markdown("**Genes**")
-            cc = st.columns(5)
-            color_cox = cc[0].color_picker("Cytochrome c oxidase (COX)", DEFAULT_CLASS_COLORS["COX"], key="g_ccox")
-            color_cytb = cc[1].color_picker("Cytochrome b (CYTB)", DEFAULT_CLASS_COLORS["CYTB"], key="g_ccytb")
-            color_atp = cc[2].color_picker("ATP synthase (ATP)", DEFAULT_CLASS_COLORS["ATP"], key="g_catp")
-            color_nd = cc[3].color_picker("NADH dehydrogenase (ND)", DEFAULT_CLASS_COLORS["ND"], key="g_cnd")
-            color_cds_other = cc[4].color_picker("Other CDS", DEFAULT_CLASS_COLORS["CDS"], key="g_ccds")
-            cc2 = st.columns(5)
-            color_rrna = cc2[0].color_picker("rRNA", DEFAULT_CLASS_COLORS["RRNA"], key="g_crrna2")
-            color_trna = cc2[1].color_picker("tRNA", DEFAULT_CLASS_COLORS["TRNA"], key="g_ctrna2")
-            color_dloop = cc2[2].color_picker("D-loop / OL / Control", DEFAULT_CLASS_COLORS["DLOOP"], key="g_cdloop2")
-            color_spacer = cc2[3].color_picker("Intergenic spacers", DEFAULT_CLASS_COLORS["SPACER"], key="g_cspacer")
-            show_spacers = cc2[4].checkbox("Show spacers", value=True, key="g_show_spacers")
+        map_style = st.radio("Map style", [STYLE_CLASSIC, STYLE_SMAUG], horizontal=True, key="vw_map_style",
+                             help="smAUG: canonical genes plus the hidden ORFs and mitochondrial-derived peptides "
+                                  "found in all six frames (GenBank records).")
+        smaug_mode = map_style == STYLE_SMAUG
+        if smaug_mode:
+            smaug_opts = _smaug_settings()
+        else:
+            with st.expander("🎨 Color Scheme", expanded=False):
+                st.markdown("**Genes**")
+                cc = st.columns(5)
+                color_cox = cc[0].color_picker("Cytochrome c oxidase (COX)", DEFAULT_CLASS_COLORS["COX"], key="g_ccox")
+                color_cytb = cc[1].color_picker("Cytochrome b (CYTB)", DEFAULT_CLASS_COLORS["CYTB"], key="g_ccytb")
+                color_atp = cc[2].color_picker("ATP synthase (ATP)", DEFAULT_CLASS_COLORS["ATP"], key="g_catp")
+                color_nd = cc[3].color_picker("NADH dehydrogenase (ND)", DEFAULT_CLASS_COLORS["ND"], key="g_cnd")
+                color_cds_other = cc[4].color_picker("Other CDS", DEFAULT_CLASS_COLORS["CDS"], key="g_ccds")
+                cc2 = st.columns(5)
+                color_rrna = cc2[0].color_picker("rRNA", DEFAULT_CLASS_COLORS["RRNA"], key="g_crrna2")
+                color_trna = cc2[1].color_picker("tRNA", DEFAULT_CLASS_COLORS["TRNA"], key="g_ctrna2")
+                color_dloop = cc2[2].color_picker("D-loop / OL / Control", DEFAULT_CLASS_COLORS["DLOOP"], key="g_cdloop2")
+                color_spacer = cc2[3].color_picker("Intergenic spacers", DEFAULT_CLASS_COLORS["SPACER"], key="g_cspacer")
+                show_spacers = cc2[4].checkbox("Show spacers", value=True, key="g_show_spacers")
 
-            st.markdown("**GC tracks**")
-            col_gc6, col_gc7, col_gc8, col_gc9 = st.columns(4)
-            with col_gc6:
-                color_gc_pos = st.color_picker("GC Content (+)", "#000000", key="g_gc_p")
-            with col_gc7:
-                color_gc_neg = st.color_picker("GC Content (-)", "#808080", key="g_gc_n")
-            with col_gc8:
-                color_skew_pos = st.color_picker("GC Skew (+)", "#808000", key="g_sk_p")
-            with col_gc9:
-                color_skew_neg = st.color_picker("GC Skew (-)", "#800080", key="g_sk_n")
+                st.markdown("**GC tracks**")
+                col_gc6, col_gc7, col_gc8, col_gc9 = st.columns(4)
+                with col_gc6:
+                    color_gc_pos = st.color_picker("GC Content (+)", "#000000", key="g_gc_p")
+                with col_gc7:
+                    color_gc_neg = st.color_picker("GC Content (-)", "#808080", key="g_gc_n")
+                with col_gc8:
+                    color_skew_pos = st.color_picker("GC Skew (+)", "#808000", key="g_sk_p")
+                with col_gc9:
+                    color_skew_neg = st.color_picker("GC Skew (-)", "#800080", key="g_sk_n")
 
-        class_colors = {
-            "COX": color_cox, "CYTB": color_cytb, "ATP": color_atp, "ND": color_nd, "CDS": color_cds_other,
-            "RRNA": color_rrna, "TRNA": color_trna, "DLOOP": color_dloop, "SPACER": color_spacer,
-        }
+            class_colors = {
+                "COX": color_cox, "CYTB": color_cytb, "ATP": color_atp, "ND": color_nd, "CDS": color_cds_other,
+                "RRNA": color_rrna, "TRNA": color_trna, "DLOOP": color_dloop, "SPACER": color_spacer,
+            }
 
-        if not PYCIRCLIZE_AVAILABLE:
-            st.error("The `pycirclize` library is not installed in the Python environment.")
-            return
+            if not PYCIRCLIZE_AVAILABLE:
+                st.error("The `pycirclize` library is not installed in the Python environment.")
+                return
 
-        with st.expander("⚙️ pyCirclize Settings", expanded=False):
-            col_c1, col_c2, col_c3 = st.columns(3)
-            with col_c1:
-                st.markdown("**📐 Layout & Scale**")
-                pyc_start_angle = st.slider("Start Angle", 0, 360, 0, step=15, key="pyc_sa")
-                pyc_fwd_center = st.slider("Forward Strand Radius (+)", 50.0, 100.0, 90.0, step=0.5, key="pyc_fc")
-                pyc_rev_center = st.slider("Reverse Strand Radius (-)", 50.0, 100.0, 80.0, step=0.5, key="pyc_rc")
-                pyc_plotstyle = st.selectbox("Gene Style", ["arrow", "box"], index=0, key="pyc_ps")
-                pyc_gene_height = st.slider("Gene Feature Thickness", 2.0, 20.0, 15.0, step=0.5, key="pyc_gh")
-                pyc_alpha = st.slider("Feature Opacity", 0.1, 1.0, 1.0, step=0.1, key="pyc_al")
-                pyc_lw = st.slider("Border Thickness (lw)", 0.0, 2.0, 0.7, step=0.1, key="pyc_lw")
-                pyc_fig_size = st.slider("Image Size (inches)", 4, 25, 10, step=1, key="pyc_fs")
-                pyc_dpi = st.select_slider("DPI Resolution (PNG)", options=[150, 300, 600, 1200], value=PUBLICATION_DPI, key="pyc_dpi")
+            with st.expander("⚙️ pyCirclize Settings", expanded=False):
+                col_c1, col_c2, col_c3 = st.columns(3)
+                with col_c1:
+                    st.markdown("**📐 Layout & Scale**")
+                    pyc_start_angle = st.slider("Start Angle", 0, 360, 0, step=15, key="pyc_sa")
+                    pyc_fwd_center = st.slider("Forward Strand Radius (+)", 50.0, 100.0, 90.0, step=0.5, key="pyc_fc")
+                    pyc_rev_center = st.slider("Reverse Strand Radius (-)", 50.0, 100.0, 80.0, step=0.5, key="pyc_rc")
+                    pyc_plotstyle = st.selectbox("Gene Style", ["arrow", "box"], index=0, key="pyc_ps")
+                    pyc_gene_height = st.slider("Gene Feature Thickness", 2.0, 20.0, 15.0, step=0.5, key="pyc_gh")
+                    pyc_alpha = st.slider("Feature Opacity", 0.1, 1.0, 1.0, step=0.1, key="pyc_al")
+                    pyc_lw = st.slider("Border Thickness (lw)", 0.0, 2.0, 0.7, step=0.1, key="pyc_lw")
+                    pyc_fig_size = st.slider("Image Size (inches)", 4, 25, 10, step=1, key="pyc_fs")
+                    pyc_dpi = st.select_slider("DPI Resolution (PNG)", options=[150, 300, 600, 1200], value=PUBLICATION_DPI, key="pyc_dpi")
 
-            with col_c2:
-                st.markdown("**🏷️ Labels & Ticks**")
-                pyc_tick_interval = st.number_input("Tick Interval (bp)", 100, 500000, 1000, 500, key="pyc_ti")
-                pyc_tick_r = st.slider("Tick Radius (r)", 10, 100, 65, step=1, key="pyc_tr")
-                pyc_tick_label_size = st.slider("Tick Font Size", 4, 20, 8, step=1, key="pyc_tls")
-                pyc_center_font_size = st.slider("Center Text Font Size", 4, 24, 10, step=1, key="pyc_cfs")
-                pyc_label_margin = st.slider("Scale Offset", 1, 10, 2, step=1, key="pyc_lm")
-                show_feature_labels = st.checkbox("Display Feature Labels", value=True, key="pyc_sfl")
-                ignore_hypothetical = st.checkbox("Hide Hypothetical", value=True, key="pyc_ih")
-                pyc_label_r_offset = st.slider("Label Radius Offset (r)", 95, 150, 100, step=1, key="pyc_lro")
-                pyc_feature_label_size = st.slider("Label Font Size", 4, 20, 7, step=1, key="pyc_fls")
-                pyc_max_label_length = st.slider("Truncate Name At", 10, 60, 20, step=5, key="pyc_mll")
-                label_place = st.radio("Gene names", ["outside", "inside"], horizontal=True, key="pyc_lplace",
-                                       format_func={"outside": "Around the circle",
-                                                    "inside": "Inside the genes (tRNAs outside)"}.get,
-                                       help="Inside: in the gene itself, in black, as in the Gene Order figure; a "
-                                            "gene too short for its name keeps it outside.")
-                label_black = st.radio("Names outside the circle", ["colour", "black"], horizontal=True,
-                                       key="pyc_lcolour", format_func={"colour": "Gene colours",
-                                                                        "black": "Black"}.get) == "black"
-                label_font = st.selectbox("Font", LABEL_FONTS, key="pyc_font",
-                                          help="Liberation Sans has the metrics of Arial / Helvetica.")
+                with col_c2:
+                    st.markdown("**🏷️ Labels & Ticks**")
+                    pyc_tick_interval = st.number_input("Tick Interval (bp)", 100, 500000, 1000, 500, key="pyc_ti")
+                    pyc_tick_r = st.slider("Tick Radius (r)", 10, 100, 65, step=1, key="pyc_tr")
+                    pyc_tick_label_size = st.slider("Tick Font Size", 4, 20, 8, step=1, key="pyc_tls")
+                    pyc_center_font_size = st.slider("Center Text Font Size", 4, 24, 10, step=1, key="pyc_cfs")
+                    pyc_label_margin = st.slider("Scale Offset", 1, 10, 2, step=1, key="pyc_lm")
+                    show_feature_labels = st.checkbox("Display Feature Labels", value=True, key="pyc_sfl")
+                    ignore_hypothetical = st.checkbox("Hide Hypothetical", value=True, key="pyc_ih")
+                    pyc_label_r_offset = st.slider("Label Radius Offset (r)", 95, 150, 100, step=1, key="pyc_lro")
+                    pyc_feature_label_size = st.slider("Label Font Size", 4, 20, 7, step=1, key="pyc_fls")
+                    pyc_max_label_length = st.slider("Truncate Name At", 10, 60, 20, step=5, key="pyc_mll")
+                    label_place = st.radio("Gene names", ["outside", "inside"], horizontal=True, key="pyc_lplace",
+                                           format_func={"outside": "Around the circle",
+                                                        "inside": "Inside the genes (tRNAs outside)"}.get,
+                                           help="Inside: in the gene itself, in black, as in the Gene Order figure; a "
+                                                "gene too short for its name keeps it outside.")
+                    label_black = st.radio("Names outside the circle", ["colour", "black"], horizontal=True,
+                                           key="pyc_lcolour", format_func={"colour": "Gene colours",
+                                                                            "black": "Black"}.get) == "black"
+                    label_font = st.selectbox("Font", LABEL_FONTS, key="pyc_font",
+                                              help="Liberation Sans has the metrics of Arial / Helvetica.")
 
-            with col_c3:
-                st.markdown("**📊 GC Content & GC Skew**")
-                show_gc_content = st.checkbox("Display GC Content", value=True, key="pyc_gc")
-                pyc_gc_r = st.slider("GC Content Radius Range", 5, 100, (50, 60), step=1, key="pyc_gcr")
-                show_gc_skew = st.checkbox("Display GC Skew", value=True, key="pyc_skew")
-                pyc_skew_r = st.slider("GC Skew Radius Range", 5, 100, (39, 49), step=1, key="pyc_skr")
+                with col_c3:
+                    st.markdown("**📊 GC Content & GC Skew**")
+                    show_gc_content = st.checkbox("Display GC Content", value=True, key="pyc_gc")
+                    pyc_gc_r = st.slider("GC Content Radius Range", 5, 100, (50, 60), step=1, key="pyc_gcr")
+                    show_gc_skew = st.checkbox("Display GC Skew", value=True, key="pyc_skew")
+                    pyc_skew_r = st.slider("GC Skew Radius Range", 5, 100, (39, 49), step=1, key="pyc_skr")
 
         temp_files_to_clean = []
         parsed_objects = []
+        gb_texts = []          # GenBank text of each parsed object (None for GFF), for the smAUG style
 
         for file in uploaded_files:
             file_name = file.name.lower()
@@ -469,6 +585,7 @@ def render_genome_viewer():
                     gff_obj = PyCirclizeGff(tmp_path)
                     species_display_name = file.name.replace("_", " ")
                     parsed_objects.append((species_display_name, gff_obj))
+                    gb_texts.append(None)
                 except Exception as e:
                     st.warning(f"Failed to process {file.name} as GFF: {e}")
             else:
@@ -489,13 +606,16 @@ def render_genome_viewer():
                         rec.features = [f for f in rec.features if getattr(f, "location", None) is not None]
                         infer_leu_ser_anticodons(rec)   # trnL1/L2, trnS1/S2 when the file does not say
 
+                        gb_buf = StringIO()
+                        SeqIO.write(rec, gb_buf, "genbank")
                         with tempfile.NamedTemporaryFile(delete=False, suffix=".gbk", mode="w", encoding="utf-8") as tmp_fix:
-                            SeqIO.write(rec, tmp_fix, "genbank")
+                            tmp_fix.write(gb_buf.getvalue())
                             tmp_fix_path = tmp_fix.name
                         temp_files_to_clean.append(tmp_fix_path)
 
                         gbk_obj = PyCirclizeGenbank(tmp_fix_path)
                         parsed_objects.append((species_display_name, gbk_obj))
+                        gb_texts.append(gb_buf.getvalue())
                 except Exception as e:
                     st.warning(f"Error reading GenBank records from {file.name}: {e}")
 
@@ -512,16 +632,23 @@ def render_genome_viewer():
                 st.session_state["gen_pyc"] = True
 
             if st.session_state.get("gen_pyc", False):
+                entries = [(n, o, t) for (n, o), t in zip(parsed_objects, gb_texts)]
                 if selected_option == "All Sequences":
-                    targets_to_render = parsed_objects
+                    targets_to_render = entries
                 else:
                     selected_idx = seq_options.index(selected_option) - 1
-                    targets_to_render = [parsed_objects[selected_idx]]
+                    targets_to_render = [entries[selected_idx]]
 
                 st.info(f"Rendering **{len(targets_to_render)}** circular plot(s)...")
 
-                for idx, (species_name, gbk) in enumerate(targets_to_render):
+                for idx, (species_name, gbk, gb_text) in enumerate(targets_to_render):
                     st.markdown(f"### 🧬 Sequence {idx+1}: **{species_name}** ({gbk.genome_length:,} bp)")
+                    if smaug_mode:
+                        try:
+                            _render_smaug_map(idx, species_name, gb_text, smaug_opts)
+                        except Exception as err:
+                            st.error(f"smAUG could not draw {species_name}: {err}")
+                        continue
 
                     try:
                         opts = dict(start_angle=pyc_start_angle, fwd_center=pyc_fwd_center, rev_center=pyc_rev_center,
