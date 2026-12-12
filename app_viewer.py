@@ -1,6 +1,7 @@
 import base64
 import hashlib
 import os
+import re
 import tempfile
 from io import StringIO
 
@@ -13,6 +14,7 @@ from common import files as common_files
 from common import workspace
 from common.genes import DEFAULT_CLASS_COLORS, cds_class_name, feature_name, infer_leu_ser_anticodons
 from common.plots import PREVIEW_DPI, PUBLICATION_DPI, fig_to_bytes
+from smaug.parsers import load_genomes_from_text
 
 try:
     from pycirclize import Circos
@@ -44,6 +46,10 @@ def get_feature_label_text(f):
     """Extracts the best available display label from a feature and standardizes terms like 'origin of light strand' to 'OL'."""
     if getattr(f, "location", None) is None:
         return ""
+    if "_nolabel" in f.qualifiers:          # second piece of a feature across the origin, or unnamed feature
+        return ""
+    if "_display" in f.qualifiers:          # name from the shared GenBank reading (groups_from_record)
+        return f.qualifiers["_display"][0]
 
     gene = f.qualifiers.get("gene", [""])[0]
     product = f.qualifiers.get("product", [""])[0]
@@ -197,6 +203,46 @@ def extract_clean_features(gbk_obj, category, strand):
     return filtered
 
 
+def _unnamed(feat) -> bool:
+    """A feature the GenBank reading could only name by type and index (misc_feature_6): not labelled."""
+    return bool(re.fullmatch(rf"{re.escape(feat.feature_type)}_\d+", feat.name or ""))
+
+
+def groups_from_record(genome, strand: int) -> dict:
+    """Gene groups of one strand from the shared GenBank reading (smaug.parsers, as the Dual-ring style):
+    the same features, names and gene classes in every map style. A feature across the origin
+    (join(16024..16569,1..576)) becomes one piece per side: pyCirclize draws a feature from its first to its
+    last part, so a single feature would cover the whole circle. Only the longest piece is labelled, and
+    only the piece where transcription ends gets the arrow head."""
+    from smaug.visualizer import classify_canonical_gene
+
+    glen = genome.length
+    groups = {k: [] for k in ("COX", "CYTB", "ATP", "ND", "CDS", "TRNA", "RRNA", "DLOOP")}
+    for feat in genome.features:
+        if (feat.strand == -1) != (strand == -1):
+            continue
+        cls = DUAL_RING_CLASSES[classify_canonical_gene(feat)]
+        pieces = []
+        for a, b in (feat.segments or [(feat.start, feat.end)]):
+            pieces += [(a - 1, b)] if a <= b else [(a - 1, glen), (0, b)]
+        pieces = [(max(0, a), min(glen, b)) for a, b in pieces if min(glen, b) > max(0, a)]
+        if not pieces:
+            continue
+        longest = max(range(len(pieces)), key=lambda i: pieces[i][1] - pieces[i][0])
+        head = len(pieces) - 1 if strand == 1 else 0
+        for i, (a, b) in enumerate(pieces):
+            q = {"gene": [feat.name], "_display": [feat.name]}
+            if feat.product:
+                q["product"] = [feat.product]
+            if i != longest or _unnamed(feat):
+                q["_nolabel"] = ["1"]
+            if i != head:
+                q["_body"] = ["1"]
+            groups[cls].append(SeqFeature(location=FeatureLocation(a, b, strand=strand), type=feat.feature_type,
+                                          qualifiers=q))
+    return groups
+
+
 LABEL_FONTS = ["Liberation Sans", "Noto Sans", "DejaVu Sans", "Ubuntu", "Ubuntu Condensed", "Liberation Serif"]
 _R_EDGE = 105.0          # pycirclize: radius at the edge of the figure (MAX_R 100 + R_PLOT_MARGIN 5)
 
@@ -218,7 +264,7 @@ def _text_width_pt(text: str, size: float, font: str, bold: bool = False) -> flo
         return len(text) * size * (0.66 if bold else 0.6)
 
 
-def render_map(gbk, species_name: str, o: dict, class_colors: dict, dpi: int):
+def render_map(gbk, species_name: str, o: dict, class_colors: dict, dpi: int, genome=None):
     """(PNG bytes, SVG bytes, heavy strand) of the circular map. Fonts are resolved while saving, so the drawing
     and the export happen under the chosen font."""
     import matplotlib
@@ -228,14 +274,14 @@ def render_map(gbk, species_name: str, o: dict, class_colors: dict, dpi: int):
                                 "font.serif": [o["font"], "DejaVu Serif"], "svg.fonttype": "path"}):
         if "Serif" in o["font"]:
             matplotlib.rcParams["font.family"] = "serif"
-        fig, heavy = draw_map(gbk, species_name, o, class_colors)
+        fig, heavy = draw_map(gbk, species_name, o, class_colors, genome=genome)
         png = fig_to_bytes(fig, "png", dpi=dpi)
         svg = fig_to_bytes(fig, "svg")
         plt.close(fig)
     return png, svg, heavy
 
 
-def draw_map(gbk, species_name: str, o: dict, class_colors: dict):
+def draw_map(gbk, species_name: str, o: dict, class_colors: dict, genome=None):
     """Circular map of one genome. o: the settings of the page (see render_genome_viewer).
     label_place 'outside' (radial labels around the circle) or 'inside' (inside the gene when it fits, as in the
     Gene Order figure; tRNAs and genes too short for their name stay outside). label_black: outside labels in black
@@ -262,7 +308,9 @@ def draw_map(gbk, species_name: str, o: dict, class_colors: dict):
     fwd_center, rev_center, half_h = o["fwd_center"], o["rev_center"], o["gene_height"] / 2.0
 
     def strand_groups(strand):
-        cds = extract_clean_features(gbk, "CDS", strand=strand)
+        if genome is not None and genome.features:      # GenBank: the shared reading (as Dual-ring)
+            return groups_from_record(genome, strand)
+        cds = extract_clean_features(gbk, "CDS", strand=strand)     # GFF files
         groups = {k: [] for k in ("COX", "CYTB", "ATP", "ND", "CDS")}
         for f in cds:
             groups[cds_class(f)].append(f)
@@ -283,9 +331,12 @@ def draw_map(gbk, species_name: str, o: dict, class_colors: dict):
             track.genomic_features(spacers, fc=class_colors["SPACER"], ec=class_colors["SPACER"], lw=0,
                                    plotstyle="box", alpha=o["alpha"])
         for cls, feats in groups.items():
-            if feats:
-                track.genomic_features(feats, fc=class_colors[cls], ec="#111111", lw=o["lw"],
-                                       plotstyle=o["plotstyle"], alpha=o["alpha"])
+            heads = [f for f in feats if "_body" not in f.qualifiers]
+            bodies = [f for f in feats if "_body" in f.qualifiers]     # no arrow head inside a split feature
+            for part, style in ((heads, o["plotstyle"]), (bodies, "box")):
+                if part:
+                    track.genomic_features(part, fc=class_colors[cls], ec="#111111", lw=o["lw"],
+                                           plotstyle=style, alpha=o["alpha"])
 
     if o["show_labels"]:
         pt_per_r = S / 2.0 / _R_EDGE * 72.0                  # points per radius unit
@@ -374,12 +425,13 @@ MAP_STYLES = [STYLE_ARROW, STYLE_BOX, STYLE_DUAL]
 # Legend text of each gene group, the same in every map style
 CLASS_LABELS = {
     "ND": "Complex I (ND1–ND6, ND4L)", "CYTB": "Complex III (CYTB)", "COX": "Complex IV (COX1–COX3)",
-    "ATP": "Complex V (ATP6, ATP8)", "CDS": "Other CDS", "RRNA": "rRNA (12S / 16S)", "TRNA": "tRNA genes",
+    "ATP": "Complex V (ATP6, ATP8)", "CDS": "Other features", "RRNA": "rRNA (12S / 16S)", "TRNA": "tRNA genes",
     "DLOOP": "D-loop / Control Region", "SPACER": "Intergenic spacers",
 }
 # viewer gene groups -> groups of the Dual-ring drawing (smaug.visualizer)
 DUAL_RING_KEYS = {"ND": "complex_i", "CYTB": "complex_iii", "COX": "complex_iv", "ATP": "complex_v",
                   "RRNA": "rrna", "TRNA": "trna", "DLOOP": "dloop", "CDS": "other"}
+DUAL_RING_CLASSES = {v: k for k, v in DUAL_RING_KEYS.items()}
 
 
 def _viewer_default_colors() -> dict:
@@ -506,7 +558,7 @@ def render_genome_viewer():
             color_cytb = cc[1].color_picker("Cytochrome b (CYTB)", VIEWER_COLORS["CYTB"], key="g_ccytb")
             color_atp = cc[2].color_picker("ATP synthase (ATP)", VIEWER_COLORS["ATP"], key="g_catp")
             color_nd = cc[3].color_picker("NADH dehydrogenase (ND)", VIEWER_COLORS["ND"], key="g_cnd")
-            color_cds_other = cc[4].color_picker("Other CDS", VIEWER_COLORS["CDS"], key="g_ccds")
+            color_cds_other = cc[4].color_picker("Other CDS / features", VIEWER_COLORS["CDS"], key="g_ccds")
             cc2 = st.columns(5)
             color_rrna = cc2[0].color_picker("rRNA", VIEWER_COLORS["RRNA"], key="g_crrna2")
             color_trna = cc2[1].color_picker("tRNA", VIEWER_COLORS["TRNA"], key="g_ctrna2")
@@ -585,7 +637,8 @@ def render_genome_viewer():
 
         temp_files_to_clean = []
         parsed_objects = []
-        gb_texts = []          # GenBank text of each parsed object (None for GFF), for the smAUG style
+        gb_texts = []          # GenBank text of each parsed object (None for GFF), for the Dual-ring style
+        shared_recs = []       # the shared GenBank reading (smaug.parsers) of each object, None for GFF
 
         for file in uploaded_files:
             file_name = file.name.lower()
@@ -602,6 +655,7 @@ def render_genome_viewer():
                     species_display_name = file.name.replace("_", " ")
                     parsed_objects.append((species_display_name, gff_obj))
                     gb_texts.append(None)
+                    shared_recs.append(None)
                 except Exception as e:
                     st.warning(f"Failed to process {file.name} as GFF: {e}")
             else:
@@ -632,6 +686,10 @@ def render_genome_viewer():
                         gbk_obj = PyCirclizeGenbank(tmp_fix_path)
                         parsed_objects.append((species_display_name, gbk_obj))
                         gb_texts.append(gb_buf.getvalue())
+                        try:
+                            shared_recs.append(load_genomes_from_text(gb_buf.getvalue(), filename="record.gb")[0])
+                        except Exception:
+                            shared_recs.append(None)    # the pyCirclize reading is used for this record
                 except Exception as e:
                     st.warning(f"Error reading GenBank records from {file.name}: {e}")
 
@@ -648,7 +706,7 @@ def render_genome_viewer():
                 st.session_state["gen_pyc"] = True
 
             if st.session_state.get("gen_pyc", False):
-                entries = [(n, o, t) for (n, o), t in zip(parsed_objects, gb_texts)]
+                entries = [(n, o, t, r) for (n, o), t, r in zip(parsed_objects, gb_texts, shared_recs)]
                 if selected_option == "All Sequences":
                     targets_to_render = entries
                 else:
@@ -657,7 +715,7 @@ def render_genome_viewer():
 
                 st.info(f"Rendering **{len(targets_to_render)}** circular plot(s)...")
 
-                for idx, (species_name, gbk, gb_text) in enumerate(targets_to_render):
+                for idx, (species_name, gbk, gb_text, shared_rec) in enumerate(targets_to_render):
                     st.markdown(f"### 🧬 Sequence {idx+1}: **{species_name}** ({gbk.genome_length:,} bp)")
                     if smaug_mode:
                         try:
@@ -679,7 +737,8 @@ def render_genome_viewer():
                                     show_gc_content=show_gc_content, gc_r=pyc_gc_r, show_gc_skew=show_gc_skew,
                                     skew_r=pyc_skew_r, show_spacers=show_spacers, show_legend=show_legend,
                                     gc_colors=(color_gc_pos, color_gc_neg, color_skew_pos, color_skew_neg))
-                        buf_png, buf_svg, heavy = render_map(gbk, species_name, opts, class_colors, pyc_dpi)
+                        buf_png, buf_svg, heavy = render_map(gbk, species_name, opts, class_colors, pyc_dpi,
+                                                             genome=shared_rec)
                         b64 = base64.b64encode(buf_svg).decode()
                         st.markdown(f'<img src="data:image/svg+xml;base64,{b64}" style="width:100%;max-width:'
                                     f'{min(1100, 96 * pyc_fig_size)}px;background:white">', unsafe_allow_html=True)

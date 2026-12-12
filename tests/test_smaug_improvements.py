@@ -283,3 +283,49 @@ def test_viewer_and_gene_order_share_the_smaug_palette():
     for page, prefix in (("app_viewer.py", "VIEWER_COLORS"), ("app_mito_order.py", "DEFAULT_CLASS_COLORS")):
         src = (ROOT / page).read_text()
         assert f'color_picker("Cytochrome c oxidase (COX)", {prefix}["COX"]' in src, page
+
+
+GB_WRAP = """LOCUS       TESTWRAP                 100 bp    DNA     circular INV 01-JAN-2000
+DEFINITION  test.
+ACCESSION   TESTWRAP
+SOURCE      mitochondrion Testus testus
+  ORGANISM  Testus testus
+FEATURES             Location/Qualifiers
+     source          1..100
+                     /organism="Testus testus"
+     CDS             join(91..100,1..20)
+                     /gene="COX1"
+     misc_feature    order(3..5,9..11)
+                     /gene="COX1"
+                     /note="Subunit I/III interface [polypeptide binding]; other site"
+                     /db_xref="CDD:238833"
+     misc_feature    30..60
+                     /gene="ND1"
+                     /note="NADH dehydrogenase subunit 1; Provisional; Region: ND1"
+     rep_origin      70..80
+                     /note="origin of light strand replication"
+     tRNA            complement(61..69)
+                     /gene="trnS2"
+ORIGIN
+        1 atgaaaaaaa aaaaaaaaaa aaaaaaaaaa aaaaaaaaaa aaaaaaaaaa aaaaaaaaaa
+       61 aaaaaaaaaa aaaaaaaaaa aaaaaaaaaa aaaaaaaaaa
+//
+"""
+
+
+def test_shared_genbank_reading_for_every_map_style():
+    """Arrow/Box read GenBank like Dual-ring: same features and names, CDD domain annotations dropped,
+    a feature across the origin split in two pieces with one label and one arrow head."""
+    import app_viewer
+    from smaug.parsers import load_genomes_from_text
+
+    g = load_genomes_from_text(GB_WRAP, filename="t.gb")[0]
+    assert sorted((f.feature_type, f.name) for f in g.features) == [("CDS", "COX1"), ("rep_origin", "OL"), ("tRNA", "trnS2")]
+    fwd, rev = app_viewer.groups_from_record(g, 1), app_viewer.groups_from_record(g, -1)
+    cox = fwd["COX"]
+    assert [(int(f.location.start), int(f.location.end)) for f in cox] == [(90, 100), (0, 20)]
+    assert [app_viewer.get_feature_label_text(f) for f in cox] == ["", "COX1"]
+    assert ["_body" in f.qualifiers for f in cox] == [True, False]     # arrow head where transcription ends
+    assert [app_viewer.get_feature_label_text(f) for f in fwd["DLOOP"]] == ["OL"]
+    assert [app_viewer.get_feature_label_text(f) for f in rev["TRNA"]] == ["trnS2"]
+    assert not any(rev[k] for k in ("COX", "ND", "DLOOP")) and not fwd["ND"]

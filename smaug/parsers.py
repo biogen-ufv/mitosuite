@@ -87,6 +87,13 @@ def _parse_genbank_location(loc_str: str) -> Tuple[int, int, int, List[Tuple[int
     return start, end, strand, segments
 
 
+def _is_domain_annotation(qualifiers: Dict[str, str]) -> bool:
+    """NCBI conserved-domain annotations (CDD "Region:" spans and binding/active "site" sets) inside a gene:
+    they repeat the gene they sit in and are neither drawn nor used as host features."""
+    note = qualifiers.get("note", "")
+    return "CDD:" in qualifiers.get("db_xref", "") or bool(re.search(r"Region:|\bsite\b", note))
+
+
 def _normalize_feature_name(feat_type: str, qualifiers: Dict[str, str], idx: int) -> str:
     """Derive a clean, recognizable mitochondrial gene name."""
     gene = qualifiers.get("gene", "").strip()
@@ -96,6 +103,15 @@ def _normalize_feature_name(feat_type: str, qualifiers: Dict[str, str], idx: int
 
     if feat_type == "D-loop":
         return gene or "D-loop"
+
+    if feat_type in ("rep_origin", "misc_feature") and not gene:
+        text = f"{product} {note}".lower()
+        if re.search(r"origin of (the )?l(ight|-| )?(strand)?|l-strand origin|light strand origin", text):
+            return "OL"
+        if re.search(r"origin of (the )?h(eavy|-| )?(strand)?|h-strand origin|heavy strand origin", text):
+            return "OH"
+        if feat_type == "rep_origin":
+            return "Ori"
 
     if gene:
         return gene
@@ -183,6 +199,9 @@ def parse_genbank_text(text: str) -> GenomeRecord:
             "d-loop" in note_prod or "control region" in note_prod
         ):
             ftype = "D-loop"
+
+        if ftype == "misc_feature" and _is_domain_annotation(current_qualifiers):
+            ftype = ""      # conserved-domain region/site inside a gene, not a feature of its own
 
         if ftype in TRACKED_FEATURE_TYPES:
             loc_str = "".join(current_loc_parts)

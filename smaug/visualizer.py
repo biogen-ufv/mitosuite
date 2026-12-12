@@ -617,7 +617,8 @@ def render_circular_svg(
         )
 
         # Label major features (CDS, rRNA, D-loop, and optionally tRNA)
-        if cls_key != "trna" or show_trna_labels:
+        unnamed = bool(re.fullmatch(rf"{re.escape(feat.feature_type)}_\d+", feat.name or ""))
+        if (cls_key != "trna" or show_trna_labels) and not unnamed:
             mid_p = _mid_position(feat.start, feat.end, g_len)
             mid_a = _pos_to_angle(mid_p, g_len)
             label_candidates.append((mid_a, feat.name, color, r_out))
