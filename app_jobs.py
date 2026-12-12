@@ -1,4 +1,4 @@
-"""📋 My Jobs: every background job of this session (RingMap, SmithHunter, Mauve, Dfam and the background runs
+"""📋 My Jobs: every background job of this session (The One RingMap, SmithHunter, Mauve, Dfam and the background runs
 of Delimitation, Diversity, Report, MitoHaplo, MitoRFLP, rRNA folding and Repeats folding), with state,
 duration and a button that opens the results in their module; any job can be opened by ID."""
 import time
@@ -28,7 +28,7 @@ def _ringmap_rows(ids):
         if not s:
             continue
         t0, t1 = s.get("started") or s.get("created"), s.get("finished") or time.time()
-        rows.append({"kind": "ringmap", "id": jid, "tool": "RingMap annotation", "label": s.get("label", ""),
+        rows.append({"kind": "ringmap", "id": jid, "tool": "The One RingMap annotation", "label": s.get("label", ""),
                      "state": STATE_ICON.get(s.get("state"), s.get("state")),
                      "progress": f"{s.get('done', 0) + s.get('failed', 0)}/{s.get('total', '?')}",
                      "submitted": datetime.fromtimestamp(s.get("created", time.time())).strftime("%Y-%m-%d %H:%M"),
@@ -108,7 +108,7 @@ def _table(conn):
     if rq_entries:
         rows += _rq_rows(rq_entries, conn) if conn else [{**e, "state": "queue offline"} for e in rq_entries]
     if not rows:
-        st.info("No background jobs in this session yet. Jobs you submit in RingMap, SmithHunter, Mauve, Dfam or 'In the background' in other modules appear here.")
+        st.info("No background jobs in this session yet. Jobs you submit in The One RingMap, SmithHunter, Mauve, Dfam or 'In the background' in other modules appear here.")
         return
     df = pd.DataFrame(rows).sort_values("submitted", ascending=False)
     st.dataframe(df[["tool", "label", "state", "progress", "submitted", "duration", "id"]],
@@ -125,13 +125,13 @@ def _table(conn):
 def main():
     st.title("📋 My Jobs")
     st.caption("Background jobs of this browser session, refreshed every 10 s. Results stay on the server "
-               "(RingMap/SmithHunter: 30 days; Mauve/Dfam: 24 h; other modules: 7 days). The e-mail notices link back here.")
+               "(The One RingMap/SmithHunter: 30 days; Mauve/Dfam: 24 h; other modules: 7 days). The e-mail notices link back here.")
     conn, _ = get_queue()
     pre = st.query_params.get("rqjob")
     if pre:
         jobs.remember("rq", pre)
     c1, c2 = st.columns([3, 1])
-    manual = c1.text_input("Open a job by ID (RingMap job ID or the ID in the e-mail)", key="jobs_manual").strip()
+    manual = c1.text_input("Open a job by ID (The One RingMap job ID or the ID in the e-mail)", key="jobs_manual").strip()
     c2.write("")
     if c2.button("Add", key="jobs_add", use_container_width=True) and manual:
         from ringmap import jobs as rj

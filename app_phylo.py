@@ -33,7 +33,7 @@ def main():
                "analysis on the tree (PhyloCREx), with its own queue and e-mail notices.")
     ws = workspace.genomes()
     if not ws:
-        st.info("Add genomes to the 📁 Workspace first (RingMap job page, NCBI search or the sidebar).")
+        st.info("Add genomes to the 📁 Workspace first (The One RingMap job page, NCBI search or the sidebar).")
         st.link_button("Open MitoPhylo without genomes", URL)
         return
     sel = st.multiselect("Genomes to send", list(ws), default=list(ws), key="phylo_sel",

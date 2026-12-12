@@ -1,7 +1,7 @@
 """tRNA and rRNA secondary structures for annotated genomes.
 
-Used by the RingMap job page. Each tRNA/rRNA is aligned with `cmalign` to the Infernal model of
-its own gene (the MITOS/MiTFi models in the RingMap DB) and the model's consensus structure is
+Used by The One RingMap job page. Each tRNA/rRNA is aligned with `cmalign` to the Infernal model of
+its own gene (the MITOS/MiTFi models in The One RingMap DB) and the model's consensus structure is
 projected onto the sequence (only pairs that can form: Watson-Crick or G-U). That gives the
 cloverleaf (or the D-arm-less trnS1) the way MITOS draws it. Without a model the structure comes
 from RNAfold (MFE), with the anticodon loop constrained unpaired. The free energy of the final

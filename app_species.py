@@ -56,7 +56,7 @@ class GBKProcessor:
             "clone",
             "subsp",
             "var",
-            "unknown",      # 'Unknown sp.' (e.g. RingMap without an organism): not a species,
+            "unknown",      # 'Unknown sp.' (e.g. The One RingMap without an organism): not a species,
         }                   # so the ACCESSION is used
 
         for text in candidates:
@@ -177,7 +177,7 @@ def run_streamlit_app():
         Upload a GenBank file (`.gbk`, `.gb`, `.txt`).
         This tool standardizes the **ORGANISM** field to the species name only (`Genus_species`),
         removing accession numbers, vouchers and extra text. Records without a species name
-        (e.g. `Unknown sp.` from RingMap) get their accession instead.
+        (e.g. `Unknown sp.` from The One RingMap) get their accession instead.
         """
     )
 

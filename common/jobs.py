@@ -2,7 +2,7 @@
 
 RQ jobs (Mauve, Dfam, ...) are enqueued through `enqueue()`, which stores who/what in job.meta,
 sends the "queued" e-mail, registers a failure callback (failure e-mail) and remembers the job in
-the session; RingMap jobs keep their own runner and are read through ringmap.jobs. The "📋 My Jobs"
+the session; The One RingMap jobs keep their own runner and are read through ringmap.jobs. The "📋 My Jobs"
 page (app_jobs.py) lists both kinds and opens a job in its module.
 """
 from __future__ import annotations

@@ -1,4 +1,4 @@
-"""GenBank submission package for a RingMap job: submitter template (.sbt), source modifiers per
+"""GenBank submission package for a job of The One RingMap: submitter template (.sbt), source modifiers per
 sequence, table2asn (.sqn + validation + discrepancy report) and plain-language explanations of
 the messages. The .sqn goes to NCBI through the Submission Portal (GenBank, "submit .sqn")."""
 from __future__ import annotations
@@ -42,10 +42,10 @@ EXPLAIN = {
                "Decimal degrees with hemisphere: '20.75 S 42.88 W'."),
     "InternalStop": ("A protein-coding gene has a stop codon inside it.",
                      "Check the genetic code of the job and the reading frame (possible sequencing "
-                     "error / frameshift). RingMap flags these in the QC table."),
+                     "error / frameshift). The One RingMap flags these in the QC table."),
     "MisMatchAA": ("The translation does not match the coding sequence.", "Usually a wrong genetic code."),
     "NoStop": ("CDS without a stop codon.",
-               "Mitochondrial genes often end in T or TA completed by polyadenylation; RingMap writes "
+               "Mitochondrial genes often end in T or TA completed by polyadenylation; The One RingMap writes "
                "/transl_except for those. Otherwise the gene may be truncated."),
     "StartCodon": ("Unusual start codon.", "Accepted in mitochondria (ATT, ATA, GTG...); check the CDS start."),
     "PartialProblem": ("Partial-feature ends are inconsistent.", "Check genes at sequence ends (linear genomes)."),
@@ -62,7 +62,7 @@ EXPLAIN = {
     "AUTODEF_USER_OBJECT": ("The DEFINITION line was built by table2asn.", "No action needed: check it in the .gbf."),
     "SOURCE_QUALS": ("A source modifier is missing in some sequences or repeated.",
                      "Fill the column for every sequence (values such as isolate should be unique)."),
-    "SUSPECT_PRODUCT_NAMES": ("Unusual product name.", "Use the standard names (RingMap already does)."),
+    "SUSPECT_PRODUCT_NAMES": ("Unusual product name.", "Use the standard names (The One RingMap already does)."),
 }
 
 
@@ -231,7 +231,7 @@ def package(wd: Path) -> bytes:
     return buf.getvalue()
 
 
-HOWTO = """GenBank submission package (MitoSuite / RingMap)
+HOWTO = """GenBank submission package (MitoSuite / The One RingMap)
 
 submission.sqn          the file NCBI receives
 template.sbt            submitter and reference (re-usable: load submitter.json in MitoSuite)

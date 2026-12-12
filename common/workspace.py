@@ -1,6 +1,6 @@
 """Session workspace: the genomes a user works with, shared by every MitoSuite module.
 
-Genomes enter once (RingMap results, NCBI download or an upload in the sidebar) and each
+Genomes enter once (The One RingMap results, NCBI download or an upload in the sidebar) and each
 module offers them through `uploader()`, a drop-in replacement for `st.file_uploader` that
 returns file-like objects with the same interface (`name`, `getvalue()`, `read()`, `seek()`).
 Every genome is kept as single-record GenBank text; FASTA is derived on demand.
@@ -165,7 +165,7 @@ def sidebar_panel() -> None:
     """Workspace box in the sidebar: add files, list, remove, download."""
     ws = genomes()
     with st.sidebar.expander(f"📁 Workspace · {len(ws)} genome(s)", expanded=False):
-        st.caption("Genomes shared by all modules in this session. Add RingMap results from the "
+        st.caption("Genomes shared by all modules in this session. Add The One RingMap results from the "
                    "annotator's job page, or upload GenBank/FASTA here.")
         ups = st.file_uploader("Add GenBank / FASTA", type=sorted(GB_TYPES | FASTA_TYPES),
                                accept_multiple_files=True, key="ws_side_up", label_visibility="collapsed")

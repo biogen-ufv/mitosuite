@@ -1,4 +1,4 @@
-"""File-based SmithHunter jobs (the RingMap model).
+"""File-based SmithHunter jobs (The One RingMap model).
 
 Each job is data/smithhunter/jobs/<id>/ (inputs/, results/, job.json, status.json, summary.json, logs),
 processed by a detached `python -m smithhunter run-job <dir>` that survives the browser tab closing and

@@ -32,7 +32,7 @@ def main():
         _results(st.session_state["rep_out"].get("title", "report"))
         return
     if not files:
-        st.info("Add genomes to the 📁 Workspace (RingMap job page, NCBI search or the sidebar) or upload GenBank files.")
+        st.info("Add genomes to the 📁 Workspace (The One RingMap job page, NCBI search or the sidebar) or upload GenBank files.")
         return
     recs = []
     for f in files:

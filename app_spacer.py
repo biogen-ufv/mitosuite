@@ -176,7 +176,7 @@ def detect_feature_type(feature) -> str:
         "control_region",
         "displacement loop",
     ]
-    # "non-coding region" is not a D-loop (RingMap uses it for long intergenic spacers)
+    # "non-coding region" is not a D-loop (The One RingMap uses it for long intergenic spacers)
     if feature.type == "D-loop" or (
         feature.type in ("misc_feature", "D-loop", "rep_origin")
         and any(pattern in qualifiers_text for pattern in dloop_patterns)

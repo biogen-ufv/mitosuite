@@ -1,4 +1,4 @@
-"""RingMap Streamlit interface."""
+"""The One RingMap Streamlit interface."""
 from __future__ import annotations
 
 import json
@@ -39,8 +39,8 @@ def render(job_actions=None) -> None:
     """job_actions: optional callable(job_id, job_dir) drawn under a finished job's downloads."""
     global _JOB_ACTIONS
     _JOB_ACTIONS = job_actions
-    st.title("🧬 RingMap")
-    st.caption(f"RingMap {__version__}: miniprot (PCG) · cmsearch+ARWEN+homologs consensus (tRNA) · "
+    st.title("🧬 The One RingMap")
+    st.caption(f"The One RingMap {__version__}: miniprot (PCG) · cmsearch+ARWEN+homologs consensus (tRNA) · "
                "Infernal (rRNA) · circular genome · rotation to the anchor gene")
 
     # A link with ?job=<id> (e-mail notices) opens the Jobs tab with that job selected. Decided once
@@ -286,7 +286,7 @@ def _job_detail(jid: str, live: bool = False) -> None:
                 with st.expander("🗺️ Circular map", expanded=True):
                     viz_opts = []
                     if png.exists():
-                        viz_opts.append("🗺️ RingMap (Canonical)")
+                        viz_opts.append("🗺️ The One RingMap (Canonical)")
                     if has_smaug:
                         viz_opts.extend([
                             "🐉 smAUG - mito ORFs finder (Circular)",
@@ -303,7 +303,7 @@ def _job_detail(jid: str, live: bool = False) -> None:
                         if len(viz_opts) > 1
                         else viz_opts[0]
                     )
-                    if viz_mode == "🗺️ RingMap (Canonical)":
+                    if viz_mode == "🗺️ The One RingMap (Canonical)":
                         st.image(str(png), width=700)
                         m1, m2, _ = st.columns([1, 1, 3])
                         m1.download_button("⬇ PNG", png.read_bytes(), export.job_file_name(d, "map.png", uid, len(ok)), "image/png",

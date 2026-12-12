@@ -3,7 +3,7 @@
 Sections: summary per genome, nucleotide composition per region, gene order, then per genome the
 circular map, the gene table (codons, anticodons, spacers/overlaps) and, optionally, the tRNA and
 rRNA secondary structures; RSCU table and methods/versions at the end. Everything is computed
-from the GenBank records, so it works for RingMap results, NCBI downloads and uploads alike.
+from the GenBank records, so it works for The One RingMap results, NCBI downloads and uploads alike.
 """
 from __future__ import annotations
 
@@ -187,7 +187,7 @@ def _fig_b64(fig, fmt="png", dpi=300) -> str:
 
 
 def circular_map_b64(rec) -> str | None:
-    """PNG (base64) of the RingMap-style circular map drawn from a GenBank record."""
+    """PNG (base64) of The One RingMap-style circular map drawn from a GenBank record."""
     try:
         from ringmap import mapplot
         from ringmap.features import Feature
@@ -269,7 +269,7 @@ def build(records, title: str = "Mitogenome report", structures: dict | None = N
     H = [f"<!doctype html><html><head><meta charset='utf-8'><title>{html.escape(title)}</title>"
          f"<style>{CSS}</style></head><body>",
          f"<h1>{html.escape(title)}</h1><p class='sub'>{len(records)} genome(s) · generated "
-         f"{datetime.now():%Y-%m-%d %H:%M} by MitoSuite {__version__} (RingMap {ringmap.__version__})"
+         f"{datetime.now():%Y-%m-%d %H:%M} by MitoSuite {__version__} (The One RingMap {ringmap.__version__})"
          + (f" · {html.escape(sources)}" if sources else "") + "</p>",
          "<h2>1. Summary</h2>", _table(summ, "{:.3f}"),
          "<h2>2. Nucleotide composition</h2><p class='note'>AT-skew = (A−T)/(A+T); GC-skew = (G−C)/(G+C), "
@@ -327,9 +327,9 @@ def build(records, title: str = "Mitogenome report", structures: dict | None = N
 def methods_text(with_structures: bool) -> str:
     import Bio
     import ringmap
-    t = (f"Annotations were produced with RingMap {ringmap.__version__} (protein-coding genes with miniprot "
+    t = (f"Annotations were produced with The One RingMap {ringmap.__version__} (protein-coding genes with miniprot "
          "against reference proteins; tRNAs by consensus of Infernal cmsearch with the MITOS models, ARWEN "
-         "and homologous tRNAs; rRNAs with Infernal) when the genomes came from RingMap; otherwise as "
+         "and homologous tRNAs; rRNAs with Infernal) when the genomes came from The One RingMap; otherwise as "
          f"deposited. Statistics were computed with Biopython {Bio.__version__} in MitoSuite: nucleotide "
          "composition and skews (Perna &amp; Kocher 1995), relative synonymous codon usage (Sharp &amp; Li "
          "1987) and spacers/overlaps between adjacent genes.")

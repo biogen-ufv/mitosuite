@@ -8,7 +8,7 @@ Developed by the **Laboratory of Bioinformatics and Genomics (BioGen)**, Univers
 
 ## Overview
 
-MitoSuite brings mitochondrial genome workflows together into a single Streamlit web application backed by Redis/RQ workers and standard bioinformatics tools. It combines a shared session workspace, background job queue, automated annotation (**RingMap**), publication-ready report generation, comparative genomics modules, structural RNA analysis, variant/haplogroup exploration, and sequence curation utilities.
+MitoSuite brings mitochondrial genome workflows together into a single Streamlit web application backed by Redis/RQ workers and standard bioinformatics tools. It combines a shared session workspace, background job queue, automated annotation (**The One RingMap**), publication-ready report generation, comparative genomics modules, structural RNA analysis, variant/haplogroup exploration, and sequence curation utilities.
 
 ---
 
@@ -17,9 +17,9 @@ MitoSuite brings mitochondrial genome workflows together into a single Streamlit
 ### Core Workflow & Reporting
 | Module | Description |
 | :--- | :--- |
-| **RingMap Annotator** | Circular-aware mitochondrial genome annotation (`ringmap` v0.6.1): protein-coding genes (`miniprot`), consensus tRNA prediction (Infernal + ARAGORN `-mt` + homology), rRNAs (Infernal + BLASTn fallback), control regions, duplicated genes, pseudogenes, frameshifts, and NCBI submission validation (`table2asn`). |
+| **The One RingMap Annotator** | Circular-aware mitochondrial genome annotation (`ringmap` v0.6.1): protein-coding genes (`miniprot`), consensus tRNA prediction (Infernal + ARAGORN `-mt` + homology), rRNAs (Infernal + BLASTn fallback), control regions, duplicated genes, pseudogenes, frameshifts, and NCBI submission validation (`table2asn`). |
 | **Mitogenome Report** | One-click consolidated report (**HTML**, **PDF**, and **Excel**) containing genome summary, nucleotide composition, gene order, circular maps, gene tables, tRNA/rRNA secondary structures, RSCU, and methods. |
-| **My Jobs** | Unified tracker for background jobs (RingMap, Mauve, Dfam) with live status, duration, and retrieval by Job ID. |
+| **My Jobs** | Unified tracker for background jobs (The One RingMap, Mauve, Dfam) with live status, duration, and retrieval by Job ID. |
 | **NCBI Taxon Search** | Query and retrieve SRA and GenBank records by taxon or accession. |
 | **Circular Genome Viewer** | Interactive circular mitogenome maps and feature tracks. |
 | **Phylogenomics (MitoPhylo)** | Hand off workspace genomes directly to MitoPhylo (MAFFT, partitioning, ModelTest-NG, IQ-TREE / MrBayes / BEAST, PhyloCREx). |
@@ -83,7 +83,7 @@ cp .env.example .env
 
 Small curated tables (MitoMap, ClinVar, ClinGen, Phylotree haplogroup geography, and the human reference `NC_012920`) are included in `data/`. Large external databases are excluded from Git and should be populated locally before running the corresponding modules:
 
-- **RingMap reference databases** (required for *RingMap Annotator*):
+- **The One RingMap reference databases** (required for *The One RingMap Annotator*):
   ```bash
   # Download MITOS2 reference DBs (Metazoa default; also supports refseq89f, refseq89o)
   bash scripts/ringmap/get_db.sh data/ringmap/db refseq89m
@@ -110,7 +110,7 @@ Open `http://127.0.0.1:8501/mitosuite` in your browser.
 
 ---
 
-## RingMap CLI
+## The One RingMap CLI
 
 The bundled `ringmap` package can also be invoked directly from the command line (inside the container or an environment with its dependencies installed):
 
@@ -153,11 +153,11 @@ tests/smoke/run_smoke.sh --ws=aves5.gb
 mitosuite/
 ├── main.py                 # Streamlit entry point, catalog, hubs, and router
 ├── app_*.py                # Individual Streamlit module pages
-├── ringmap/                # RingMap mitochondrial annotation engine & CLI
+├── ringmap/                # The One RingMap mitochondrial annotation engine & CLI
 ├── common/                 # Shared workspace, job queue, plotting, report & submission utilities
 ├── core/                   # Core computation helpers (e.g., RSCU)
 ├── data/                   # Curated reference tables and runtime data directory
-├── scripts/ringmap/        # Helper scripts to download/build RingMap reference databases
+├── scripts/ringmap/        # Helper scripts to download/build The One RingMap reference databases
 ├── tests/smoke/            # Headless Playwright end-to-end smoke tests & test genomes
 ├── trf/                    # Tandem Repeats Finder module & binary
 ├── Dockerfile              # Multi-environment Bioconda + Python container image
@@ -170,8 +170,8 @@ mitosuite/
 
 ## Citation
 
-Manuscript in preparation. Until publication, please cite **MitoSuite** and **RingMap** by name, version, and URL:
+Manuscript in preparation. Until publication, please cite **MitoSuite** and **The One RingMap** by name, version, and URL:
 
-> MitoSuite / RingMap (Laboratory of Bioinformatics and Genomics — BioGen, Universidade Federal de Viçosa). Available at: https://biogen.crp.ufv.br/mitosuite/
+> MitoSuite / The One RingMap (Laboratory of Bioinformatics and Genomics — BioGen, Universidade Federal de Viçosa). Available at: https://biogen.crp.ufv.br/mitosuite/
 
 MitoSuite also includes an interactive **About & Citation** page listing the exact detected versions and literature references for all bundled bioinformatics programs (`miniprot`, `Infernal`, `ARAGORN`, `tRNAscan-SE`, `BLAST+`, `MMseqs2`, `table2asn`, `MAFFT`, `MUSCLE`, `ViennaRNA`, `progressiveMauve`, `HMMER/Dfam`, `TRF`, `Biopython`) ready to copy into a Methods section.

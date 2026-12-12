@@ -1,6 +1,6 @@
 # SMTP credentials and other secrets live in .env (not versioned, not copied into the image).
 x-build: &build
-  context: .                        # includes ringmap/ (RingMap engine, used by the annotator page)
+  context: .                        # includes ringmap/ (The One RingMap engine, used by the annotator page)
 
 services:
   app:
@@ -17,8 +17,8 @@ services:
     environment:
       - REDIS_HOST=redis
       - MITOPHYLO_URL=https://biogen.crp.ufv.br/Mitophylo/
-      - ANNOT_THREADS=8             # CPUs for RingMap annotation
-      - ANNOT_MAX_JOBS=2            # concurrent RingMap jobs (the rest wait in the queue)
+      - ANNOT_THREADS=8             # CPUs for The One RingMap annotation
+      - ANNOT_MAX_JOBS=2            # concurrent The One RingMap jobs (the rest wait in the queue)
     command: streamlit run main.py --server.port=8501 --server.address=0.0.0.0 --server.baseUrlPath=mitosuite
     depends_on:
       - redis

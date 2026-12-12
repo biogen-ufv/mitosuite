@@ -1,6 +1,6 @@
 """SmithHunter: smithRNAs (small mitochondrial highly-transcribed RNAs) in small RNA-seq libraries and their
 nuclear targets, in the seven steps of SmithHunterPy. The long steps run in the background as a job (like
-RingMap annotations) and can be run again with other parameters; the analyses of tabs 4–7 run on the page."""
+The One RingMap annotations) and can be run again with other parameters; the analyses of tabs 4–7 run on the page."""
 import gzip
 import json
 import time

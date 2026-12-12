@@ -1,6 +1,6 @@
 """One gene-name normalizer for every MitoSuite module.
 
-The canonical names come from the RingMap engine (ringmap.genes.normalize: COX1..ND6, rrnS/rrnL,
+The canonical names come from The One RingMap engine (ringmap.genes.normalize: COX1..ND6, rrnS/rrnL,
 trnX with trnL1/trnL2/trnS1/trnS2), validated on thousands of RefSeq records. Each module then
 shows them in its own convention (e.g. Gene Order uses COI, 12S and one-letter tRNAs).
 Before this, Basic Stats and Gene Order had two different normalizers: in Gene Order "CO1",
@@ -20,7 +20,7 @@ _ONE_LETTER = set(_rg.AA3)                       # A C D ... Y
 _CR = re.compile(r"^(d[-_ ]?loop|control[-_ ]?region|cr\d*|a\+t[-_ ]?rich( region)?)$", re.I)
 
 
-# Leu/Ser tRNA subtypes. MitoSuite (RingMap / MITOS convention), by the codon family read:
+# Leu/Ser tRNA subtypes. MitoSuite (The One RingMap / MITOS convention), by the codon family read:
 #   trnL1 = Leu(CUN), trnL2 = Leu(UUR), trnS1 = Ser(AGN/AGY), trnS2 = Ser(UCN).
 # HGNC / NCBI RefSeq vertebrate names number them the other way round:
 #   TRNL1 / MT-TL1 = Leu(UUR), TRNL2 = Leu(CUN), TRNS1 = Ser(UCN), TRNS2 = Ser(AGY).

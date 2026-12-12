@@ -1,4 +1,4 @@
-"""ℹ️ About & citation: versions of MitoSuite, RingMap and every external program on this server,
+"""ℹ️ About & citation: versions of MitoSuite, The One RingMap and every external program on this server,
 with the reference to cite for each (for the Methods section)."""
 import re
 import shutil
@@ -9,19 +9,19 @@ import streamlit as st
 
 # program -> (version command, what MitoSuite uses it for, reference)
 TOOLS = {
-    "miniprot": (["miniprot", "--version"], "RingMap: protein-coding genes",
+    "miniprot": (["miniprot", "--version"], "The One RingMap: protein-coding genes",
                  "Li H. (2023) Protein-to-genome alignment with miniprot. Bioinformatics 39:btad014."),
-    "cmsearch": (["cmsearch", "-h"], "RingMap: tRNAs and rRNAs (Infernal)",
+    "cmsearch": (["cmsearch", "-h"], "The One RingMap: tRNAs and rRNAs (Infernal)",
                  "Nawrocki EP, Eddy SR (2013) Infernal 1.1: 100-fold faster RNA homology searches. Bioinformatics 29:2933–2935."),
     "cmalign": (["cmalign", "-h"], "tRNA/rRNA secondary structures (Infernal)", "Nawrocki & Eddy 2013 (as above)."),
-    "aragorn": (["aragorn", "-h"], "RingMap: tRNA detection (-mt mode, ARWEN-equivalent)",
+    "aragorn": (["aragorn", "-h"], "The One RingMap: tRNA detection (-mt mode, ARWEN-equivalent)",
                 "Laslett D, Canbäck B (2008) ARWEN: a program to detect tRNA genes in metazoan mitochondrial "
                 "nucleotide sequences. Bioinformatics 24:172–175; Laslett & Canbäck (2004) NAR 32:11–16."),
     "tRNAscan-SE": (["tRNAscan-SE", "-h"], "tRNA detection (optional)",
                     "Chan PP et al. (2021) tRNAscan-SE 2.0. Nucleic Acids Res 49:9077–9096."),
-    "blastn": (["blastn", "-version"], "RingMap rRNA fallback, Spacers cross-BLAST, RepBase",
+    "blastn": (["blastn", "-version"], "The One RingMap rRNA fallback, Spacers cross-BLAST, RepBase",
                "Camacho C et al. (2009) BLAST+: architecture and applications. BMC Bioinformatics 10:421."),
-    "mmseqs": (["mmseqs", "version"], "RingMap: reference selection",
+    "mmseqs": (["mmseqs", "version"], "The One RingMap: reference selection",
                "Steinegger M, Söding J (2017) MMseqs2. Nat Biotechnol 35:1026–1028."),
     "table2asn": (["table2asn", "-version"], "GenBank submission (.sqn) and validation", "NCBI table2asn (ncbi.nlm.nih.gov/genbank/table2asn)."),
     "mafft": (["mafft", "--version"], "Alignments (diversity, repeats, conserved blocks)",
@@ -107,9 +107,9 @@ def main():
 **MitoSuite {__version__}** — integrated platform for the analysis of mitochondrial genomes, Laboratory of
 Bioinformatics and Genomics (BioGen), Universidade Federal de Viçosa.
 
-**RingMap {ringmap.__version__}** — the annotation engine of MitoSuite (miniprot for protein-coding genes,
+**The One RingMap {ringmap.__version__}** — the annotation engine of MitoSuite (miniprot for protein-coding genes,
 consensus of Infernal/ARWEN/homologous tRNAs, Infernal rRNAs, circular-genome aware).
-*Manuscript in preparation; until it is published, cite MitoSuite/RingMap by name, version and URL
+*Manuscript in preparation; until it is published, cite MitoSuite/The One RingMap by name, version and URL
 (https://biogen.crp.ufv.br/mitosuite/) and the programs below.*
 
 Biopython {Bio.__version__} (Cock et al. 2009, Bioinformatics 25:1422–1423) is used throughout.
@@ -121,7 +121,7 @@ Biopython {Bio.__version__} (Cock et al. 2009, Bioinformatics 25:1422–1423) is
     st.download_button("⬇ Versions and references (TSV)", df.to_csv(sep="\t", index=False),
                        "mitosuite_versions.tsv", "text/tab-separated-values", on_click="ignore")
     st.subheader("Reference databases")
-    st.markdown("- **RingMap references**: curated RefSeq mitochondrial genomes (REVIEWED only, records "
+    st.markdown("- **The One RingMap references**: curated RefSeq mitochondrial genomes (REVIEWED only, records "
                 "annotated by MITOS/MitoZ excluded); Infernal tRNA/rRNA models from MITOS2 (Donath et al. "
                 "2019, Nucleic Acids Res 47:10543–10552).\n"
                 "- **Dfam** (Storer et al. 2021) for transposable elements; **RepBase** (Bao et al. 2015, "

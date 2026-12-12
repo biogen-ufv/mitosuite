@@ -10,8 +10,8 @@ from common import maintenance, order_hub, workspace
 MODULE_CATALOG = [
     # --- Analysis Modules ---
     {
-        "display_title": "🗺 RingMap Annotator",
-        "desc": "Mitochondrial genome annotation (RingMap): CDS, tRNA, rRNA, control regions, duplicated genes, pseudogenes and frameshifts.",
+        "display_title": "🗺 The One RingMap Annotator",
+        "desc": "Mitochondrial genome annotation (The One RingMap): CDS, tRNA, rRNA, control regions, duplicated genes, pseudogenes and frameshifts.",
         "key": "annotation",
         "category": "Analysis Modules",
         "keywords": [
@@ -55,7 +55,7 @@ MODULE_CATALOG = [
     },
     {
         "display_title": "📋 My Jobs",
-        "desc": "All background jobs of this session (RingMap, SmithHunter, Mauve, Dfam): state, duration, open results, open by ID.",
+        "desc": "All background jobs of this session (The One RingMap, SmithHunter, Mauve, Dfam): state, duration, open results, open by ID.",
         "key": "jobs",
         "category": "Analysis Modules",
         "keywords": ["jobs", "queue", "status", "background", "results", "job id"],
@@ -619,13 +619,13 @@ def main():
     )
 
     VALID_PAGES = [item["key"] for item in MODULE_CATALOG] + ["home", "about"]
-    maintenance.run()          # old RingMap jobs / hand-off files, at most once an hour
+    maintenance.run()          # old The One RingMap jobs / hand-off files, at most once an hour
 
     if (
         "current_page" not in st.session_state
         or st.session_state["current_page"] not in VALID_PAGES
     ):
-        # a RingMap e-mail links to ?job=<id>: open the annotator on that job
+        # an e-mail of The One RingMap links to ?job=<id>: open the annotator on that job
         st.session_state["current_page"] = ("annotation" if "job" in st.query_params else
                                             "smithhunter" if "shjob" in st.query_params else
                                             "jobs" if "rqjob" in st.query_params else "home")
@@ -646,7 +646,7 @@ def main():
             if page_key == "basicstats":
                 reset_basicstats_cache()
             st.session_state["current_page"] = page_key
-            st.query_params.pop("job", None)   # RingMap job selection belongs to the annotator only
+            st.query_params.pop("job", None)   # The One RingMap job selection belongs to the annotator only
             st.query_params.pop("rqjob", None)
             st.query_params.pop("shjob", None)
             st.rerun()

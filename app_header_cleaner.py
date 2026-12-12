@@ -21,7 +21,7 @@ def extract_species_name(header: str) -> str:
     - Strips initial accession numbers
     - Removes dots (.) and keywords: voucher, isolate, mitochondrion, mitochondrial, aff
     - Replaces spaces with underscores
-    - "Unknown sp." (e.g. RingMap output without an organism), or no species name at all:
+    - "Unknown sp." (e.g. The One RingMap output without an organism), or no species name at all:
       the accession (first word of the header) is used instead
     """
     acc = _accession(header)
@@ -123,7 +123,7 @@ def render_header_cleaner_page():
     - Strips accession numbers, dots (`.`), and metadata terms (`voucher`, `isolate`, `mitochondrion`, `mitochondrial`, `aff`).
     - Replaces spaces with underscores (`_`).
     - Duplicate species are automatically enumerated sequentially (`Species`, `Species_1`, `Species_2`, etc.).
-    - `Unknown sp.` (e.g. RingMap output without an organism) and headers without a species name keep the accession (first word of the header).
+    - `Unknown sp.` (e.g. The One RingMap output without an organism) and headers without a species name keep the accession (first word of the header).
     """)
 
     uploaded_file = st.file_uploader(

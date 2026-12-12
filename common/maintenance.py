@@ -1,4 +1,4 @@
-"""Housekeeping run from the app at most once an hour: old RingMap and SmithHunter jobs (ANNOT_JOB_RETENTION_DAYS,
+"""Housekeeping run from the app at most once an hour: old The One RingMap and SmithHunter jobs (ANNOT_JOB_RETENTION_DAYS,
 default 30 days after they finish), SmithHunter's cached nuclear genomes and indexes unused as long,
 smAUG's NCBI BLAST cache entries (SMAUG_BLAST_CACHE_DAYS, default 90) and MitoPhylo hand-off files (24 h).
 Session temp dirs are pruned by common.files; RQ results expire in Redis by themselves."""

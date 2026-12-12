@@ -137,7 +137,7 @@ def detect_rna_tools() -> dict[str, str | None]:
 
 
 def find_ncrna_cm_dir() -> Path | None:
-    """Locate the RingMap ncRNA Infernal covariance model directory if present."""
+    """Locate The One RingMap ncRNA Infernal covariance model directory if present."""
     try:
         from ringmap import refdb
         for db in refdb.list_dbs():

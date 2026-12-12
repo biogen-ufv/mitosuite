@@ -51,7 +51,7 @@ def send(to: str, subject: str, body: str, attachments: list | None = None,
     host = os.environ.get("ANNOT_SMTP_HOST", "smtp.gmail.com")
     port = int(os.environ.get("ANNOT_SMTP_PORT", "465"))
     msg = EmailMessage()
-    msg["From"] = f"RingMap <{os.environ.get('ANNOT_SMTP_FROM', user)}>"
+    msg["From"] = f"The One RingMap <{os.environ.get('ANNOT_SMTP_FROM', user)}>"
     msg["To"] = to.strip()
     msg["Subject"] = subject
     msg.set_content(body)
@@ -83,22 +83,22 @@ def job_queued(to: str, job_id: str, label: str, n_seqs: int, ahead: int, slots:
     link = job_link(job_id)
     wait = ("It will start right away." if ahead < slots else
             f"There {'is' if ahead == 1 else 'are'} {ahead} job(s) ahead of it; it starts when a slot frees up.")
-    body = (f"Your RingMap job was received and entered the queue.\n\n"
+    body = (f"Your job on The One RingMap was received and entered the queue.\n\n"
             f"Job: {job_id}\n" + (f"Label: {label}\n" if label else "") +
             f"Sequences: {n_seqs}\n\n{wait}\n" + (f"\nFollow it at: {link}\n" if link else
             f"\nFollow it in the Jobs tab (Open job by ID: {job_id}).\n") +
             "\nYou will get an e-mail when it starts and another when it finishes.\n")
-    return send(to, f"[RingMap] Job queued: {label or job_id}", body)
+    return send(to, f"[The One RingMap] Job queued: {label or job_id}", body)
 
 
 def job_started(to: str, job_id: str, label: str, n_seqs: int) -> str | None:
     link = job_link(job_id)
-    body = (f"Your RingMap job has started.\n\n"
+    body = (f"Your job on The One RingMap has started.\n\n"
             f"Job: {job_id}\n" + (f"Label: {label}\n" if label else "") +
             f"Sequences: {n_seqs}\n" + (f"\nFollow it at: {link}\n" if link else
             f"\nFollow it in the Jobs tab (Open job by ID: {job_id}).\n") +
             "\nYou will get another e-mail when it finishes.\n")
-    return send(to, f"[RingMap] Job started: {label or job_id}", body)
+    return send(to, f"[The One RingMap] Job started: {label or job_id}", body)
 
 
 def job_finished(to: str, job_id: str, label: str, state: str, message: str, job_dir: Path,
@@ -122,10 +122,10 @@ def job_finished(to: str, job_id: str, label: str, state: str, message: str, job
     else:
         files = "The results are too large to attach: download them from the Jobs tab."
     ok = state == "done"
-    body = (f"Your RingMap job {'has finished' if ok else 'FAILED'}.\n\n"
+    body = (f"Your job on The One RingMap {'has finished' if ok else 'FAILED'}.\n\n"
             f"Job: {job_id}\n" + (f"Label: {label}\n" if label else "") +
             f"Result: {message[:1500]}\n" + ("\n" + "\n".join(lines) + "\n" if lines else "") +
             (f"\n{files}\n" if ok else "") +
             (f"\nOpen it at: {link}\n" if link else f"\nJobs tab -> Open job by ID: {job_id}\n"))
-    return send(to, f"[RingMap] Job {'finished' if ok else 'failed'}: {label or job_id}", body,
+    return send(to, f"[The One RingMap] Job {'finished' if ok else 'failed'}: {label or job_id}", body,
                 attach if ok else None)
