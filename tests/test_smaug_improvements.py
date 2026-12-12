@@ -200,3 +200,21 @@ def test_gene_labels_never_turn_back_under_their_text():
             cx = float(re.search(r'<circle cx="([\d.]+)"', svg).group(1))
         right = x1 >= cx
         assert (x2 > x1) if right else (x2 < x1), pts
+
+
+def test_layout_centre_text_and_custom_colours():
+    import re
+
+    from smaug.models import AnalysisConfig, AnalysisResult
+    from smaug.parsers import load_genome
+    from smaug.visualizer import render_circular_svg
+
+    g = load_genome(SAMPLE_GBK)
+    res = AnalysisResult(genome=g, config=AnalysisConfig(genetic_code=g.genetic_code))
+    svg = render_circular_svg(res, show_orfs=False, show_title=False,
+                              colors={"complex_i": "#123456", "gc": "#ABCDEF", "rrna": "red\" onload=\"x"})
+    centre = re.findall(r'text-anchor="middle">([^<]+)</text>', svg)
+    assert g.organism in centre and "16,569 bp" in centre and f"GC {g.gc_content:.1f}%" in centre
+    assert "canonical features" not in svg and "NC_012920" not in " ".join(centre)
+    assert 'fill="#123456"' in svg and 'stroke="#ABCDEF"' in svg
+    assert "onload" not in svg  # invalid colour ignored, default kept

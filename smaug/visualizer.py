@@ -22,6 +22,7 @@ import base64
 import html
 import json
 import math
+import re
 import shutil
 import subprocess
 import tempfile
@@ -42,6 +43,20 @@ CANONICAL_COLORS: Dict[str, Tuple[str, str]] = {
     "dloop": ("#64748B", "D-loop / Control Region"),
     "other": ("#475569", "Other canonical feature"),
 }
+
+GC_PROFILE_COLOR = "#0284C7"
+_HEX_COLOR_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
+
+
+def _palette(colors: Optional[Dict[str, str]]) -> Dict[str, str]:
+    """Canonical gene colours (+ "gc"), overridden by valid #RRGGBB values only (they go into SVG attributes)."""
+    pal = {k: v[0] for k, v in CANONICAL_COLORS.items()}
+    pal["gc"] = GC_PROFILE_COLOR
+    for k, v in (colors or {}).items():
+        if k in pal and isinstance(v, str) and _HEX_COLOR_RE.match(v):
+            pal[k] = v
+    return pal
+
 
 CONTEXT_COLORS: Dict[str, Tuple[str, str]] = {
     "contained_in_rrna": ("#DB2777", "Hidden ORF inside rRNA"),
@@ -358,6 +373,7 @@ def render_circular_svg(
     show_title: bool = True,
     radii: Optional[Dict[str, float]] = None,
     gc_reference: Optional[float] = None,
+    colors: Optional[Dict[str, str]] = None,
 ) -> str:
     """Render a publication-grade circular mitochondrial genome map as SVG.
 
@@ -367,7 +383,9 @@ def render_circular_svg(
     radii overrides track radii (px, from the centre): "scale" (ruler ring; its kb labels sit 16 px inside),
     "gc" (GC base circle), "gc_amp" (GC profile excursion) and "center" (central circle).
     gc_reference: GC fraction of the base circle (e.g. 0.5); None = the genome's mean GC.
+    colors: #RRGGBB overrides of the gene class colours (CANONICAL_COLORS keys) and "gc" (GC profile).
     """
+    pal = _palette(colors)
     genome = result.genome
     g_len = max(1, genome.length)
     orfs = result.orfs if show_orfs else []
@@ -557,7 +575,7 @@ def render_circular_svg(
         )
         if gc_path:
             parts.append(
-                f'<path d="{gc_path}" fill="#0EA5E9" fill-opacity="0.16" stroke="#0284C7" stroke-width="1.1"/>'
+                f'<path d="{gc_path}" fill="{pal["gc"]}" fill-opacity="0.16" stroke="{pal["gc"]}" stroke-width="1.1"/>'
             )
 
     # Canonical genes (H-strand outer, L-strand inner)
@@ -568,7 +586,7 @@ def render_circular_svg(
     for feat in genome.features:
         cls_key = classify_canonical_gene(feat)
         used_canon_classes.add(cls_key)
-        color = CANONICAL_COLORS[cls_key][0]
+        color = pal[cls_key]
         if feat.strand == 1:
             r_in, r_out = r_canon_plus_in, r_canon_plus_out
         else:
@@ -767,22 +785,37 @@ def render_circular_svg(
     parts.append(
         f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_medallion:.1f}" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.2"/>'
     )
-    short_org = _truncate_label(genome.organism or genome.name, 148.0, char_w=6.8)
-    short_acc = _truncate_label(genome.accession or genome.record_id, 152.0, char_w=6.0)
-    parts.append(
-        f'<text x="{cx:.1f}" y="{cy - 32:.1f}" font-size="12" font-weight="700" fill="#0F172A" text-anchor="middle">{_esc(short_org)}</text>'
-    )
-    parts.append(
-        f'<text x="{cx:.1f}" y="{cy - 16:.1f}" font-size="10.5" fill="#475569" text-anchor="middle">{_esc(short_acc)}</text>'
-    )
-    parts.append(
-        f'<text x="{cx:.1f}" y="{cy + 5:.1f}" font-size="15.5" font-weight="700" fill="#0F172A" text-anchor="middle">{g_len:,} bp</text>'
-    )
-    parts.append(
-        f'<text x="{cx:.1f}" y="{cy + 23:.1f}" font-size="10" fill="#334155" text-anchor="middle">'
-        f'{len(genome.features)} canonical features</text>'
-    )
-    if show_orfs:
+    if not show_orfs:
+        # Layout only: species (GenBank /organism), length and GC% — nothing else
+        org_txt = _truncate_label(genome.organism or genome.name, max(40.0, 1.8 * r_medallion), char_w=6.8)
+        parts.append(
+            f'<text x="{cx:.1f}" y="{cy - 14:.1f}" font-size="12.5" font-weight="700" font-style="italic" '
+            f'fill="#0F172A" text-anchor="middle">{_esc(org_txt)}</text>'
+        )
+        parts.append(
+            f'<text x="{cx:.1f}" y="{cy + 8:.1f}" font-size="15.5" font-weight="700" fill="#0F172A" '
+            f'text-anchor="middle">{g_len:,} bp</text>'
+        )
+        parts.append(
+            f'<text x="{cx:.1f}" y="{cy + 27:.1f}" font-size="11" fill="#334155" text-anchor="middle">'
+            f'GC {genome.gc_content:.1f}%</text>'
+        )
+    else:
+        short_org = _truncate_label(genome.organism or genome.name, 148.0, char_w=6.8)
+        short_acc = _truncate_label(genome.accession or genome.record_id, 152.0, char_w=6.0)
+        parts.append(
+            f'<text x="{cx:.1f}" y="{cy - 32:.1f}" font-size="12" font-weight="700" fill="#0F172A" text-anchor="middle">{_esc(short_org)}</text>'
+        )
+        parts.append(
+            f'<text x="{cx:.1f}" y="{cy - 16:.1f}" font-size="10.5" fill="#475569" text-anchor="middle">{_esc(short_acc)}</text>'
+        )
+        parts.append(
+            f'<text x="{cx:.1f}" y="{cy + 5:.1f}" font-size="15.5" font-weight="700" fill="#0F172A" text-anchor="middle">{g_len:,} bp</text>'
+        )
+        parts.append(
+            f'<text x="{cx:.1f}" y="{cy + 23:.1f}" font-size="10" fill="#334155" text-anchor="middle">'
+            f'{len(genome.features)} canonical features</text>'
+        )
         parts.append(
             f'<text x="{cx:.1f}" y="{cy + 39:.1f}" font-size="10.5" font-weight="700" fill="#DB2777" text-anchor="middle">'
             f'{len(orfs)} hidden ORFs found</text>'
@@ -792,11 +825,6 @@ def render_circular_svg(
         sub_stat = f"{mdp_n} MDP match • {blast_hits_n} BLAST hit"
         parts.append(
             f'<text x="{cx:.1f}" y="{cy + 54:.1f}" font-size="9" fill="#64748B" text-anchor="middle">{_esc(sub_stat)}</text>'
-        )
-    else:
-        parts.append(
-            f'<text x="{cx:.1f}" y="{cy + 39:.1f}" font-size="10" fill="#334155" text-anchor="middle">'
-            f'GC {genome.gc_content:.1f}% • {_esc(genome.topology)}</text>'
         )
 
     # Right-side publication Legend Panel
@@ -825,7 +853,8 @@ def render_circular_svg(
         f'<text x="{lx + 16:.1f}" y="{cur_y:.1f}" font-size="12" font-weight="700" fill="#0F172A">CANONICAL GENES</text>'
     )
     cur_y += 18.0
-    for key, (col, label) in CANONICAL_COLORS.items():
+    for key, (_, label) in CANONICAL_COLORS.items():
+        col = pal[key]
         if key not in used_canon_classes and used_canon_classes:
             continue
         parts.append(f'<rect x="{lx + 16:.1f}" y="{cur_y - 9:.1f}" width="12" height="10" rx="2" fill="{col}"/>')

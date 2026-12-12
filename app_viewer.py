@@ -367,6 +367,16 @@ STYLE_SMAUG = "🐉 smAUG layout"
 
 def _smaug_settings() -> dict:
     """Options of the smAUG layout (the classic colour and pyCirclize settings do not apply)."""
+    from smaug.visualizer import CANONICAL_COLORS, GC_PROFILE_COLOR
+
+    with st.expander("🎨 smAUG Colours", expanded=False):
+        swatches = [(k, label, col) for k, (col, label) in CANONICAL_COLORS.items()]
+        swatches.append(("gc", "GC content profile", GC_PROFILE_COLOR))
+        colors = {}
+        for row in range(0, len(swatches), 5):
+            cols = st.columns(5)
+            for c, (k, label, default) in zip(cols, swatches[row:row + 5]):
+                colors[k] = c.color_picker(label, default, key=f"vw_smaug_col_{k}")
     with st.expander("🐉 smAUG Layout Settings", expanded=True):
         d1, d2, d3 = st.columns(3)
         show_gc = d1.checkbox("GC content profile", value=True, key="vw_smaug_gc")
@@ -387,7 +397,7 @@ def _smaug_settings() -> dict:
                "GC profile and legend. Hidden ORF search: 🐉 smAUG page.")
     return dict(show_gc=show_gc, show_trna=show_trna, dpi=dpi,
                 radii={"scale": r_scale, "gc": r_gc, "gc_amp": r_gc_amp, "center": r_center},
-                gc_reference=0.5 if gc_ref == "50" else None)
+                gc_reference=0.5 if gc_ref == "50" else None, colors=colors)
 
 
 def _render_smaug_map(idx: int, species_name: str, gb_text: str | None, so: dict) -> None:
@@ -406,13 +416,14 @@ def _render_smaug_map(idx: int, species_name: str, gb_text: str | None, so: dict
     if len(cache) > 48:
         cache.clear()
     skey = (hashlib.sha256(gb_text.encode("utf-8", errors="replace")).hexdigest(), so["show_gc"], so["show_trna"],
-            tuple(sorted(so["radii"].items())), so["gc_reference"])
+            tuple(sorted(so["radii"].items())), so["gc_reference"], tuple(sorted(so["colors"].items())))
     if skey not in cache:
         rec = load_genomes_from_text(gb_text, filename="record.gb")[0]
         layout = AnalysisResult(genome=rec, config=AnalysisConfig(genetic_code=rec.genetic_code))
         cache[skey] = render_circular_svg(layout, show_orfs=False, show_title=False, height=820,
                                           show_gc=so["show_gc"], show_trna_labels=so["show_trna"],
-                                          radii=so["radii"], gc_reference=so["gc_reference"])
+                                          radii=so["radii"], gc_reference=so["gc_reference"],
+                                          colors=so["colors"])
     svg = cache[skey]
 
     stem = common_files.safe_filename(species_name.replace(" ", "_"), "map") + "_map"
