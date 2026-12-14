@@ -111,6 +111,9 @@ def _download(url: str, out: Path, log: Callable, what: str) -> None:
     raw = out.with_name(out.name + ".download")
     t0, last = time.time(), [0.0]
     limit = min(MAX_GENOME_BYTES, _room(out))
+    if limit <= 0:
+        raise netsafe.TooLarge(f"Not enough free disk space to download the {what} "
+                               f"({MIN_FREE_BYTES / 1e9:.0f} GB must stay free).")
     try:
         with netsafe.urlopen(url, UA, timeout=120) as r, open(raw, "wb") as fh:
             total = int(r.headers.get("Content-Length") or 0)
@@ -130,7 +133,7 @@ def _download(url: str, out: Path, log: Callable, what: str) -> None:
             log(f"Decompressing {what} ({got / 1e6:.0f} MB)")
             part = out.with_name(out.name + ".part")
             with gzip.open(raw, "rb") as src, open(part, "wb") as dst:     # capped: no gzip bomb
-                netsafe.copy_capped(src, dst, min(MAX_GENOME_BYTES, _room(out) + got))
+                netsafe.copy_capped(src, dst, min(MAX_GENOME_BYTES, _room(out)))   # raw file already counted
             part.replace(out)
             raw.unlink()
         else:

@@ -47,3 +47,8 @@ data/bgjobs/
 .idea/
 *.swp
 *.swo
+
+# Runtime caches of The One RingMap when ANNOT_DATA_DIR is not set, and of smAUG
+data/cache/
+data/refcache/
+data/smaug/

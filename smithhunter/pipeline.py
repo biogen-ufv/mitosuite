@@ -363,7 +363,7 @@ def _bam_reads_to_mito(bams: list[Path], samples: list[str], mito_id: str, mito_
         found |= bool(ok)
         n, over = 0, []
         for r in alignment.iter_bam_alignments(bam, sample_name=sname, log_fn=log, max_mismatches=max_mismatches,
-                                               dropped=over):
+                                               dropped=over, only_chroms=ok):
             if r.chrom in ok:
                 c[MappedRead(mito_id, r.start, r.end, r.strand, r.seq_rna, "", sname)] += 1
                 n += 1

@@ -254,3 +254,21 @@ def test_failed_jobs_lose_large_inputs_after_some_days(jobs_dir):
     assert (jobs_dir / old / "inputs" / "mito.fasta").exists() and jobs.read_status(old)["inputs_removed"]
     assert list((jobs_dir / new / "inputs" / "reads").iterdir()) and list((jobs_dir / done / "inputs" / "reads").iterdir())
     assert jobs.cleanup_failed_inputs(3) == 0                     # only once
+
+
+def test_full_disk_refuses_download(monkeypatch, tmp_path):
+    monkeypatch.setattr(genomes, "_room", lambda p: 0)
+    monkeypatch.setattr(netsafe, "urlopen", lambda *a, **k: (_ for _ in ()).throw(AssertionError("no request")))
+    with pytest.raises(netsafe.TooLarge, match="disk space"):
+        genomes._download("https://x.org/g.fa", tmp_path / "genomic.fna", lambda m: None, "genome")
+    with pytest.raises(netsafe.TooLarge):
+        netsafe.copy_capped(io.BytesIO(b"x"), io.BytesIO(), limit=0)
+
+
+def test_mismatch_count_only_on_kept_references(tmp_path):
+    pytest.importorskip("pysam")
+    from smithhunter import alignment
+    bam = _bam(tmp_path, [("r0", 10, "ACGTACGTACGTACGTACGTAC", [("XM", 3)])])
+    over = []
+    assert not list(alignment.iter_bam_alignments(bam, max_mismatches=1, dropped=over, only_chroms={"other"}))
+    assert over == [0]

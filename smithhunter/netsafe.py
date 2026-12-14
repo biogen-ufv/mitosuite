@@ -105,9 +105,9 @@ class TooLarge(RuntimeError):
     pass
 
 
-def copy_capped(src, dst, limit: int = 0, chunk: int = 8 << 20, on_chunk=None) -> int:
-    """Copies the stream src to dst, raising TooLarge past `limit` bytes (0: MAX_DOWNLOAD_BYTES)."""
-    limit = limit or MAX_DOWNLOAD_BYTES
+def copy_capped(src, dst, limit: int | None = None, chunk: int = 8 << 20, on_chunk=None) -> int:
+    """Copies the stream src to dst, raising TooLarge past `limit` bytes (None: MAX_DOWNLOAD_BYTES)."""
+    limit = MAX_DOWNLOAD_BYTES if limit is None else max(0, int(limit))
     got = 0
     while True:
         b = src.read(chunk)

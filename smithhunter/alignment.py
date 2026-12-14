@@ -334,12 +334,14 @@ def iter_bam_alignments(
     log_fn: Callable[[str], None] | None = None,
     max_mismatches: int | None = None,
     dropped: list | None = None,
+    only_chroms: set | None = None,
 ) -> Iterator[MappedRead]:
     """
     Itera sobre alinhamentos primários mapeados de um BAM retornando sempre
     a sequência na orientação biológica 5'->3' do RNA (corrige fita reversa!).
     max_mismatches: alignments with more mismatches (XM, else NM tag) are skipped and counted in dropped[0];
-    alignments without either tag are kept.
+    alignments without either tag are kept. only_chroms: alignments on other references are skipped (and not
+    counted in dropped).
     """
     sname = sample_name or sample_id_from_path(bam_path)
     limit = None if max_mismatches is None or int(max_mismatches) < 0 else int(max_mismatches)
@@ -359,6 +361,8 @@ def iter_bam_alignments(
         with pysam.AlignmentFile(str(bam_path), "rb") as bf:
             for aln in bf.fetch(until_eof=True):
                 if aln.is_unmapped or aln.is_secondary or aln.is_supplementary:
+                    continue
+                if only_chroms is not None and aln.reference_name not in only_chroms:
                     continue
                 if limit is not None and too_many(dict(aln.get_tags())):
                     continue
@@ -396,6 +400,8 @@ def iter_bam_alignments(
         cigar = parts[5]
         seq_sam = parts[9].upper()
         if chrom == "*" or not seq_sam or seq_sam == "*":
+            continue
+        if only_chroms is not None and chrom not in only_chroms:
             continue
         if limit is not None and too_many({t[:2]: t[5:] for t in parts[11:] if len(t) > 5 and t[2] == ":"}):
             continue
