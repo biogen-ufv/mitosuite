@@ -272,3 +272,33 @@ def test_mismatch_count_only_on_kept_references(tmp_path):
     over = []
     assert not list(alignment.iter_bam_alignments(bam, max_mismatches=1, dropped=over, only_chroms={"other"}))
     assert over == [0]
+
+
+def test_dns_rebinding_blocked_at_connection(monkeypatch):
+    """The check and the connection use one DNS answer: a host that answers a public address to the check and
+    a private one afterwards never gets a connection to the private address."""
+    import socket
+    answers = iter([("93.184.216.34", 80), ("127.0.0.1", 80)])
+    monkeypatch.setattr(socket, "getaddrinfo", lambda *a, **k: [(socket.AF_INET, socket.SOCK_STREAM, 6, "",
+                                                                  next(answers))])
+    connected = []
+    monkeypatch.setattr(socket.socket, "connect", lambda self, addr: connected.append(addr))
+    with pytest.raises(Exception) as exc:
+        netsafe.urlopen("http://rebind.example.org/g.fa", timeout=5)
+    assert "private or reserved" in str(exc.value)
+    assert connected == []
+
+
+def test_pinned_connection_goes_to_the_checked_address(monkeypatch):
+    import socket
+    monkeypatch.setattr(socket, "getaddrinfo", lambda *a, **k: [(socket.AF_INET, socket.SOCK_STREAM, 6, "",
+                                                                  ("93.184.216.34", 80))])
+    connected = []
+
+    def fake_connect(self, addr):
+        connected.append(addr)
+        raise ConnectionRefusedError("test")
+    monkeypatch.setattr(socket.socket, "connect", fake_connect)
+    with pytest.raises(Exception):
+        netsafe.urlopen("http://example.org/g.fa", timeout=5)
+    assert connected == [("93.184.216.34", 80)]

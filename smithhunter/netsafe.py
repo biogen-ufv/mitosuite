@@ -1,14 +1,20 @@
 """Downloads from links given by users: only public hosts (no SSRF to the server's own network), checked
 again on every redirect, with a size cap.
 
+The address is checked when the connection is made and the connection goes to that very address (no second
+DNS lookup), so a host whose DNS answers a public address to the check and a private one to the download
+(DNS rebinding) cannot reach the internal network. Proxies from the environment are not used.
+
 SMITH_ALLOW_PRIVATE_URLS=1 lifts the host check (tests, or a private mirror on an internal network).
 SMITH_MAX_DOWNLOAD_GB caps one download (compressed size; default 30 GB).
 """
 from __future__ import annotations
 
+import http.client
 import ipaddress
 import os
 import socket
+import ssl
 import urllib.parse
 import urllib.request
 
@@ -77,13 +83,72 @@ def check_url(url: str) -> None:
         return
     p = urllib.parse.urlsplit(url.strip())
     port = p.port or {"http": 80, "https": 443, "ftp": 21}[p.scheme.lower()]
+    _public_addresses(p.hostname, port)      # early, clear error; the connection itself is checked again
+
+
+def _public_addresses(host: str, port: int) -> list:
+    """getaddrinfo of host, refusing it when any address is private or reserved (unless ALLOW_PRIVATE)."""
     try:
-        infos = socket.getaddrinfo(p.hostname, port, proto=socket.IPPROTO_TCP)
+        infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
     except socket.gaierror as exc:
-        raise UnsafeURL(f"Host not found: {p.hostname} ({exc})") from None
-    for info in infos:
-        if _bad_ip(ipaddress.ip_address(info[4][0].split("%")[0])):
-            raise UnsafeURL(f"{p.hostname} resolves to a private or reserved address; not downloaded.")
+        raise UnsafeURL(f"Host not found: {host} ({exc})") from None
+    if not ALLOW_PRIVATE:
+        for info in infos:
+            if _bad_ip(ipaddress.ip_address(info[4][0].split("%")[0])):
+                raise UnsafeURL(f"{host} resolves to a private or reserved address; not downloaded.")
+    return infos
+
+
+def _pinned_socket(host: str, port: int, timeout, source_address=None) -> socket.socket:
+    """A TCP connection to the first reachable address of host, every address checked in the same lookup."""
+    err = None
+    for family, stype, proto, _, addr in _public_addresses(host, port):
+        sock = socket.socket(family, stype, proto)
+        try:
+            if timeout is not None and timeout is not socket._GLOBAL_DEFAULT_TIMEOUT:
+                sock.settimeout(timeout)
+            if source_address:
+                sock.bind(source_address)
+            sock.connect(addr)
+            return sock
+        except OSError as exc:
+            err = exc
+            sock.close()
+    raise err or OSError(f"Could not connect to {host}")
+
+
+class _PinnedHTTPConnection(http.client.HTTPConnection):
+    def connect(self):
+        self.sock = _pinned_socket(self.host, self.port, self.timeout, self.source_address)
+
+
+class _PinnedHTTPSConnection(http.client.HTTPSConnection):
+    def connect(self):
+        sock = _pinned_socket(self.host, self.port, self.timeout, self.source_address)
+        ctx = getattr(self, "_context", None) or ssl.create_default_context()
+        self.sock = ctx.wrap_socket(sock, server_hostname=self.host)     # certificate of the host name
+
+
+class _PinnedHTTPHandler(urllib.request.HTTPHandler):
+    def http_open(self, req):
+        return self.do_open(_PinnedHTTPConnection, req)
+
+
+class _PinnedHTTPSHandler(urllib.request.HTTPSHandler):
+    def https_open(self, req):
+        return self.do_open(_PinnedHTTPSConnection, req, context=ssl.create_default_context())
+
+
+class _PinnedFTPHandler(urllib.request.FTPHandler):
+    def connect_ftp(self, user, passwd, host, port, dirs, timeout):
+        # urllib has already resolved host to the one address it connects to: check that address
+        try:
+            ip = ipaddress.ip_address(host)
+        except ValueError:
+            ip = ipaddress.ip_address(_public_addresses(host, port)[0][4][0].split("%")[0])
+        if not ALLOW_PRIVATE and _bad_ip(ip):
+            raise UnsafeURL(f"{host} is a private or reserved address; not downloaded.")
+        return super().connect_ftp(user, passwd, host, port, dirs, timeout)
 
 
 class _CheckedRedirect(urllib.request.HTTPRedirectHandler):
@@ -92,7 +157,8 @@ class _CheckedRedirect(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-_opener = urllib.request.build_opener(_CheckedRedirect)
+_opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _PinnedHTTPHandler, _PinnedHTTPSHandler,
+                                      _PinnedFTPHandler, _CheckedRedirect)
 
 
 def urlopen(url: str, headers: dict | None = None, timeout: float = 120):
