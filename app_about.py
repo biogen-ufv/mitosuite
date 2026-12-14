@@ -109,8 +109,12 @@ Bioinformatics and Genomics (BioGen), Universidade Federal de Viçosa.
 
 **The One RingMap {ringmap.__version__}** — the annotation engine of MitoSuite (miniprot for protein-coding genes,
 consensus of Infernal/ARWEN/homologous tRNAs, Infernal rRNAs, circular-genome aware).
-*Manuscript in preparation; until it is published, cite MitoSuite/The One RingMap by name, version and URL
-(https://biogen.crp.ufv.br/mitosuite/) and the programs below.*
+*Manuscript in preparation; until it is published, cite the software (The One RingMap included) as:*
+
+> Pasa R., Frehner Kavalco K., Garcia C., Menegídio F. B. (2026). *MitoSuite - A complete tool for mitogenome
+> analysis* (version {__version__}). Zenodo. https://doi.org/10.5281/zenodo.25167075
+
+*and the programs below. MitoSuite is free software under the MIT License.*
 
 Biopython {Bio.__version__} (Cock et al. 2009, Bioinformatics 25:1422–1423) is used throughout.
 """)

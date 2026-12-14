@@ -170,8 +170,14 @@ mitosuite/
 
 ## Citation
 
-Manuscript in preparation. Until publication, please cite **MitoSuite** and **The One RingMap** by name, version, and URL:
+Manuscript in preparation. Until publication, please cite the software through its Zenodo DOI (all versions: [10.5281/zenodo.25167075](https://doi.org/10.5281/zenodo.25167075); each release also has its own DOI on that page):
 
-> MitoSuite / The One RingMap (Laboratory of Bioinformatics and Genomics — BioGen, Universidade Federal de Viçosa). Available at: https://biogen.crp.ufv.br/mitosuite/
+> Pasa R., Frehner Kavalco K., Garcia C., Menegídio F. B. (2026). *MitoSuite - A complete tool for mitogenome analysis* (version 1.1.2). Zenodo. https://doi.org/10.5281/zenodo.25167075
+
+GitHub's **"Cite this repository"** button (from [`CITATION.cff`](CITATION.cff)) gives the same reference in APA and BibTeX. The annotation engine, **The One RingMap**, is part of MitoSuite and is cited with it.
+
+## License
+
+MitoSuite is released under the [MIT License](LICENSE). Bundled third-party programs (e.g. `trf/trf`, Tandem Repeats Finder) and reference data in `data/` (MITOMAP, ClinVar, PhyloTree) keep their own licenses and terms; please cite them as listed on the About page.
 
 MitoSuite also includes an interactive **About & Citation** page listing the exact detected versions and literature references for all bundled bioinformatics programs (`miniprot`, `Infernal`, `ARAGORN`, `tRNAscan-SE`, `BLAST+`, `MMseqs2`, `table2asn`, `MAFFT`, `MUSCLE`, `ViennaRNA`, `progressiveMauve`, `HMMER/Dfam`, `TRF`, `Biopython`) ready to copy into a Methods section.

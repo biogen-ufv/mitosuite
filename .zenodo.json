@@ -1,0 +1,16 @@
+{
+  "title": "MitoSuite - A complete tool for mitogenome analysis",
+  "upload_type": "software",
+  "description": "MitoSuite brings mitochondrial genome workflows together in a single web application: annotation (The One RingMap), visualization, comparative and population analyses, small RNA discovery (SmithHunter) and hidden ORF search (smAUG).",
+  "creators": [
+    {"name": "Pasa, Rubens", "affiliation": "Universidade Federal de Viçosa", "orcid": "0000-0002-3513-4071"},
+    {"name": "Frehner Kavalco, Karine", "affiliation": "Universidade Federal de Viçosa", "orcid": "0000-0002-4955-2792"},
+    {"name": "Garcia, Caroline", "affiliation": "Universidade Estadual do Sudoeste da Bahia", "orcid": "0000-0002-5639-0111"},
+    {"name": "Menegídio, Fabiano Bezerra", "affiliation": "Universidade de Mogi das Cruzes", "orcid": "0000-0002-4705-8352"}
+  ],
+  "license": "MIT",
+  "keywords": ["mitochondrial genome", "mitogenome", "genome annotation", "bioinformatics", "small RNA"],
+  "related_identifiers": [
+    {"identifier": "https://github.com/biogen-ufv/mitosuite", "relation": "isSupplementTo", "scheme": "url"}
+  ]
+}

@@ -329,3 +329,18 @@ def test_shared_genbank_reading_for_every_map_style():
     assert [app_viewer.get_feature_label_text(f) for f in fwd["DLOOP"]] == ["OL"]
     assert [app_viewer.get_feature_label_text(f) for f in rev["TRNA"]] == ["trnS2"]
     assert not any(rev[k] for k in ("COX", "ND", "DLOOP")) and not fwd["ND"]
+
+
+def test_citation_metadata_in_step():
+    """CITATION.cff and .zenodo.json list the same authors in the same order, and the CITATION version is the
+    app version."""
+    import json
+    import re
+
+    from common.version import __version__
+    cff = (ROOT / "CITATION.cff").read_text(encoding="utf-8")
+    zen = json.loads((ROOT / ".zenodo.json").read_text(encoding="utf-8"))
+    fam = re.findall(r"- family-names: (.+)", cff)
+    assert fam == [c["name"].split(",")[0] for c in zen["creators"]] and len(fam) == 4
+    assert re.search(r"^version: (.+)$", cff, re.M).group(1) == __version__
+    assert zen["license"] == "MIT" and "license: MIT" in cff and (ROOT / "LICENSE").read_text().startswith("MIT")
