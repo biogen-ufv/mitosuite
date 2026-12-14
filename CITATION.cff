@@ -7,18 +7,18 @@ authors:
     given-names: Rubens
     affiliation: Universidade Federal de Viçosa
     orcid: "https://orcid.org/0000-0002-3513-4071"
-  - family-names: Frehner Kavalco
-    given-names: Karine
-    affiliation: Universidade Federal de Viçosa
-    orcid: "https://orcid.org/0000-0002-4955-2792"
   - family-names: Garcia
     given-names: Caroline
     affiliation: Universidade Estadual do Sudoeste da Bahia
     orcid: "https://orcid.org/0000-0002-5639-0111"
-  - family-names: Menegídio
-    given-names: Fabiano Bezerra
+  - family-names: Menegidio
+    given-names: Fabiano
     affiliation: Universidade de Mogi das Cruzes
     orcid: "https://orcid.org/0000-0002-4705-8352"
+  - family-names: Frehner Kavalco
+    given-names: Karine
+    affiliation: Universidade Federal de Viçosa
+    orcid: "https://orcid.org/0000-0002-4955-2792"
 version: 1.1.2
 date-released: "2026-12-14"
 doi: 10.5281/zenodo.25167075

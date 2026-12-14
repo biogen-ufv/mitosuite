@@ -111,7 +111,7 @@ Bioinformatics and Genomics (BioGen), Universidade Federal de Viçosa.
 consensus of Infernal/ARWEN/homologous tRNAs, Infernal rRNAs, circular-genome aware).
 *Manuscript in preparation; until it is published, cite the software (The One RingMap included) as:*
 
-> Pasa R., Frehner Kavalco K., Garcia C., Menegídio F. B. (2026). *MitoSuite - A complete tool for mitogenome
+> Pasa R., Garcia C., Menegidio F., Frehner Kavalco K. (2026). *MitoSuite - A complete tool for mitogenome
 > analysis* (version {__version__}). Zenodo. https://doi.org/10.5281/zenodo.25167075
 
 *and the programs below. MitoSuite is free software under the MIT License.*

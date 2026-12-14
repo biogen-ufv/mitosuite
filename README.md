@@ -172,7 +172,7 @@ mitosuite/
 
 Manuscript in preparation. Until publication, please cite the software through its Zenodo DOI (all versions: [10.5281/zenodo.25167075](https://doi.org/10.5281/zenodo.25167075); each release also has its own DOI on that page):
 
-> Pasa R., Frehner Kavalco K., Garcia C., Menegídio F. B. (2026). *MitoSuite - A complete tool for mitogenome analysis* (version 1.1.2). Zenodo. https://doi.org/10.5281/zenodo.25167075
+> Pasa R., Garcia C., Menegidio F., Frehner Kavalco K. (2026). *MitoSuite - A complete tool for mitogenome analysis* (version 1.1.2). Zenodo. https://doi.org/10.5281/zenodo.25167075
 
 GitHub's **"Cite this repository"** button (from [`CITATION.cff`](CITATION.cff)) gives the same reference in APA and BibTeX. The annotation engine, **The One RingMap**, is part of MitoSuite and is cited with it.
 
