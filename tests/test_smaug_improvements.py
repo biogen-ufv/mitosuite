@@ -344,3 +344,56 @@ def test_citation_metadata_in_step():
     assert fam == [c["name"].split(",")[0] for c in zen["creators"]] and len(fam) == 4
     assert re.search(r"^version: (.+)$", cff, re.M).group(1) == __version__
     assert zen["license"] == "MIT" and "license: MIT" in cff and (ROOT / "LICENSE").read_text().startswith("MIT")
+
+
+def test_viewer_names_follow_mitosuite_convention():
+    """Every map style names genes like the rest of MitoSuite, whatever the record's convention:
+    HGNC TRNL1 = Leu(UUR) -> trnL2, RNR1 -> rrnS (human); "12S rRNA" -> rrnS (bird); D-loop -> CR."""
+    import app_viewer
+
+    names = {f.name for f in app_viewer.shared_reading(SAMPLE_GBK.read_text()).features}
+    assert {"trnL1", "trnL2", "trnS1", "trnS2", "rrnS", "rrnL", "COX1", "ND4L", "CR"} <= names
+    assert not names & {"TRNL1", "RNR1", "MT-TL1"}
+    bird = {f.name for f in app_viewer.shared_reading(
+        (ROOT / "tests" / "smoke" / "data" / "NC_024682.1.gb").read_text()).features}
+    assert {"rrnS", "rrnL", "CR", "COX1"} <= bird and "12S rRNA" not in bird
+
+
+def test_viewer_leu_ser_by_position():
+    """Leu/Ser tRNAs named by their codon family at their own locus (MITOS convention: trnL1 = CUN,
+    trnL2 = UUR, trnS1 = AGN, trnS2 = UCN), in the viewer flow (ARAGORN when the file has no anticodon)."""
+    import io
+    import shutil
+
+    from Bio import SeqIO
+
+    import app_viewer
+    from common.genes import infer_leu_ser_anticodons
+
+    def names(path):
+        rec = next(SeqIO.parse(str(path), "genbank"))
+        infer_leu_ser_anticodons(rec)
+        buf = io.StringIO()
+        SeqIO.write(rec, buf, "genbank")
+        return {f.start: f.name for f in app_viewer.shared_reading(buf.getvalue()).features
+                if f.feature_type == "tRNA"}
+
+    human = names(SAMPLE_GBK)        # HGNC TRNL1 (UUR) at 3230, TRNS1 (UCN) at 7446, TRNS2 (AGY), TRNL2 (CUN)
+    assert (human[3230], human[7446], human[12207], human[12266]) == ("trnL2", "trnS2", "trnS1", "trnL1")
+    if shutil.which("aragorn"):
+        bird = names(ROOT / "tests" / "smoke" / "data" / "NC_024682.1.gb")      # no anticodon in the file
+        assert (bird[2697], bird[6920], bird[11693], bird[11757]) == ("trnL2", "trnS2", "trnS1", "trnL1")
+
+
+def test_three_letter_trna_names():
+    """trnTrp / trnAsn / tRNA-Tyr name the amino acid by its one-letter code (W, N, Y), never by the first
+    letter of the three-letter code (the WANCY block must not read TAACT)."""
+    from common.genes import canonical, order_label
+    from smaug.parsers import _normalize_feature_name
+
+    wancy = ["trnTrp", "trnAla", "trnAsn", "trnCys", "trnTyr"]
+    assert [order_label(n, "trna") for n in wancy] == list("WANCY")
+    assert [canonical(n, "trna") for n in ("trnLeu(UUR)", "trnSer2", "trnfMet", "trnThr")] == \
+        ["trnL2", "trnS2", "trnM", "trnT"]
+    assert [_normalize_feature_name("tRNA", {"product": f"tRNA-{a}"}, 1)
+            for a in ("Trp", "Ala", "Asn", "Cys", "Tyr")] == ["trnW", "trnA", "trnN", "trnC", "trnY"]

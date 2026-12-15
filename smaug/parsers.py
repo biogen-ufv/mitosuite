@@ -94,6 +94,38 @@ def _is_domain_annotation(qualifiers: Dict[str, str]) -> bool:
     return "CDD:" in qualifiers.get("db_xref", "") or bool(re.search(r"Region:|\bsite\b", note))
 
 
+_AA1 = {"Ala": "A", "Arg": "R", "Asn": "N", "Asp": "D", "Cys": "C", "Gln": "Q", "Glu": "E", "Gly": "G",
+        "His": "H", "Ile": "I", "Leu": "L", "Lys": "K", "Met": "M", "Phe": "F", "Pro": "P", "Ser": "S",
+        "Thr": "T", "Trp": "W", "Tyr": "Y", "Val": "V"}
+
+
+_TRNA_PATTERNS = (
+    re.compile(r"^t-?rna[-_ ]?f?([a-z]{3})(?![a-z])(.*)$", re.I),          # tRNA-Trp, tRNA Trp, tRNATrp
+    re.compile(r"^trn[-_ ]?f?([a-z]{3})(?![a-z])(.*)$", re.I),             # trnTrp, trn-Leu(UUR)
+    re.compile(r"^f?([a-z]{3})[-_ ]t-?rna\b(.*)$", re.I),                  # Trp-tRNA
+    re.compile(r"^transfer[-_ ]rna[-_ ]f?([a-z]{3})(?![a-z])(.*)$", re.I),  # transfer RNA-Trp
+)
+
+
+def _trna_name(text: str) -> str:
+    """trn + one-letter code (trnW; MITOS / MitoSuite convention) from the common tRNA spellings, keeping a
+    Leu/Ser number (trnL2) or codon family (trnL(UUR)); "" when no amino acid is recognized. The first
+    letter of the three-letter code is not the amino acid (Trp -> W, Asn -> N, Tyr -> Y)."""
+    text = (text or "").strip()
+    for pat in _TRNA_PATTERNS:
+        m = pat.match(text)
+        if m and m.group(1).capitalize() in _AA1:
+            one, rest = _AA1[m.group(1).capitalize()], m.group(2).strip()
+            if one in "LS":
+                num = re.match(r"^[-_ ]?([12])\b", rest)
+                if num:
+                    return f"trn{one}{num.group(1)}"
+                fam = re.search(r"\((?:CUN|UUR|AGN|AGY|AGR|UCN|[ACGTU]{3})\)", rest, re.I)
+                return f"trn{one}{fam.group(0)}" if fam else f"trn{one}"
+            return f"trn{one}"
+    return ""
+
+
 def _normalize_feature_name(feat_type: str, qualifiers: Dict[str, str], idx: int) -> str:
     """Derive a clean, recognizable mitochondrial gene name."""
     gene = qualifiers.get("gene", "").strip()
@@ -113,6 +145,20 @@ def _normalize_feature_name(feat_type: str, qualifiers: Dict[str, str], idx: int
         if feat_type == "rep_origin":
             return "Ori"
 
+    if feat_type == "tRNA":
+        for text in (gene, product):
+            t = _trna_name(text)
+            if t:
+                return t
+        # one-letter gene names: trnW, trnW(uca), MITOS trnL1 (CUN); HGNC TRNW / MT-TL1 (TRNL1 = UUR,
+        # i.e. MITOS trnL2: HGNC numbers Leu and Ser the other way round)
+        m = re.match(r"^(trn|TRN|MT-?T)([A-Z])([12])?(\(.*\))?$", gene)
+        if m and m.group(2) in _AA1.values():
+            pre, one, num, ac = m.groups()
+            if num and one in "LS" and pre != "trn":
+                num = "2" if num == "1" else "1"
+            return f"trn{one}{num or ''}{ac or ''}"
+
     if gene:
         return gene
 
@@ -125,9 +171,6 @@ def _normalize_feature_name(feat_type: str, qualifiers: Dict[str, str], idx: int
         return product[:24]
 
     if feat_type == "tRNA" and product:
-        m = re.search(r"tRNA-([A-Za-z0-9]+)", product, re.IGNORECASE)
-        if m:
-            return f"trn{m.group(1)}"
         return product[:16]
 
     if product:

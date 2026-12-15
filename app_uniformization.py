@@ -8,6 +8,8 @@ from Bio.Seq import Seq
 from Bio.SeqFeature import CompoundLocation, FeatureLocation, SeqFeature
 from Bio.SeqRecord import SeqRecord
 
+from common.genes import infer_leu_ser_anticodons
+
 # -----------------------------------------------------------------------------
 # Constants & Reference Tables
 # -----------------------------------------------------------------------------
@@ -172,6 +174,11 @@ DEFAULT_GENE_MAP: Dict[str, str] = {
     "INTERGENIC REGION": "Spacer",
     "INTERGENIC SPACER": "Spacer",
     "INTERGENIC SPACER (MANUAL)": "Spacer",
+    # --- rRNAs (HGNC symbols) ---
+    "RNR1": "rrnS",
+    "RNR2": "rrnL",
+    "MT-RNR1": "rrnS",
+    "MT-RNR2": "rrnL",
     # --- tRNAs (SHORT SYMBOLS) ---
     "TRNA": "tRNA-Ala",
     "TRNC": "tRNA-Cys",
@@ -184,15 +191,11 @@ DEFAULT_GENE_MAP: Dict[str, str] = {
     "TRNH": "tRNA-His",
     "TRNI": "tRNA-Ile",
     "TRNK": "tRNA-Lys",
-    "TRNL1": "tRNA-Leu1",
-    "TRNL2": "tRNA-Leu2",
     "TRNM": "tRNA-Met",
     "TRNN": "tRNA-Asn",
     "TRNP": "tRNA-Pro",
     "TRNQ": "tRNA-Gln",
     "TRNR": "tRNA-Arg",
-    "TRNS1": "tRNA-Ser1",
-    "TRNS2": "tRNA-Ser2",
     "TRNT": "tRNA-Thr",
     "TRNV": "tRNA-Val",
     "TRNW": "tRNA-Trp",
@@ -328,7 +331,8 @@ def strip_blast_and_accession_noise(raw_name: str) -> str:
 
     # Strip leading GenBank/RefSeq/UniProt accessions (e.g., YP_097184.1, NP_123456.1, gi|...|ref|...|)
     cleaned = re.sub(
-        r"^(?:gi\|\d+\|)?(?:ref\|)?[A-Z]{1,4}_?\d+(?:\.\d+)?\|?\s*",
+        # accessions have 5+ digits (YP_097184.1, AB123456.1): gene symbols (ND1, COX1, ND4L, TRNL1) stay
+        r"^(?:gi\|\d+\|)?(?:(?:ref|gb|emb|dbj|sp|tr)\|)?(?:[A-Z]{1,3}_\d{5,}|[A-Z]{1,2}\d{5,8})(?:\.\d+)?\|?(?:\s+|$)",
         "",
         cleaned,
         flags=re.IGNORECASE,
@@ -462,6 +466,32 @@ def find_sibling_trna_annotations(
     return sibling_descriptions, resolved_isoforms
 
 
+LEU_SER_STANDARD = {"trnL1": "tRNA-Leu1", "trnL2": "tRNA-Leu2", "trnS1": "tRNA-Ser1", "trnS2": "tRNA-Ser2"}
+
+
+def leu_ser_name(name: str, qualifiers: Optional[Dict] = None) -> Optional[Tuple[str, bool]]:
+    """(standard name, ambiguous) of a Leu/Ser tRNA, or None if the name is not Leu/Ser. Ambiguous
+    (subtype unknown) gives ("tRNA-Leu" / "tRNA-Ser", True): it is never guessed from a number alone."""
+    from types import SimpleNamespace
+
+    from common.genes import feature_name
+
+    q = {k: list(v) if isinstance(v, (list, tuple)) else [v] for k, v in (qualifiers or {}).items()}
+    names = [name] + [v for k in ("gene", "product", "standard_name") for v in q.get(k, []) if v != name]
+    q["gene"] = names
+    q.pop("product", None)
+    q.pop("standard_name", None)
+    try:
+        c = feature_name(SimpleNamespace(type="tRNA", qualifiers=q))
+    except Exception:
+        return None
+    if c in LEU_SER_STANDARD:
+        return LEU_SER_STANDARD[c], False
+    if c in ("trnL", "trnS"):
+        return ("tRNA-Leu" if c == "trnL" else "tRNA-Ser"), True
+    return None
+
+
 def parse_trna_auto_suggestion(
     name: str, qualifiers: Optional[Dict] = None
 ) -> Tuple[Optional[str], bool]:
@@ -476,39 +506,13 @@ def parse_trna_auto_suggestion(
                 cleaned_qual = strip_blast_and_accession_noise(str(qualifiers[k][0])).upper()
                 full_text += " " + cleaned_qual
 
-    # --- 1. LEUCINE DETECTION ---
-    if re.search(
-        r"(?:\bTRNA?-?L(?:EU)?[12]?\b|\bTRNL[12]?\b|TRANSFER RNA[- ]LEUCINE|TRANSFER RNA[- ]LEU\b)",
-        full_text,
-    ):
-        if any(
-            pat in full_text
-            for pat in ("LEU2", "LEU-2", "TRNL2", "L2", "CUN", "UAG", "TAG", "NAG")
-        ):
-            return "tRNA-Leu2", False
-        if any(
-            pat in full_text
-            for pat in ("LEU1", "LEU-1", "TRNL1", "L1", "UUR", "UAA", "TAA", "CUG")
-        ):
-            return "tRNA-Leu1", False
-        return ("tRNA-Leu2" if "2" in full_text else "tRNA-Leu1"), True
-
-    # --- 2. SERINE DETECTION ---
-    if re.search(
-        r"(?:\bTRNA?-?S(?:ER)?[12]?\b|\bTRNS[12]?\b|TRANSFER RNA[- ]SERINE|TRANSFER RNA[- ]SER\b)",
-        full_text,
-    ):
-        if any(
-            pat in full_text
-            for pat in ("SER2", "SER-2", "TRNS2", "S2", "UCN", "UGA", "TGA", "AGA", "GGA")
-        ):
-            return "tRNA-Ser2", False
-        if any(
-            pat in full_text
-            for pat in ("SER1", "SER-1", "TRNS1", "S1", "AGY", "GCU", "GCT", "UCA")
-        ):
-            return "tRNA-Ser1", False
-        return ("tRNA-Ser2" if "2" in full_text else "tRNA-Ser1"), True
+    # --- 1-2. LEUCINE / SERINE: MitoSuite convention (MITOS), by the codon family read ---
+    #   tRNA-Leu1 = CUN, tRNA-Leu2 = UUR, tRNA-Ser1 = AGN/AGY, tRNA-Ser2 = UCN
+    # decided by common.genes (anticodon, codon_recognized, notes, ARAGORN /inferred_anticodon, and the
+    # HGNC names, which number them the other way round: TRNL1 = UUR, TRNS1 = UCN).
+    ls = leu_ser_name(name, qualifiers)
+    if ls:
+        return ls
 
     # --- 3. OTHER tRNAs ---
     match_paren = re.search(r"TRN-?([A-Z]{1,4})\d?\s*\([A-Z0-9]+\)", full_text)
@@ -763,7 +767,9 @@ def shift_location(
             s - cut_site + seq_len, seq_len, strand=strand
         )
         part2 = FeatureLocation(0, e - cut_site, strand=strand)
-        return [part2, part1]
+        # biological (5'->3') order: on the + strand the piece at the end of the new sequence comes
+        # first; on the - strand the gene starts at its highest coordinate, now at the beginning
+        return [part2, part1] if strand == -1 else [part1, part2]
 
 
 def rotate_record(record: SeqRecord, cut_site: int) -> SeqRecord:
@@ -986,6 +992,7 @@ def apply_substitutions(
             orig_qualifiers = {
                 k: list(v) for k, v in feature.qualifiers.items()
             }
+            feature.qualifiers.pop("inferred_anticodon", None)   # internal (ARAGORN), not an INSDC qualifier
 
             for qual in ("gene", "product", "standard_name"):
                 if qual in feature.qualifiers and feature.qualifiers[qual]:
@@ -1001,10 +1008,10 @@ def apply_substitutions(
                     elif clean_key in final_map:
                         new_val = final_map[clean_key]
                     else:
-                        inferred_val, _ = infer_canonical_name(
+                        inferred_val, ambiguous = infer_canonical_name(
                             orig, orig_qualifiers, final_map
                         )
-                        new_val = inferred_val if inferred_val else orig
+                        new_val = inferred_val if inferred_val and not ambiguous else orig
 
                     if new_val != orig:
                         feature.qualifiers[qual] = [new_val]
@@ -1028,6 +1035,17 @@ def apply_substitutions(
 # -----------------------------------------------------------------------------
 # Streamlit Interface
 # -----------------------------------------------------------------------------
+def record_genetic_code(record: SeqRecord, default: int = 2) -> int:
+    """NCBI genetic code of a record, from its CDS /transl_table (vertebrate mitochondrial if absent)."""
+    for f in record.features:
+        if f.type == "CDS" and f.qualifiers.get("transl_table"):
+            try:
+                return int(f.qualifiers["transl_table"][0])
+            except ValueError:
+                pass
+    return default
+
+
 def render_uniformization_page() -> None:
     """Main execution page for the Streamlit UI."""
     st.title("🧬 Interactive Mitochondrial Genome Standardizer")
@@ -1052,6 +1070,11 @@ def render_uniformization_page() -> None:
             sanitized_content = sanitize_genbank_text(raw_content)
             input_handle = io.StringIO(sanitized_content)
             records = list(SeqIO.parse(input_handle, "genbank"))
+        for rec in records:
+            try:
+                infer_leu_ser_anticodons(rec, record_genetic_code(rec))   # trnL1/L2, trnS1/S2 by anticodon
+            except Exception:
+                pass
 
         anchor_option = st.checkbox(
             "⚓ Anchor sequences to tRNA-Phe (reorient genome start to tRNA-Phe)",

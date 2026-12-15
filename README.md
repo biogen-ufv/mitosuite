@@ -47,7 +47,7 @@ MitoSuite brings mitochondrial genome workflows together into a single Streamlit
 - **Variants & Haplogroups**
   - *MitoSNP Analysis*: mitochondrial SNP calling, transition/transversion summaries, and classification.
   - *MitoMap Mutation Comparison*: cross-reference variants against curated MitoMap, ClinVar, and ClinGen tables.
-  - *Geographic Origin*: phylogeographic haplogroup mapping based on Phylotree reference data.
+  - *Geographic Origin*: haplogroup classification with HaploGrep 3 on PhyloTree Build 17 (whole-path scoring with a quality value), and the regional frequency of the assigned lineage.
 
 ### Data Curation & Utility Tools
 - **MitoFilter Quality** — filter datasets by sequence length and ambiguous base (`N`) thresholds.
@@ -90,6 +90,10 @@ Small curated tables (MitoMap, ClinVar, ClinGen, Phylotree haplogroup geography,
 
   # Optional: build a curated DB from the latest NCBI RefSeq mitochondrion release
   bash scripts/ringmap/build_refseq_db.sh data/ringmap/db data/ringmap/db/refseq89m
+  ```
+- **HaploGrep 3 + PhyloTree 17** (required for *Geographic Origin*, i.e. haplogroup classification; MIT, ~70 MB):
+  ```bash
+  bash scripts/haplogrep/get_haplogrep3.sh data/haplogrep3
   ```
 - **Dfam** (optional, required for *Dfam Search*): place Dfam HMM files under `dfam/`.
 - **RepBase** (optional, required for *RepBase Search*): place RepBase files under `data/RepBase31.07.fasta/` and `data/RepBase31.07.embl/`.

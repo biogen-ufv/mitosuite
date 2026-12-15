@@ -134,6 +134,8 @@ def rotate(seq: str, feats: list[Feature], offset: int) -> tuple[str, list[Featu
         f.start = (f.start - offset) % L
         if f.anticodon_pos is not None:
             f.anticodon_pos = (f.anticodon_pos - offset) % L
+        if f.evidence.get("skip"):                 # frameshift positions are genome coordinates too
+            f.evidence["skip"] = [((p - offset) % L, n) for p, n in f.evidence["skip"]]
     return seq[offset:] + seq[:offset], feats
 
 
@@ -144,6 +146,8 @@ def reverse_complement(seq: str, feats: list[Feature]) -> tuple[str, list[Featur
         f.strand *= -1
         if f.anticodon_pos is not None:
             f.anticodon_pos = (L - 1 - f.anticodon_pos) % L
+        if f.evidence.get("skip"):                 # skipped run p..p+n-1 -> L-p-n..L-p-1
+            f.evidence["skip"] = [((L - p - n) % L, n) for p, n in f.evidence["skip"]]
     return rc(seq), feats
 
 

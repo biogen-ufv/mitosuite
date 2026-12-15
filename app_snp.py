@@ -1,4 +1,3 @@
-import io
 import re
 import subprocess
 import tempfile
@@ -12,7 +11,6 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 from Bio import SeqIO
-from Bio.Align import PairwiseAligner
 
 from common.files import safe_filename, session_dir, unique_safe_names
 from common.plots import PREVIEW_DPI, PUBLICATION_DPI, fig_to_bytes, show_matplotlib
@@ -22,6 +20,15 @@ ROOT = Path(__file__).resolve().parent
 DATA_DIR = ROOT / "data"
 BUILTIN_HUMAN_GB = DATA_DIR / "homo_sapiens-mitNC_012920.gb"
 NORMALIZED_DB = DATA_DIR / "normalized" / "merged_all.csv"
+# variant databases shipped with MitoSuite (column "mutation", e.g. m.3243A>G, rCRS numbering)
+VARIANT_DB_FILES = {
+    "MITOMAP RNA": DATA_DIR / "MutationsRNA_normalized_v3.csv",
+    "MITOMAP confirmed": DATA_DIR / "ConfirmedMutations_Foswiki.csv",
+    "MITOMAP somatic": DATA_DIR / "MutationsSomatic_normalized.csv",
+    "ClinVar": DATA_DIR / "clinvar_mtDNA.csv",
+    "ClinGen": DATA_DIR / "ClinGenApproved.csv",
+}
+ACGT = set("ACGT")
 
 # tRNA gene to amino acid one-letter code mapping
 TRNA_AA_CODE = {
@@ -69,9 +76,24 @@ def load_reference(
 
 
 @st.cache_data(show_spinner="Loading annotation database...")
-def load_annotation_db(db_path_str: str) -> pd.DataFrame:
-    """Loads and caches normalized variant annotation database."""
-    return pd.read_csv(db_path_str, dtype=str, on_bad_lines="skip")
+def load_annotation_db(db_path_str: str = "") -> pd.DataFrame:
+    """Variant annotations keyed by "mutation" (m.3243A>G): a merged table when given, else the MITOMAP /
+    ClinVar / ClinGen tables shipped in data/, one column group per source."""
+    if db_path_str and Path(db_path_str).exists():
+        return pd.read_csv(db_path_str, dtype=str, on_bad_lines="skip")
+    merged = None
+    for name, path in VARIANT_DB_FILES.items():
+        if not path.exists():
+            continue
+        df = pd.read_csv(path, dtype=str, on_bad_lines="skip")
+        if "mutation" not in df.columns:
+            continue
+        df = df.dropna(subset=["mutation"])
+        info = [c for c in df.columns if c != "mutation"]
+        df = (df.groupby("mutation")[info].agg(lambda v: " | ".join(sorted({x for x in v.dropna() if x})))
+              .add_prefix(f"{name}: ").reset_index())
+        merged = df if merged is None else merged.merge(df, on="mutation", how="outer")
+    return merged if merged is not None else pd.DataFrame(columns=["mutation"])
 
 
 def is_minimap2_available() -> bool:
@@ -89,18 +111,37 @@ def is_minimap2_available() -> bool:
 
 
 def run_minimap2_align(
-    ref_fasta: Path, query_fasta: Path, out_sam: Path
+    ref_fasta: Path, query_fasta: Path, out_sam: Path, errors: list | None = None
 ) -> bool:
-    """Executes minimap2 alignment and writes output to SAM file."""
-    cmd = ["minimap2", "-a", str(ref_fasta), str(query_fasta)]
+    """Executes minimap2 alignment and writes output to SAM file. minimap2 is required: the variants come
+    only from its alignments (a plain pairwise alignment of whole mitogenomes misplaces indels and calls
+    false SNPs around them). On failure, the reason is appended to `errors`."""
+    # asm20: assembled sequences against a reference, up to ~20% divergence (mtDNA of other individuals or
+    # close species); the default preset is for long noisy reads
+    cmd = ["minimap2", "-a", "-x", "asm20", str(ref_fasta), str(query_fasta)]
     try:
         with open(out_sam, "wb") as fh:
-            proc = subprocess.run(
-                cmd, stdout=fh, stderr=subprocess.PIPE, check=True
-            )
-        return proc.returncode == 0
-    except Exception:
+            proc = subprocess.run(cmd, stdout=fh, stderr=subprocess.PIPE, timeout=600)
+    except Exception as exc:
+        if errors is not None:
+            errors.append(str(exc))
         return False
+    if proc.returncode != 0 and errors is not None:
+        errors.append(proc.stderr.decode("utf-8", "replace").strip()[-500:])
+    return proc.returncode == 0
+
+
+def sam_mapped_queries(sam_path: Path) -> set:
+    """Names of the queries with a primary or supplementary alignment in a SAM file."""
+    names = set()
+    with open(sam_path, "r", encoding="utf-8", errors="ignore") as fh:
+        for line in fh:
+            if line.startswith("@"):
+                continue
+            f = line.split("\t", 2)
+            if len(f) > 1 and f[1].isdigit() and not int(f[1]) & 0x104:
+                names.add(f[0])
+    return names
 
 
 def parse_sam_for_variants(sam_path: Path, ref_seq: str) -> List[Dict]:
@@ -129,9 +170,12 @@ def parse_sam_for_variants(sam_path: Path, ref_seq: str) -> List[Dict]:
             ) = fields[:11]
             flag = int(flag_str)
 
-            # Skip unmapped reads
-            if (flag & 4) != 0:
+            # Skip unmapped reads and secondary alignments (the same query part again). Supplementary
+            # alignments stay: a sample whose sequence starts elsewhere on the circle maps in two pieces;
+            # variants seen twice in the overlap are removed later (drop_duplicates).
+            if (flag & 4) or (flag & 256):
                 continue
+            seq = seq.upper()
 
             try:
                 ref_pos = int(pos_str) - 1
@@ -152,7 +196,8 @@ def parse_sam_for_variants(sam_path: Path, ref_seq: str) -> List[Dict]:
                             break
                         rbase = ref_seq[ref_pos + i]
                         qbase = seq[seq_pos + i]
-                        if rbase != qbase:
+                        # N / IUPAC on either side is missing data, not a variant (rCRS has N at 3107)
+                        if rbase != qbase and rbase in ACGT and qbase in ACGT:
                             variants.append(
                                 {
                                     "position": ref_pos + i + 1,
@@ -188,63 +233,10 @@ def parse_sam_for_variants(sam_path: Path, ref_seq: str) -> List[Dict]:
                         }
                     )
                     ref_pos += length
-                elif op in ("S", "H"):
+                elif op == "S":                  # soft-clipped bases are in SEQ, hard-clipped ones are not
                     seq_pos += length
                 elif op in ("N", "P"):
                     ref_pos += length
-    return variants
-
-
-def pairwise_extract_variants_aligner(
-    ref_seq: str, query_seq: str, seq_id: str
-) -> List[Dict]:
-    """Fallback pairwise alignment variant caller using Bio.Align.PairwiseAligner."""
-    variants = []
-    aligner = PairwiseAligner()
-    aligner.mode = "global"
-    alignments = aligner.align(ref_seq, query_seq)
-    if not alignments:
-        return variants
-
-    aln = alignments[0]
-    ref_aln = aln.sequences[0]
-    query_aln = aln.sequences[1]
-
-    ref_pos = 0
-    for r, q in zip(ref_aln, query_aln):
-        if r != "-":
-            ref_pos += 1
-        if r != q:
-            if r == "-":
-                variants.append(
-                    {
-                        "position": max(1, ref_pos),
-                        "ref": "-",
-                        "alt": q,
-                        "type": "INS",
-                        "seq_id": seq_id,
-                    }
-                )
-            elif q == "-":
-                variants.append(
-                    {
-                        "position": ref_pos,
-                        "ref": r,
-                        "alt": "-",
-                        "type": "DEL",
-                        "seq_id": seq_id,
-                    }
-                )
-            else:
-                variants.append(
-                    {
-                        "position": ref_pos,
-                        "ref": r,
-                        "alt": q,
-                        "type": "SNP",
-                        "seq_id": seq_id,
-                    }
-                )
     return variants
 
 
@@ -257,33 +249,33 @@ def format_mutation_string(row: pd.Series) -> str:
         if ref != "-" and alt != "-":
             return f"m.{pos}{ref}>{alt}"
         elif alt in ("-", ""):
-            return f"m.{pos}del{ref}"
+            return f"m.{pos}del{ref}" if len(ref) == 1 else f"m.{pos}_{pos + len(ref) - 1}del{ref}"
         elif ref in ("-", ""):
-            return f"m.{pos}ins{alt}"
+            return f"m.{pos}_{pos + 1}ins{alt}"          # HGVS: between the two flanking positions
         else:
             return f"m.{pos}"
     except Exception:
         return ""
 
 
-def classify_feature_with_name(genbank_record, pos: int) -> str:
-    """Classifies genomic region for a given position using GenBank annotations."""
-    ref_len = len(genbank_record.seq)
+def classify_feature_with_name(genbank_record, pos: int, human_rcrs: bool = False) -> str:
+    """Region of a 1-based position from the reference's own annotation (genes across the origin
+    included); the control region from a D-loop feature, or 16024-576 only for the rCRS."""
+    region = None
     for feature in genbank_record.features:
-        start = int(feature.location.start) + 1
-        end = int(feature.location.end)
-        if end < start:
-            in_feat = (start <= pos <= ref_len) or (1 <= pos <= end)
-        else:
-            in_feat = start <= pos <= end
-
-        if in_feat and feature.type in ("rRNA", "tRNA", "CDS"):
+        if feature.location is None or (pos - 1) not in feature.location:
+            continue
+        if feature.type in ("rRNA", "tRNA", "CDS"):
             name = feature.qualifiers.get(
                 "gene", feature.qualifiers.get("product", [feature.type])
             )[0]
             return f"{feature.type}:{name}"
-
-    if pos >= 16024 or pos <= 576:
+        text = " ".join(str(v) for k in ("note", "product", "gene") for v in feature.qualifiers.get(k, []))
+        if feature.type == "D-loop" or re.search(r"control region|d-loop", text, re.I):
+            region = "D-loop"
+    if region:
+        return region
+    if human_rcrs and (pos >= 16024 or pos <= 576):
         return "D-loop"
     return "intergenic"
 
@@ -512,10 +504,10 @@ def main():
 
     # Built-in Annotation DB loading
     variant_db = None
-    if analysis_mode == "human" and NORMALIZED_DB.exists():
-        if st.checkbox("Load built-in annotation DB (MITOMAP/ClinVar/HmtVar)"):
+    if analysis_mode == "human":
+        if st.checkbox("Annotate with the built-in databases (MITOMAP, ClinVar, ClinGen; rCRS numbering)"):
             try:
-                variant_db = load_annotation_db(str(NORMALIZED_DB))
+                variant_db = load_annotation_db(str(NORMALIZED_DB) if NORMALIZED_DB.exists() else "")
                 st.success(
                     f"Loaded annotation DB with {len(variant_db)} record variants."
                 )
@@ -541,10 +533,12 @@ def main():
 
     # Alignment and Variant Calling
     st.header("⚡ Alignment & Variant Calling")
-    use_minimap2 = is_minimap2_available()
-    st.info(
-        f"Alignment Engine: **{'minimap2' if use_minimap2 else 'PairwiseAligner (Fallback)'}**"
-    )
+    if not is_minimap2_available():
+        st.error("minimap2 is not installed on this server: variants are called only from minimap2 "
+                 "alignments, so no analysis was run.")
+        st.stop()
+    st.info("Alignment engine: **minimap2** (`-x asm20`).")
+    failed, unaligned = [], []
 
     all_variants = []
     with tempfile.TemporaryDirectory(prefix="mitosnp_run_") as tmp_dir:
@@ -564,26 +558,20 @@ def main():
             with open(sample_path, "wb") as fh:
                 fh.write(uf.getbuffer())
 
-            if use_minimap2:
-                out_sam = tmp_dir_path / f"{fname}.sam"
-                if run_minimap2_align(ref_fa_path, sample_path, out_sam):
-                    vlist = parse_sam_for_variants(out_sam, ref_seq)
-                    all_variants.extend(vlist)
-                else:
-                    st.warning(
-                        f"minimap2 alignment failed for `{uf.name}`. Executing fallback caller..."
-                    )
-                    for rec in SeqIO.parse(str(sample_path), "fasta"):
-                        vlist = pairwise_extract_variants_aligner(
-                            ref_seq, str(rec.seq).upper(), rec.id
-                        )
-                        all_variants.extend(vlist)
-            else:
-                for rec in SeqIO.parse(str(sample_path), "fasta"):
-                    vlist = pairwise_extract_variants_aligner(
-                        ref_seq, str(rec.seq).upper(), rec.id
-                    )
-                    all_variants.extend(vlist)
+            out_sam = tmp_dir_path / f"{fname}.sam"
+            errs: list = []
+            if not run_minimap2_align(ref_fa_path, sample_path, out_sam, errs):
+                failed.append(f"`{uf.name}`" + (f": {errs[0]}" if errs and errs[0] else ""))
+                continue
+            names = {r.id for r in SeqIO.parse(str(sample_path), "fasta")}
+            unaligned += sorted(names - sam_mapped_queries(out_sam))
+            all_variants.extend(parse_sam_for_variants(out_sam, ref_seq))
+
+    if failed:
+        st.error("minimap2 failed for " + "; ".join(failed) + ". These samples were left out.")
+    if unaligned:
+        st.warning(f"{len(unaligned)} sequence(s) did not align to the reference and have no calls: "
+                   + ", ".join(unaligned[:20]) + (" …" if len(unaligned) > 20 else ""))
 
     # Process and format called variants
     if not all_variants:
@@ -612,7 +600,7 @@ def main():
         )
         if genbank_record is not None:
             variants_df["feature"] = variants_df["position"].apply(
-                lambda pos: classify_feature_with_name(genbank_record, pos)
+                lambda pos: classify_feature_with_name(genbank_record, pos, analysis_mode == "human")
             )
         else:
             variants_df["feature"] = "N/A"
@@ -622,12 +610,13 @@ def main():
 
     # Database cross-annotation
     if variant_db is not None and not variants_df.empty:
-        annotated = variants_df.merge(
-            variant_db,
-            how="left",
-            left_on=["position", "ref", "alt"],
-            right_on=["position", "ref", "alt"],
-        )
+        if "mutation" in variant_db.columns:
+            annotated = variants_df.merge(variant_db, how="left", on="mutation")
+        else:
+            annotated = variants_df.merge(variant_db, how="left", on=["position", "ref", "alt"])
+        info_cols = [c for c in annotated.columns if c not in variants_df.columns]
+        n_hit = int(annotated[info_cols].notna().any(axis=1).sum()) if info_cols else 0
+        st.caption(f"{n_hit} of {len(variants_df)} variant(s) found in the databases.")
         st.subheader("📌 Annotated Variants (Cross-referenced with DB)")
         st.dataframe(annotated.head(200), use_container_width=True)
     else:

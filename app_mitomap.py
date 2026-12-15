@@ -61,9 +61,10 @@ def main():
             st.warning(f"File {name} does not have 'mutation' column; skipping.")
             continue
 
-        merged = variants_df.merge(anno_df, how='left', left_on='mutation', right_on='mutation')
+        merged = variants_df.merge(anno_df, how='left', on='mutation', indicator=True)
+        n_found = int((merged.pop('_merge') == 'both').sum())     # rows annotated by this database
 
-        st.write(f"Found {merged['mutation'].notna().sum()} matches in {name}")
+        st.write(f"Found {n_found} of {len(variants_df)} variant(s) in {name}")
         st.dataframe(merged.head(200))
 
         csv_bytes = merged.to_csv(index=False).encode('utf-8')

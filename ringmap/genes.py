@@ -131,6 +131,21 @@ def normalize(name: str, anticodon: str | None = None, codon_recognized: str | N
             return f"trn{letter}{num.group(1)}" if num else f"trn{letter}"
         return f"trn{letter}"
 
+    # three-letter amino acid after trn, or around "tRNA": trnTrp, trn-Leu(UUR), trnSer2, MT-TTrp,
+    # trnfMet, Trp-tRNA, transfer RNA-Trp
+    m = (re.match(r"^(?:TRN|MT-?T)[-_ ]?F?([A-Z]{3})(?=[\W\d_]|$)", u)
+         or re.match(r"^F?([A-Z]{3})[-_ ]T-?RNA\b", u)
+         or re.match(r"^TRANSFER[-_ ]RNA[-_ ]F?([A-Z]{3})(?=[\W\d_]|$)", u))
+    if m and m.group(1) in AA1:
+        letter = AA1[m.group(1)]
+        if letter in "LS":
+            fam = re.search(r"(CUN|UUR|AGN|AGY|AGR|UCN)", u.replace("T", "U"))
+            if fam:
+                return FAMILY_TO_TRNA[fam.group(1)]
+            num = re.search(r"([12])\W*$", u)
+            return f"trn{letter}{num.group(1)}" if num else f"trn{letter}"
+        return f"trn{letter}"
+
     m = re.match(r"^(?:TRN|MT-T)([A-Z])(\d)?(?=\W|$|\()", u)
     if m:
         letter, num = m.groups()

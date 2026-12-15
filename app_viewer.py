@@ -208,6 +208,29 @@ def _unnamed(feat) -> bool:
     return bool(re.fullmatch(rf"{re.escape(feat.feature_type)}_\d+", feat.name or ""))
 
 
+def shared_reading(gb_text: str):
+    """The GenBank reading of every map style (smaug.parsers), with MitoSuite's canonical gene names
+    (common.genes.feature_name: COX1, ND4L, rrnS/rrnL, trnL1/trnL2 and trnS1/trnS2 by the codon family read,
+    CR), so a gene has the same name whatever the record's convention (HGNC TRNL1/RNR1, "12S rRNA",
+    "tRNA-Leu (UUR)") and in every module (Gene Order, Basic Stats)."""
+    from types import SimpleNamespace
+
+    from common.genes import LEU_SER
+    from ringmap.genes import ALL_GENES
+
+    genome = load_genomes_from_text(gb_text, filename="record.gb")[0]
+    for feat in genome.features:
+        shim = SimpleNamespace(type=feat.feature_type,
+                               qualifiers={k: [v] for k, v in (feat.qualifiers or {}).items()})
+        try:
+            name = feature_name(shim)
+        except Exception:
+            continue
+        if name in ALL_GENES or name in LEU_SER or name == "CR":
+            feat.name = name
+    return genome
+
+
 def groups_from_record(genome, strand: int) -> dict:
     """Gene groups of one strand from the shared GenBank reading (smaug.parsers, as the Dual-ring style):
     the same features, names and gene classes in every map style. A feature across the origin
@@ -485,7 +508,6 @@ def _render_smaug_map(idx: int, species_name: str, gb_text: str | None, so: dict
     import streamlit.components.v1 as components
 
     from smaug.models import AnalysisConfig, AnalysisResult
-    from smaug.parsers import load_genomes_from_text
     from smaug.visualizer import png_backend_available, render_circular_svg, svg_to_png_bytes, svg_viewer_html
 
     if not gb_text:
@@ -500,7 +522,7 @@ def _render_smaug_map(idx: int, species_name: str, gb_text: str | None, so: dict
     skey = (hashlib.sha256(gb_text.encode("utf-8", errors="replace")).hexdigest(), so["show_gc"], so["show_trna"],
             tuple(sorted(so["radii"].items())), so["gc_reference"], tuple(sorted(colors.items())), show_legend)
     if skey not in cache:
-        rec = load_genomes_from_text(gb_text, filename="record.gb")[0]
+        rec = shared_reading(gb_text)
         layout = AnalysisResult(genome=rec, config=AnalysisConfig(genetic_code=rec.genetic_code))
         cache[skey] = render_circular_svg(layout, show_orfs=False, show_title=False, height=820,
                                           width=1220 if show_legend else 880, show_legend=show_legend,
@@ -687,7 +709,7 @@ def render_genome_viewer():
                         parsed_objects.append((species_display_name, gbk_obj))
                         gb_texts.append(gb_buf.getvalue())
                         try:
-                            shared_recs.append(load_genomes_from_text(gb_buf.getvalue(), filename="record.gb")[0])
+                            shared_recs.append(shared_reading(gb_buf.getvalue()))
                         except Exception:
                             shared_recs.append(None)    # the pyCirclize reading is used for this record
                 except Exception as e:
