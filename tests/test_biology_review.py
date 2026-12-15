@@ -244,3 +244,47 @@ def test_uniformization_does_not_guess_leu_ser():
     assert U.infer_canonical_name("tRNA-Leu", {"anticodon": ["(pos:1..3,aa:Leu,seq:tag)"]})[0] == "tRNA-Leu1"
     assert U.infer_canonical_name("tRNA-Ser", {"codon_recognized": ["UCN"]})[0] == "tRNA-Ser2"
     assert U.infer_canonical_name("RNR1", {})[0] == "rrnS"
+
+
+def test_uniformization_reads_anticodon_in_name():
+    """tRNA-Phe(gaa) is Phe: the old rule stripped punctuation and took the first letter (Pro), turning the
+    WANCY block into Thr-Ala-Ala-Cys-Thr."""
+    import app_uniformization as U
+
+    ac = {"Phe": "gaa", "Trp": "tca", "Ala": "tgc", "Asn": "gtt", "Cys": "gca", "Tyr": "gta", "Gln": "ttg",
+          "Asp": "gtc", "Arg": "tcg", "Glu": "ttc", "Gly": "tcc", "Thr": "tgt", "Pro": "tgg"}
+    for aa, a in ac.items():
+        for form in (f"tRNA-{aa}({a})", f"tRNA-{aa} ({a})", f"tRNA-{aa}-{a.upper()}"):
+            assert U.infer_canonical_name(form, {})[0] == f"tRNA-{aa}", form
+
+
+@pytest.mark.skipif(not __import__("shutil").which("aragorn"), reason="ARAGORN not installed")
+def test_trna_identity_from_sequence_fixes_corrupted_names():
+    """A file whose tRNAs were renamed by the first letter of the three-letter code (Trp -> Thr, Asn -> Ala)
+    is detected and shown with the identity read from the sequence; a correct file gives no warning."""
+    import copy
+    import io
+
+    import app_viewer
+    from common.genes import apply_trna_identity, infer_leu_ser_anticodons, trna_identity_check
+
+    rec = next(SeqIO.parse(str(ROOT / "tests" / "smoke" / "data" / "NC_024682.1.gb"), "genbank"))
+    assert trna_identity_check(rec, 2) == []                          # correct file: nothing to say
+    first = {"Phe": "Pro", "Gln": "Gly", "Trp": "Thr", "Asn": "Ala", "Tyr": "Thr", "Asp": "Ala", "Arg": "Ala",
+             "Glu": "Gly"}
+    bad = copy.deepcopy(rec)
+    for f in bad.features:
+        if f.type == "tRNA":
+            aa = f.qualifiers["product"][0][5:8]
+            f.qualifiers["product"] = [f"tRNA-{first.get(aa, aa)}"]
+            f.qualifiers.pop("anticodon", None)
+    wrong = trna_identity_check(bad, 2)
+    assert {(w["name"], w["read"]) for w in wrong} >= {("trnP", "trnF"), ("trnT", "trnW"), ("trnA", "trnN"),
+                                                          ("trnT", "trnY"), ("trnG", "trnQ")}
+    for w in wrong:
+        apply_trna_identity(w)
+    infer_leu_ser_anticodons(bad, 2)
+    buf = io.StringIO()
+    SeqIO.write(bad, buf, "genbank")
+    names = [f.name for f in app_viewer.shared_reading(buf.getvalue()).features if f.feature_type == "tRNA"]
+    assert names[6:11] == ["trnW", "trnA", "trnN", "trnC", "trnY"]

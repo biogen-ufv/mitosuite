@@ -158,13 +158,36 @@ def leu_ser_subtype(feature, base: str) -> str | None:
     return None
 
 
+def _aragorn_reads(seqs: list[str], gcode: int) -> dict[int, tuple[str, str]]:
+    """ARAGORN (-mt) on each sequence: index -> (amino acid 3-letter, anticodon 5'->3' lower case) of the
+    first tRNA it finds. {} when ARAGORN is missing or fails."""
+    exe = shutil.which("aragorn")
+    if not exe or not any(seqs):
+        return {}
+    with tempfile.NamedTemporaryFile("w", suffix=".fa", delete=True) as fa:
+        for i, sq in enumerate(seqs):
+            fa.write(f">t{i}\n{sq}\n")
+        fa.flush()
+        try:
+            out = subprocess.run([exe, "-mt", f"-gc{gcode}", "-l", "-w", fa.name],
+                                 capture_output=True, text=True, timeout=120).stdout
+        except Exception:
+            return {}
+    found, cur = {}, None
+    for line in out.splitlines():
+        if line.startswith(">t"):
+            cur = int(line[2:].split()[0])
+            continue
+        m = re.search(r"tRNA-([A-Za-z]{3})\s.*\(([acgtu]{3})\)", line)
+        if m and cur is not None and cur not in found:
+            found[cur] = (m.group(1).capitalize(), m.group(2))
+    return found
+
+
 def infer_leu_ser_anticodons(record, gcode: int = 5) -> int:
     """For Leu/Ser tRNA features whose subtype is not stated, find the anticodon in the feature's
     own sequence with ARAGORN (-mt) and store it as /inferred_anticodon. Returns how many were
     inferred (0 if ARAGORN is missing or the record has no sequence)."""
-    exe = shutil.which("aragorn")
-    if not exe:
-        return 0
     todo = []
     for f in record.features:
         if f.type != "tRNA" or f.location is None:
@@ -175,34 +198,90 @@ def infer_leu_ser_anticodons(record, gcode: int = 5) -> int:
     if not todo:
         return 0
     try:
-        seqs = [str(f.extract(record.seq)) for f, _ in todo]
+        found = _aragorn_reads([str(f.extract(record.seq)) for f, _ in todo], gcode)
     except Exception:
         return 0
-    if not any(seqs):
-        return 0
-    with tempfile.NamedTemporaryFile("w", suffix=".fa", delete=True) as fa:
-        for i, sq in enumerate(seqs):
-            fa.write(f">t{i}\n{sq}\n")
-        fa.flush()
-        try:
-            out = subprocess.run([exe, "-mt", f"-gc{gcode}", "-l", "-w", fa.name],
-                                 capture_output=True, text=True, timeout=60).stdout
-        except Exception:
-            return 0
-    found, cur = {}, None
-    for line in out.splitlines():
-        if line.startswith(">t"):
-            cur = int(line[2:].split()[0])
-            continue
-        m = re.search(r"tRNA-(Leu|Ser)\s.*\(([acgtu]{3})\)", line)
-        if m and cur is not None and cur not in found:
-            found[cur] = (m.group(1), m.group(2))
     n = 0
     for i, (f, name) in enumerate(todo):
-        if i in found and {"Leu": "trnL", "Ser": "trnS"}[found[i][0]] == name:
+        if i in found and found[i][0] in ("Leu", "Ser") and {"Leu": "trnL", "Ser": "trnS"}[found[i][0]] == name:
             f.qualifiers["inferred_anticodon"] = [found[i][1]]
             n += 1
     return n
+
+
+def record_genetic_code(record, default: int = 2) -> int:
+    """NCBI genetic code of a record, from its CDS /transl_table (vertebrate mitochondrial if absent)."""
+    for f in record.features:
+        if f.type == "CDS" and f.qualifiers.get("transl_table"):
+            try:
+                return int(f.qualifiers["transl_table"][0])
+            except ValueError:
+                pass
+    return default
+
+
+def _stated_identity(feature, gcode: int) -> str | None:
+    """trnX from the feature's own /anticodon (aa: field, or seq: through the genetic code)."""
+    for v in feature.qualifiers.get("anticodon", []):
+        v = str(v)
+        m = re.search(r"seq:\s*([ACGTUacgtu]{3})", v)
+        if m:
+            t = _rg.trna_from_anticodon(m.group(1), gcode)
+            if t:
+                return t
+        m = re.search(r"aa:\s*([A-Za-z]{3})", v)
+        if m and m.group(1).upper() in _rg.AA1:
+            return f"trn{_rg.AA1[m.group(1).upper()]}"
+    return None
+
+
+def trna_identity_check(record, gcode: int = 2) -> list[dict]:
+    """tRNA features whose name disagrees with the anticodon ARAGORN reads in the feature's own sequence
+    (an amino acid different from the name, or the other Leu/Ser subtype). One dict per disagreement:
+    feature, position, strand, name (canonical, from the file), read (canonical, from the sequence),
+    anticodon. Features ARAGORN cannot fold are left out (no evidence, no change)."""
+    feats = [f for f in record.features if f.type == "tRNA" and f.location is not None]
+    if not feats:
+        return []
+    try:
+        found = _aragorn_reads([str(f.extract(record.seq)) for f in feats], gcode)
+    except Exception:
+        return []
+    aa1 = {v: k for k, v in _rg.AA3.items()}
+    out = []
+    for i, f in enumerate(feats):
+        if i not in found or found[i][0] not in aa1:
+            continue
+        aa, ac = found[i]
+        letter = aa1[aa]
+        read = _subtype_from_anticodon(f"trn{letter}", ac) if letter in "LS" else f"trn{letter}"
+        read = read or f"trn{letter}"
+        name = feature_name(f)
+        stated = _stated_identity(f, gcode)
+        if stated and stated[:4] == (name or "")[:4]:
+            continue        # the file's own /anticodon agrees with its name: explicit evidence wins
+        same = name == read or (name[:4] == read[:4] and (name in ("trnL", "trnS") or read in ("trnL", "trnS")))
+        if not same:
+            out.append({"feature": f, "position": int(f.location.start) + 1,
+                        "strand": "-" if f.location.strand == -1 else "+", "name": name or "?",
+                        "read": read, "anticodon": ac})
+    return out
+
+
+def apply_trna_identity(item: dict, product: str | None = None) -> None:
+    """Rename a tRNA feature to the identity read from its sequence (trna_identity_check item): /gene and
+    /product, the anticodon as /inferred_anticodon (stated /anticodon and /codon_recognized of the old
+    identity are dropped) and a /note keeping the former name."""
+    f, read = item["feature"], item["read"]
+    old = ", ".join(dict.fromkeys(str(v) for k in ("gene", "product") for v in f.qualifiers.get(k, []))) \
+        or item["name"]
+    for k in ("anticodon", "codon_recognized", "inferred_anticodon"):
+        f.qualifiers.pop(k, None)
+    f.qualifiers["gene"] = [read]
+    f.qualifiers["product"] = [product or f"tRNA-{_rg.AA3[read[3]]}"]
+    f.qualifiers["inferred_anticodon"] = [item["anticodon"]]
+    f.qualifiers.setdefault("note", []).append(
+        f"identity corrected from the anticodon {item['anticodon'].upper()} read by ARAGORN (was: {old})")
 
 
 def feature_name(feature) -> str:

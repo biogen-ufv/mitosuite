@@ -91,10 +91,9 @@ Small curated tables (MitoMap, ClinVar, ClinGen, Phylotree haplogroup geography,
   # Optional: build a curated DB from the latest NCBI RefSeq mitochondrion release
   bash scripts/ringmap/build_refseq_db.sh data/ringmap/db data/ringmap/db/refseq89m
   ```
-- **HaploGrep 3 + PhyloTree 17** (required for *Geographic Origin*, i.e. haplogroup classification; MIT, ~70 MB):
-  ```bash
-  bash scripts/haplogrep/get_haplogrep3.sh data/haplogrep3
-  ```
+- **HaploGrep 3 + PhyloTree 17** (haplogroup classification in *Geographic Origin*; MIT): installed in the Docker
+  image at build time, nothing to do. Outside Docker, install it with
+  `bash scripts/haplogrep/get_haplogrep3.sh data/haplogrep3`.
 - **Dfam** (optional, required for *Dfam Search*): place Dfam HMM files under `dfam/`.
 - **RepBase** (optional, required for *RepBase Search*): place RepBase files under `data/RepBase31.07.fasta/` and `data/RepBase31.07.embl/`.
 

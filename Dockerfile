@@ -93,6 +93,12 @@ ENV BROWSER_PATH=/opt/chrome/chrome-linux64/chrome \
     HOME=/tmp \
     MPLCONFIGDIR=/tmp/matplotlib
 
+# HaploGrep 3 (MIT) + PhyloTree 17 (rCRS) for haplogroup classification (Geographic Origin), in the
+# image so no manual step is needed; the version and the package checksum are pinned in the script
+COPY scripts/haplogrep/get_haplogrep3.sh /tmp/get_haplogrep3.sh
+RUN bash /tmp/get_haplogrep3.sh /opt/haplogrep3 && chmod -R a+rX /opt/haplogrep3 && rm /tmp/get_haplogrep3.sh
+ENV HAPLOGREP_DIR=/opt/haplogrep3
+
 # 5. Copiar código fonte
 COPY . .
 

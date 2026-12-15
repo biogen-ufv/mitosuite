@@ -12,7 +12,8 @@ import streamlit as st
 
 from common import files as common_files
 from common import workspace
-from common.genes import DEFAULT_CLASS_COLORS, cds_class_name, feature_name, infer_leu_ser_anticodons
+from common.genes import (DEFAULT_CLASS_COLORS, apply_trna_identity, cds_class_name, feature_name,
+                          infer_leu_ser_anticodons, record_genetic_code, trna_identity_check)
 from common.plots import PREVIEW_DPI, PUBLICATION_DPI, fig_to_bytes
 from smaug.parsers import load_genomes_from_text
 
@@ -657,6 +658,10 @@ def render_genome_viewer():
 
             pyc_plotstyle = "box" if map_style == STYLE_BOX else "arrow"
 
+        fix_trna = st.checkbox(
+            "Check tRNA identities against the anticodon (ARAGORN)", value=True, key="vw_fix_trna",
+            help="A tRNA whose name disagrees with the anticodon read in its own sequence (e.g. a file where "
+                 "tRNA-Trp was saved as tRNA-Thr) is shown with the identity read from the sequence, and listed.")
         temp_files_to_clean = []
         parsed_objects = []
         gb_texts = []          # GenBank text of each parsed object (None for GFF), for the Dual-ring style
@@ -696,7 +701,21 @@ def render_genome_viewer():
                             rec.annotations["molecule_type"] = "DNA"
 
                         rec.features = [f for f in rec.features if getattr(f, "location", None) is not None]
-                        infer_leu_ser_anticodons(rec)   # trnL1/L2, trnS1/S2 when the file does not say
+                        gcode = record_genetic_code(rec)
+                        if fix_trna:
+                            wrong = trna_identity_check(rec, gcode)
+                            if wrong:
+                                st.warning(
+                                    f"**{species_display_name}**: {len(wrong)} tRNA name(s) in the file disagree with "
+                                    "the anticodon read in the sequence; the map shows the identity from the sequence. "
+                                    "Fix the file (e.g. re-run Uniformization) to keep it consistent.")
+                                st.dataframe(
+                                    [{"position": w["position"], "strand": w["strand"], "in the file": w["name"],
+                                      "from the sequence": w["read"], "anticodon": w["anticodon"].upper()}
+                                     for w in wrong], hide_index=True, use_container_width=True)
+                                for w in wrong:
+                                    apply_trna_identity(w)
+                        infer_leu_ser_anticodons(rec, gcode)   # trnL1/L2, trnS1/S2 when the file does not say
 
                         gb_buf = StringIO()
                         SeqIO.write(rec, gb_buf, "genbank")

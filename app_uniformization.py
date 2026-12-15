@@ -8,7 +8,8 @@ from Bio.Seq import Seq
 from Bio.SeqFeature import CompoundLocation, FeatureLocation, SeqFeature
 from Bio.SeqRecord import SeqRecord
 
-from common.genes import infer_leu_ser_anticodons
+from common.genes import (apply_trna_identity, infer_leu_ser_anticodons, record_genetic_code,
+                          trna_identity_check)
 
 # -----------------------------------------------------------------------------
 # Constants & Reference Tables
@@ -492,6 +493,20 @@ def leu_ser_name(name: str, qualifiers: Optional[Dict] = None) -> Optional[Tuple
     return None
 
 
+def trna_standard_name(name: str, qualifiers: Optional[Dict] = None) -> Optional[str]:
+    """tRNA-Xxx of a non-Leu/Ser tRNA name, by the shared normalizer (amino acid of the name; an anticodon in
+    parentheses is read as an anticodon). None when the name is not a recognizable tRNA."""
+    from common.genes import canonical
+    from ringmap.genes import AA3
+
+    for text in [name] + [str(v) for k in ("gene", "product", "standard_name")
+                          for v in (qualifiers or {}).get(k, []) if v != name]:
+        c = canonical(strip_blast_and_accession_noise(text) or text, "trna")
+        if c.startswith("trn") and len(c) == 4 and c[3] in AA3 and c[3] not in "LS":
+            return f"tRNA-{AA3[c[3]]}"
+    return None
+
+
 def parse_trna_auto_suggestion(
     name: str, qualifiers: Optional[Dict] = None
 ) -> Tuple[Optional[str], bool]:
@@ -514,21 +529,12 @@ def parse_trna_auto_suggestion(
     if ls:
         return ls
 
-    # --- 3. OTHER tRNAs ---
-    match_paren = re.search(r"TRN-?([A-Z]{1,4})\d?\s*\([A-Z0-9]+\)", full_text)
-    if match_paren:
-        aa_code = match_paren.group(1)
-        if aa_code in AMINO_ACIDS:
-            return AMINO_ACIDS[aa_code], False
-
-    clean = re.sub(r"[\(\)\-_:\s]", "", full_text)
-    match_gen = re.search(r"TRNA?([A-Z]{1,4})\d?", clean)
-    if match_gen:
-        aa_code = match_gen.group(1)
-        if len(aa_code) > 3:
-            aa_code = aa_code[0]
-        if aa_code in AMINO_ACIDS:
-            return AMINO_ACIDS[aa_code], False
+    # --- 3. OTHER tRNAs: common.genes (tRNA-Phe, tRNA-Phe(gaa), trnF-GAA, trnPhe, TRNF, MT-TF, Phe-tRNA) ---
+    # (the former "strip punctuation and take the first letter" rule read tRNA-Phe(gaa) as Pro,
+    # tRNA-Trp(tca) as Thr, tRNA-Asn(gtt) as Ala, tRNA-Gln(ttg) as Gly)
+    other = trna_standard_name(name, qualifiers)
+    if other:
+        return other, False
 
     return None, False
 
@@ -1035,17 +1041,6 @@ def apply_substitutions(
 # -----------------------------------------------------------------------------
 # Streamlit Interface
 # -----------------------------------------------------------------------------
-def record_genetic_code(record: SeqRecord, default: int = 2) -> int:
-    """NCBI genetic code of a record, from its CDS /transl_table (vertebrate mitochondrial if absent)."""
-    for f in record.features:
-        if f.type == "CDS" and f.qualifiers.get("transl_table"):
-            try:
-                return int(f.qualifiers["transl_table"][0])
-            except ValueError:
-                pass
-    return default
-
-
 def render_uniformization_page() -> None:
     """Main execution page for the Streamlit UI."""
     st.title("🧬 Interactive Mitochondrial Genome Standardizer")
@@ -1070,11 +1065,31 @@ def render_uniformization_page() -> None:
             sanitized_content = sanitize_genbank_text(raw_content)
             input_handle = io.StringIO(sanitized_content)
             records = list(SeqIO.parse(input_handle, "genbank"))
+        fix_trna = st.checkbox(
+            "🧬 Correct tRNA identities from the anticodon (ARAGORN)", value=True,
+            help="A tRNA whose name disagrees with the anticodon read in its own sequence (an amino acid or a "
+                 "Leu/Ser subtype different from the name) is renamed, with a /note keeping the former name.")
+        fixed_rows = []
         for rec in records:
             try:
-                infer_leu_ser_anticodons(rec, record_genetic_code(rec))   # trnL1/L2, trnS1/S2 by anticodon
+                gcode = record_genetic_code(rec)
+                if fix_trna:
+                    for w in trna_identity_check(rec, gcode):
+                        read = w["read"]
+                        std = (LEU_SER_STANDARD.get(read) or
+                               (f"tRNA-{'Leu' if read == 'trnL' else 'Ser'}" if read in ("trnL", "trnS") else None))
+                        apply_trna_identity(w, std)
+                        if std:
+                            w["feature"].qualifiers["gene"] = [std]
+                        fixed_rows.append({"record": rec.id, "position": w["position"], "strand": w["strand"],
+                                           "in the file": w["name"], "from the sequence": read,
+                                           "anticodon": w["anticodon"].upper()})
+                infer_leu_ser_anticodons(rec, gcode)   # trnL1/L2, trnS1/S2 by anticodon
             except Exception:
                 pass
+        if fixed_rows:
+            st.warning(f"{len(fixed_rows)} tRNA identity(ies) corrected from the anticodon read in the sequence:")
+            st.dataframe(fixed_rows, hide_index=True, use_container_width=True)
 
         anchor_option = st.checkbox(
             "⚓ Anchor sequences to tRNA-Phe (reorient genome start to tRNA-Phe)",
