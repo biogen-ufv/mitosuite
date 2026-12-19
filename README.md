@@ -8,7 +8,7 @@ Developed by the **Laboratory of Bioinformatics and Genomics (BioGen)**, Univers
 
 ## Overview
 
-MitoSuite brings mitochondrial genome workflows together into a single Streamlit web application backed by Redis/RQ workers and standard bioinformatics tools. It combines a shared session workspace, background job queue, automated annotation (**The One RingMap**), publication-ready report generation, comparative genomics modules, structural RNA analysis, variant/haplogroup exploration, and sequence curation utilities.
+MitoSuite brings mitochondrial genome workflows together into a single web application (FastAPI server with the PhyloStudio interface) backed by Redis/RQ workers and standard bioinformatics tools. It combines a shared session workspace, background job queue, automated annotation (**The One RingMap**), publication-ready report generation, comparative genomics modules, structural RNA analysis, variant/haplogroup exploration, and sequence curation utilities.
 
 ---
 
@@ -105,7 +105,7 @@ docker compose up -d --build
 ```
 
 The stack starts three services:
-- `app` — Streamlit web application (default bound to `127.0.0.1:8501/mitosuite`)
+- `app` — FastAPI web application (default bound to `127.0.0.1:8501/mitosuite`)
 - `rq_worker` — background job worker listening on `annotation_queue`
 - `redis` — internal Redis broker
 
@@ -154,8 +154,9 @@ tests/smoke/run_smoke.sh --ws=aves5.gb
 
 ```text
 mitosuite/
-├── main.py                 # Streamlit entry point, catalog, hubs, and router
-├── app_*.py                # Individual Streamlit module pages
+├── webui/                  # Web interface: FastAPI server, `st.*` API layer and PhyloStudio front end
+├── main.py                 # Module catalog and hubs (shown by webui/shell.py)
+├── app_*.py                # Individual module pages (written against the `st.*` API)
 ├── ringmap/                # The One RingMap mitochondrial annotation engine & CLI
 ├── common/                 # Shared workspace, job queue, plotting, report & submission utilities
 ├── core/                   # Core computation helpers (e.g., RSCU)

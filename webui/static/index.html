@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MitoSuite</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🧬%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="static/phylostudio.css?v=__V__" />
+  <link rel="stylesheet" href="static/mitosuite.css?v=__V__" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="sidebar" class="sidebar" data-testid="stSidebar">
+      <div class="sidebar-header">
+        <div class="brand">
+          <a href="https://biogen.crp.ufv.br" target="_blank" rel="noopener noreferrer" title="BioGen — Laboratory of Bioinformatics and Genomics (opens in a new tab)"><img src="static/biogen.png" alt="BioGen UFV" class="brand-logo" /></a>
+          <div class="brand-text">
+            <h1 class="brand-title">MitoSuite</h1>
+            <span class="subtitle">Mitochondrial Genomics · BIOGEN – UFV</span>
+          </div>
+        </div>
+        <span id="btnCollapse" class="icon-btn" role="button" tabindex="0" title="Collapse sidebar" aria-label="Collapse sidebar">◀</span>
+      </div>
+      <nav class="sidebar-tabs ms-tabs" aria-label="Sidebar panels">
+        <span class="tab-btn active" role="button" tabindex="0" data-panel="modules">Modules</span>
+        <span class="tab-btn" role="button" tabindex="0" data-panel="ws" id="wsTab">Workspace · 0</span>
+        <span class="tab-btn" role="button" tabindex="0" data-panel="side" id="sideTab" hidden>Options</span>
+      </nav>
+      <div class="sidebar-body">
+        <section class="tab-panel active" id="panel-modules"><div id="nav"></div></section>
+        <section class="tab-panel" id="panel-ws"><div class="st-card"><div class="st-section-title">Session workspace</div><div id="root-ws" class="stack"></div></div></section>
+        <section class="tab-panel" id="panel-side"><div class="st-card"><div id="root-side" class="stack"></div></div></section>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="btnExpand" class="icon-btn" title="Open sidebar" aria-label="Open sidebar" hidden>▶</button>
+          <strong id="pageTitle" class="page-title">Home</strong>
+          <div class="stats-badges" id="badges"></div>
+        </div>
+        <div class="topbar-actions">
+          <div id="runSlot"></div>
+          <div class="tool-group search-group"><input type="search" id="search" class="topbar-search" placeholder="🔍 Find a module…" aria-label="Find a module" /></div>
+          <div class="tool-group">
+            <button class="tool-btn" data-go="home">🏠 Home</button>
+            <button class="tool-btn" data-go="jobs">📋 My Jobs</button>
+          </div>
+        </div>
+      </header>
+      <div id="scroll" class="main-scroll" data-testid="stMain">
+        <div id="hub" class="segmented hub-bar" data-testid="stButtonGroup" hidden></div>
+        <div id="home" class="page" hidden></div>
+        <div id="root-main" class="page stack"></div>
+      </div>
+    </main>
+  </div>
+  <div id="toasts" class="toast-container" role="status" aria-live="polite"></div>
+  <script src="static/app.js?v=__V__"></script>
+</body>
+</html>

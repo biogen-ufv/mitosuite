@@ -13,8 +13,6 @@ redis
 requests
 rq
 scipy
-streamlit
-streamlit-autorefresh
 xlsxwriter
 kaleido>=1.0
 networkx
@@ -23,3 +21,7 @@ pysam
 pyvis
 gprofiler-official
 pydeseq2
+fastapi>=0.115
+uvicorn
+markdown-it-py
+vl-convert-python

@@ -705,7 +705,7 @@ def render_mtdna_rrna_module():
 
                 total_seqs = sum(len(v) for v in gene_groups.values())
                 bg_loc = bg.controls(
-                    "rrna",
+                    "rrna_locarna",
                     default_background=total_seqs > 8,
                     hint="LocARNA on 12S/16S rRNAs may take 30 s – several minutes for many species.",
                 )

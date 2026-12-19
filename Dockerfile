@@ -104,10 +104,10 @@ COPY . .
 
 # 5b. Motor do RingMap: pacote ringmap/ desta pasta (já copiado acima com o resto do código;
 #     em execução vem do volume .:/app, então basta reiniciar o container após editar).
-ENV PYTHONPATH=/app \
+ENV PYTHONPATH=/app/webui/compat:/app \
     ANNOT_DATA_DIR=/app/data/ringmap \
     ANNOT_DB_DIR=/app/data/ringmap/db
 
 # 6. Expor porta e comando de inicialização
 EXPOSE 8501
-CMD ["streamlit", "run", "main.py", "--server.port=8501", "--server.address=0.0.0.0"]
+CMD ["uvicorn", "webui.server:root", "--host", "0.0.0.0", "--port", "8501"]

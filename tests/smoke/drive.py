@@ -48,7 +48,7 @@ R = {
                                          ("tabs",)]),
     "smithhunter": ("SmithHunter", [("upload", 0, ["smith_NC_000857.1.gb"]),
                                     ("upload", 1, ["smith_lib1.fastq.gz", "smith_lib2.fastq.gz", "smith_lib3.fastq.gz"]),
-                                    ("upload", 3, ["smith_utrs.fasta"]), ("click", "Submit"),
+                                    ("upload", 2, ["smith_utrs.fasta"]), ("click", "Submit"),
                                     ("wait", "smithRNAs", 600), ("tabs",)]),
     "trf": ("TRF", [("upload", 0, ["trf_synthetic.fasta"]), ("click", "Run TRF")]),
     "repbase": ("RepBase", [("upload", 0, ["repbase_alu_fragment.fasta"]), ("click", "Run BLAST Search")]),
@@ -129,6 +129,8 @@ def state(page, key, step, log):
     tiny = [i for i in imgs if i["ok"] and i["w"] > 50 and 0 < i["ch"] < 40]
     log.append(f"  [{step}] exceptions={len(exc)} errors={len(err)} warnings={len(warn)} imgs={len(imgs)} "
                f"broken={len(broken)} tiny={len(tiny)} plotly={svgs} iframes={frames}")
+    if "[object " in page.locator('[data-testid="stMain"]').inner_text():
+        log.append("    ERR an element was drawn as text ([object ...])")
     for x in exc:
         log.append("    EXC " + x.replace("\n", " | "))
     for x in err:
@@ -145,6 +147,7 @@ HUB_TITLES = ["Composition & Evolution", "Gene Order & Rearrangements", "tRNA & 
 
 def goto_module(page, title):
     """Sidebar button, or hub button + the module in the hub selector."""
+    page.locator('[data-panel="modules"]').click()         # the sidebar may be on Workspace or Options
     sb = page.locator('[data-testid="stSidebar"] button', has_text=title)
     if sb.count():
         sb.first.click()

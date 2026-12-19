@@ -16,10 +16,12 @@ services:
     env_file: .env
     environment:
       - REDIS_HOST=redis
+      - WEBUI_BASE_PATH=mitosuite
       - MITOPHYLO_URL=https://biogen.crp.ufv.br/Mitophylo/
       - ANNOT_THREADS=8             # CPUs for The One RingMap annotation
       - ANNOT_MAX_JOBS=2            # concurrent The One RingMap jobs (the rest wait in the queue)
-    command: streamlit run main.py --server.port=8501 --server.address=0.0.0.0 --server.baseUrlPath=mitosuite
+    # FastAPI + PhyloStudio interface (webui/); sessions live in memory, so keep a single process
+    command: uvicorn webui.server:root --host 0.0.0.0 --port 8501
     depends_on:
       - redis
 

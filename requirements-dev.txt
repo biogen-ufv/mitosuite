@@ -3,3 +3,4 @@
 #   docker compose run --rm --no-deps app sh -c "pip install -q -r requirements-dev.txt && python -m pytest -q tests"
 pytest>=8
 pyflakes>=3
+httpx            # tests/test_webui.py
