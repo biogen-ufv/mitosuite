@@ -135,6 +135,35 @@ def _flanks(st: int, n: int, feats: list[Feature], L: int) -> tuple[str, str]:
     return prev.name, nxt.name
 
 
+def duplicated_cr_slots(gaps: list[tuple[int, int]], feats: list[Feature], L: int,
+                        min_len: int) -> tuple[tuple[int, int], tuple[int, int]] | None:
+    """(CR, second CR) of the gene order that birds got from a tandem duplication:
+    CYTB-trnT-[CR]-trnP-ND6-trnE-[CR2 or its remnant, rCR2]-trnF. The order of the genome itself is
+    the evidence: many curated records leave one or both of these regions unannotated, so the
+    references cannot be trusted to vote on them. Either genome strand; one flanking tRNA may be missing."""
+    genes_ = sorted((f for f in feats if f.kind in ("CDS", "tRNA", "rRNA")), key=lambda f: f.start)
+
+    def sides(g):
+        a, b = _flanks(g[0], g[1], genes_, L)
+        return {a, b}
+
+    def nd6_between(g1, g2):        # only trnP, ND6 and trnE lie between the two regions
+        for x, y in ((g1, g2), (g2, g1)):
+            span = (y[0] - x[0] - x[1]) % L
+            inside = [f.name for f in genes_ if (f.start - x[0] - x[1]) % L + f.length <= span + 20]
+            if "ND6" in inside and set(inside) <= {"trnP", "ND6", "trnE"}:
+                return True
+        return False
+
+    def one_of(names, *pairs):
+        return any(names == set(p) for p in pairs)
+
+    first = [g for g in gaps if g[1] >= min_len
+             and one_of(sides(g), ("trnT", "trnP"), ("CYTB", "trnP"), ("trnT", "ND6"))]
+    second = [g for g in gaps if one_of(sides(g), ("trnE", "trnF"), ("ND6", "trnF"), ("trnE", "rrnS"))]
+    return next(((a, b) for a in first for b in second if nd6_between(a, b)), None)
+
+
 def control_region(seq: str, feats: list[Feature], circular: bool, min_len: int, gcode: int,
                    wd: Path | None = None, secondary: bool = True,
                    orders: list[list[str]] | None = None) -> list[Feature]:
@@ -142,35 +171,48 @@ def control_region(seq: str, feats: list[Feature], circular: bool, min_len: int,
     closest references have their CR (orders: their gene orders with "CR"), else the longest one
     >= min_len. Each other stretch is a control region ("control region 2", e.g. CR2 of birds) when
     >= 30% of it aligns to the first or the references have a CR in that slot (then >= 100 bp is
-    enough), otherwise a "non-coding region" (intergenic spacer >= min_len), as misc_feature."""
+    enough), otherwise a "non-coding region" (intergenic spacer >= min_len), as misc_feature.
+    Vertebrate genomes with the duplicated-CR order of birds (duplicated_cr_slots) get both regions
+    whatever the references say; a second one that no longer resembles the first is the remnant, rCR2."""
     L = len(seq)
     allg = [g for g in _gaps(feats, L, circular) if g[1] >= min(min_len, CR_SLOT_MIN)]
     sup = {g: (synteny.cr_support(*_flanks(g[0], g[1], feats, L), orders) if orders else 0.0) for g in allg}
-    gaps = [g for g in allg if g[1] >= min_len or sup[g] >= CR_SLOT_SUPPORT]
+    dup = duplicated_cr_slots(allg, feats, L, min_len) if gcode == 2 else None
+    gaps = [g for g in allg if g[1] >= min_len or sup[g] >= CR_SLOT_SUPPORT or (dup and g in dup)]
     if not gaps:
         return []
     slotted = [g for g in gaps if sup[g] >= CR_SLOT_SUPPORT]
     first = max(slotted, key=lambda g: g[1]) if slotted else (gaps[0] if gaps[0][1] >= min_len else None)
+    if dup:
+        first = dup[0]
     if first is None:
         return []
+    in_slot = sup[first] >= CR_SLOT_SUPPORT
     gaps = [first] + [g for g in gaps if g != first]
     kind = "D-loop" if gcode == 2 else "misc_feature"
     out = []
     main = Feature(kind, "control region", gaps[0][0], gaps[0][1], 1,
-                   source="position of the closest references' control region" if slotted
-                   else "largest non-coding region")
+                   source="position of the closest references' control region" if in_slot
+                   else "gene order (trnT-CR-trnP)" if dup else "largest non-coding region")
     main_seq = feature_seq(seq, main)
     at = sum(c in "AT" for c in main_seq) / max(1, main.length)
     main.notes.append(f"putative control region; A+T = {at:.1%}"
-                      + (" (position of the control region in the closest references)" if slotted else ""))
+                      + (" (position of the control region in the closest references)" if in_slot else ""))
     out.append(main)
     k = 2
-    for st, n in gaps[1:] if secondary else []:
+    rest = sorted(gaps[1:], key=lambda g: not (dup and g == dup[1]))      # the bird CR2 is numbered 2
+    for st, n in rest if secondary else []:
         f = Feature(kind, "", st, n, 1)
         s_ = feature_seq(seq, f)
         at = sum(c in "AT" for c in s_) / max(1, n)
         frac, ident = _similar_fraction(main_seq, s_, wd)
-        if frac >= CR_SIMILAR_COV or sup.get((st, n), 0) >= CR_SLOT_SUPPORT:
+        is_dup = bool(dup) and (st, n) == dup[1]
+        if is_dup and frac < CR_SIMILAR_COV:
+            f.name, f.source = f"control region {k} (rCR2)", "gene order (trnE-rCR2-trnF)"
+            f.notes.append(f"remnant of the duplicated control region (rCR2), between trnE and trnF; "
+                           f"{frac:.0%} of it aligns to the control region; A+T = {at:.1%}")
+            k += 1
+        elif frac >= CR_SIMILAR_COV or sup.get((st, n), 0) >= CR_SLOT_SUPPORT:
             f.name = f"control region {k}"
             if frac >= CR_SIMILAR_COV:
                 f.source = "similarity to the control region"

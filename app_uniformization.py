@@ -584,6 +584,8 @@ def infer_canonical_name(
         return "rrnL", False
 
     # Check control regions / origins / spacers
+    if re.search(r"\bRCR2\b", cleaned_upper):
+        return "rCR2", False
     if any(k in cleaned_upper for k in ("D-LOOP", "D_LOOP", "CONTROL REGION")):
         return "D-loop", False
     if "ORIGIN OF L-STRAND" in cleaned_upper:

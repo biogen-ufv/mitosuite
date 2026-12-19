@@ -132,8 +132,8 @@ def test_app_smaug_end_to_end_via_streamlit_apptest():
     assert len(at.tabs) == 4
 
 
-def test_smaug_button_label_and_ringmap_viz_option():
-    """Verify sidebar/workspace button label and RingMap smAUG visualization integration."""
+def test_smaug_button_label():
+    """Sidebar/workspace button label (The One RingMap does not use smAUG: tests/test_ringmap_maps.py)."""
     main_src = (ROOT / "main.py").read_text(encoding="utf-8")
     tree = ast.parse(main_src)
     catalog = None
@@ -148,12 +148,6 @@ def test_smaug_button_label_and_ringmap_viz_option():
 
     ws_src = (ROOT / "common" / "workspace.py").read_text(encoding="utf-8")
     assert "smAUG - mito ORFs finder" in ws_src
-
-    rm_src = (ROOT / "ringmap" / "ui.py").read_text(encoding="utf-8")
-    ast.parse(rm_src)  # must compile cleanly
-    assert "smAUG - mito ORFs finder (Circular)" in rm_src
-    assert "smAUG - Host-Gene Architecture" in rm_src
-    assert "def _render_smaug_map(" in rm_src
 
 
 def test_circular_svg_has_no_overlapping_structures():

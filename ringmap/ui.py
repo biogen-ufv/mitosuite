@@ -9,9 +9,8 @@ from pathlib import Path
 
 import pandas as pd
 import streamlit as st
-import streamlit.components.v1 as components
 
-from . import __version__, export, genes, jobs, notify, refdb, tools
+from . import __version__, export, genes, jobs, mapmodel, maps, notify, refdb, tools, viewer_ui
 from .pipeline import Annotation, Params
 
 GCODES = {
@@ -71,7 +70,7 @@ def _params_form(key: str) -> Params | None:
                  "(MITOS2 refseq89m, Zenodo 4284483) or build it with `python -m ringmap build-db`.")
         return None
     c1, c2, c3 = st.columns(3)
-    default_gc = 5
+    default_gc = 2
     db = c1.selectbox("Reference DB", dbs, format_func=lambda p: p.name, key=f"rm_{key}db")
     codes = list(GCODES)
     gcode = c2.selectbox("Genetic code", codes, index=codes.index(default_gc), format_func=GCODES.get,
@@ -112,6 +111,10 @@ def _new_job() -> None:
     params = _params_form("n")
     if params is None:
         return
+    map_style = st.radio(
+        "🗺️ Circular map style", maps.available(), horizontal=True, key="rm_map_style", format_func=maps.LABELS.get,
+        help="Map drawn for each genome and saved with the results. " + maps.HELP + " You can still see the finished "
+             "job in the other styles, and change colours and layout there.")
     email = st.text_input(
         "📧 E-mail for notices (optional)", key="rm_email", placeholder="you@example.org",
         disabled=not notify.configured(),
@@ -181,6 +184,7 @@ def _new_job() -> None:
             text, params, label, mail,
             organism_from_headers=from_hdr,
             organism_overrides=org_overrides or None,
+            map_style=map_style,
         )
         if jid not in _my_jobs():
             _my_jobs().append(jid)
@@ -312,43 +316,9 @@ def _job_detail(jid: str, live: bool = False) -> None:
             st.caption(" · ".join(ann.log[-3:]))
             rd = d / "results" / uid
             png, svg = rd / f"{uid}_map.png", rd / f"{uid}_map.svg"
-            gbk_file = rd / f"{uid}.gbk"
-            has_smaug = _smaug_available() and gbk_file.exists()
-            if png.exists() or has_smaug:
-                with st.expander("🗺️ Circular map", expanded=True):
-                    viz_opts = []
-                    if png.exists():
-                        viz_opts.append("🗺️ The One RingMap (Canonical)")
-                    if has_smaug:
-                        viz_opts.extend([
-                            "🐉 smAUG - mito ORFs finder (Circular)",
-                            "🧬 smAUG - Host-Gene Architecture",
-                        ])
-                    viz_mode = (
-                        st.radio(
-                            "Visualization",
-                            viz_opts,
-                            horizontal=True,
-                            key=f"rm_viz_{jid}_{uid}",
-                            label_visibility="collapsed",
-                        )
-                        if len(viz_opts) > 1
-                        else viz_opts[0]
-                    )
-                    if viz_mode == "🗺️ The One RingMap (Canonical)":
-                        st.image(str(png), width=700)
-                        m1, m2, _ = st.columns([1, 1, 3])
-                        m1.download_button("⬇ PNG", png.read_bytes(), export.job_file_name(d, "map.png", uid, len(ok)), "image/png",
-                                           key=f"rm_png{jid}{uid}", on_click="ignore")
-                        if svg.exists():
-                            m2.download_button("⬇ SVG", svg.read_bytes(), export.job_file_name(d, "map.svg", uid, len(ok)), "image/svg+xml",
-                                               key=f"rm_svg{jid}{uid}", on_click="ignore")
-                    else:
-                        _render_smaug_map(
-                            d, rd, uid, ann, len(ok), jid,
-                            host_view=(viz_mode == "🧬 smAUG - Host-Gene Architecture"),
-                        )
-            elif (rd / f"{uid}_map.error.txt").exists():
+            with st.expander("🗺️ Circular map", expanded=True):
+                _map_panel(d, uid, ann, len(ok), jid, png, svg)
+            if not png.exists() and (rd / f"{uid}_map.error.txt").exists():
                 st.caption("Circular map not generated: " + (rd / f"{uid}_map.error.txt").read_text()[:300])
             val = d / "results" / uid / f"{uid}_table2asn.val.txt"
             if val.exists() and val.read_text().strip():
@@ -356,173 +326,46 @@ def _job_detail(jid: str, live: bool = False) -> None:
                     st.code(val.read_text()[:20000])
 
 
-def _smaug_available() -> bool:
+def _map_panel(job_dir: Path, uid: str, ann: Annotation, n_seqs: int, jid: str, png: Path, svg: Path) -> None:
+    """The circular map in any style; starts with the one chosen when the job was submitted."""
+    saved, styles = jobs.map_style(job_dir), maps.available()
+    c1, c2 = st.columns([3, 1])
+    style = c1.radio("Map style", styles, horizontal=True, key=f"rm_viz_{jid}_{uid}", format_func=maps.LABELS.get,
+                     index=styles.index(saved) if saved in styles else 0,
+                     help=maps.HELP + " The map in the .zip is the style chosen when the job was submitted.")
     try:
-        import smaug  # noqa: F401
-        return True
-    except ImportError:
-        return False
-
-
-def _render_smaug_svg_viewer(svg_text: str, download_png_name: str, height_px: int = 860) -> None:
-    from smaug.visualizer import svg_viewer_html
-    components.html(svg_viewer_html(svg_text, download_png_name), height=height_px, scrolling=True)
-
-
-def _render_smaug_map(
-    job_dir: Path,
-    rd: Path,
-    uid: str,
-    ann: Annotation,
-    n_seqs: int,
-    jid: str,
-    *,
-    host_view: bool = False,
-) -> None:
-    from smaug.annotator import export_genbank, export_tabular
-    from smaug.genetic_codes import GENETIC_CODES
-    from smaug.models import AnalysisConfig, PRESETS
-    from smaug.parsers import load_genomes_from_text
-    from smaug.pipeline import run_analysis
-    from smaug.report import render_html_report
-    from smaug.visualizer import (
-        png_backend_available,
-        render_circular_svg,
-        render_host_genes_svg,
-        svg_to_png_bytes,
-    )
-
-    c_pre, c_opt = st.columns([2, 1.5])
-    preset = c_pre.selectbox(
-        "smAUG preset",
-        options=["mdp", "standard", "strict"],
-        format_func=lambda k: PRESETS[k]["label"],
-        index=0,
-        key=f"rm_smaug_preset_{jid}_{uid}",
-    )
-    show_trna = False
-    if not host_view:
-        c_opt.write("")
-        show_trna = c_opt.checkbox(
-            "Show tRNA labels",
-            value=False,
-            key=f"rm_smaug_trna_{jid}_{uid}",
-        )
-
-    gcode = ann.params.gcode if ann.params.gcode in GENETIC_CODES else 2
-    circular = bool(ann.params.circular)
-
-    cache = st.session_state.setdefault("rm_smaug_cache", {})
-    res_key = ("res", jid, uid, preset, gcode, circular)
-    if res_key not in cache:
-        if len(cache) > 24:
-            cache.clear()
-        try:
-            gbk_text = (rd / f"{uid}.gbk").read_text(encoding="utf-8", errors="replace")
-            recs = load_genomes_from_text(gbk_text, filename=f"{uid}.gbk")
-            cfg = AnalysisConfig.from_preset(preset, genetic_code=gcode, circular=circular)
-            with st.spinner("Scanning hidden mitochondrial ORFs with smAUG..."):
-                cache[res_key] = run_analysis(recs[0], cfg)
-        except Exception as exc:
-            st.warning(f"smAUG could not analyse this record: {exc}")
+        if style == maps.STANDARD:
+            _standard_map(job_dir, uid, ann, n_seqs, jid, *((png, svg) if saved == style else (None, None)))
             return
-    res = cache[res_key]
+        legend = c2.checkbox("Show legend", value=True, key="rm_map_legend")
+        opts = viewer_ui.settings(style, legend, prefix="rm_map_")
+        genome = mapmodel.from_annotation(ann)
+        stem = export.job_file_name(job_dir, f"map_{style}.svg", uid, n_seqs)[:-4]
+        viewer_ui.show(opts, mapmodel.display_name(genome), f"rm_map_{jid}_{uid}", stem, f"{jid}|{uid}", genome=genome)
+    except Exception as exc:
+        st.error(f"The map could not be drawn: {exc}")
 
-    svg_key = ("svg", jid, uid, preset, gcode, circular, "host" if host_view else f"circ_{show_trna}")
-    if svg_key not in cache:
-        cache[svg_key] = (
-            render_host_genes_svg(res)
-            if host_view
-            else render_circular_svg(res, show_trna_labels=show_trna)
-        )
-    svg_text = cache[svg_key]
 
-    k1, k2, k3 = st.columns(3)
-    k1.metric("Hidden ORFs", len(res.orfs), f"{res.config.min_aa}–{res.config.max_aa} aa")
-    k2.metric(
-        "Inside Host Genes",
-        res.summary["orfs_inside_or_overlapping_genes"],
-        f"{res.summary['orfs_intergenic']} intergenic",
-    )
-    k3.metric("Curated MDPs", res.summary["known_mdp_matches"], f"Code Table {gcode}")
-
-    fn_tag = "smaug_host_genes" if host_view else "smaug_circular"
-    svg_name = export.job_file_name(job_dir, f"{fn_tag}.svg", uid, n_seqs)
-    png_name = export.job_file_name(job_dir, f"{fn_tag}_300dpi.png", uid, n_seqs)
-    tsv_name = export.job_file_name(job_dir, "smaug_orfs.tsv", uid, n_seqs)
-    gbk_name = export.job_file_name(job_dir, "smaug_annotated.gbk", uid, n_seqs)
-    html_name = export.job_file_name(job_dir, "smaug_report.html", uid, n_seqs)
-
-    has_png = png_backend_available() is not None
-    png_bytes = None
-    if has_png:
-        png_key = ("png", *svg_key[1:])
-        if png_key not in cache:
-            cache[png_key] = svg_to_png_bytes(svg_text, scale=3.0)
-        png_bytes = cache[png_key]
-
-    dcols = st.columns(5 if png_bytes else 4)
-    col_i = 0
-    dcols[col_i].download_button(
-        "⬇ SVG", svg_text.encode("utf-8"), svg_name, "image/svg+xml",
-        key=f"rm_smaug_svg_{jid}_{uid}_{fn_tag}", on_click="ignore", use_container_width=True,
-    )
-    col_i += 1
-    if png_bytes:
-        dcols[col_i].download_button(
-            "⬇ PNG (300 DPI)", png_bytes, png_name, "image/png",
-            key=f"rm_smaug_png_{jid}_{uid}_{fn_tag}", on_click="ignore", use_container_width=True,
-        )
-        col_i += 1
-    dcols[col_i].download_button(
-        "⬇ ORFs (.tsv)", export_tabular(res, "\t").encode("utf-8"), tsv_name, "text/tab-separated-values",
-        key=f"rm_smaug_tsv_{jid}_{uid}_{fn_tag}", on_click="ignore", use_container_width=True,
-    )
-    col_i += 1
-    dcols[col_i].download_button(
-        "⬇ GenBank (.gbk)", export_genbank(res).encode("utf-8"), gbk_name, "text/plain",
-        key=f"rm_smaug_gbk_{jid}_{uid}_{fn_tag}", on_click="ignore", use_container_width=True,
-    )
-    col_i += 1
-    dcols[col_i].download_button(
-        "⬇ Report (.html)",
-        lambda r=res, s=svg_text, hv=host_view: render_html_report(
-            r,
-            circular_svg=None if hv else s,
-            host_svg=s if hv else None,
-        ).encode("utf-8"),
-        html_name,
-        "text/html",
-        key=f"rm_smaug_html_{jid}_{uid}_{fn_tag}",
-        on_click="ignore",
-        use_container_width=True,
-    )
-
-    if png_bytes:
-        st.image(png_bytes, use_container_width=True)
+def _standard_map(job_dir: Path, uid: str, ann: Annotation, n_seqs: int, jid: str, png: Path | None,
+                  svg: Path | None) -> None:
+    """The standard map: the files of the job, or drawn now when the job was saved in another style."""
+    if png is not None and png.exists():
+        svg_bytes, png_bytes = svg.read_bytes() if svg.exists() else None, png.read_bytes()
     else:
-        _render_smaug_svg_viewer(svg_text, png_name, height_px=820 if host_view else 900)
-
-    if res.orfs:
-        with st.expander(f"📋 Hidden ORFs detected ({len(res.orfs)})", expanded=False):
-            orf_df = pd.DataFrame(
-                [
-                    {
-                        "ORF ID": o.orf_id,
-                        "Host Gene": o.primary_host_gene or "Intergenic",
-                        "Host Localization": o.host_summary,
-                        "Coords": f"{o.start}..{o.end}",
-                        "Strand": o.strand_symbol,
-                        "Frame": f"{o.frame:+d}",
-                        "aa": o.aa_length,
-                        "Start→Stop": f"{o.start_codon}→{o.stop_codon}",
-                        "Score": o.mdp_score,
-                        "Curated MDP": o.known_mdp_match or "",
-                    }
-                    for o in res.orfs
-                ]
-            )
-            st.dataframe(orf_df, hide_index=True, use_container_width=True)
+        cache = st.session_state.setdefault("map_cache", {})
+        key = f"standard|{jid}|{uid}"
+        if key not in cache:
+            if len(cache) >= 12:
+                cache.pop(next(iter(cache)))
+            cache[key] = maps.annotation_map(ann)
+        svg_bytes, png_bytes = cache[key]
+    st.image(png_bytes, width=700)
+    m1, m2, _ = st.columns([1, 1, 3])
+    m1.download_button("⬇ PNG", png_bytes, export.job_file_name(job_dir, "map.png", uid, n_seqs), "image/png",
+                       key=f"rm_png{jid}{uid}", on_click="ignore")
+    if svg_bytes:
+        m2.download_button("⬇ SVG", svg_bytes, export.job_file_name(job_dir, "map.svg", uid, n_seqs), "image/svg+xml",
+                           key=f"rm_svg{jid}{uid}", on_click="ignore")
 
 
 def _benchmark() -> None:

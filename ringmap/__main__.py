@@ -11,7 +11,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from . import genes, refdb, tools
+from . import genes, maps, refdb, tools
 from .pipeline import Params
 
 
@@ -46,6 +46,7 @@ def main(argv=None):
     pa.add_argument("fasta")
     pa.add_argument("-o", "--out", default="ringmap_out")
     pa.add_argument("--no-cache", action="store_true")
+    pa.add_argument("--map-style", default=maps.STANDARD, choices=list(maps.LABELS), help="circular map (PNG and SVG)")
     _common(pa)
 
     pb = sub.add_parser("benchmark")
@@ -99,7 +100,7 @@ def main(argv=None):
         p = _params(a)
         for uid, _, seq in recs:
             ann, cached = cached_annotate(uid, seq, p, not a.no_cache)
-            write_outputs(ann, Path(a.out) / uid)
+            write_outputs(ann, Path(a.out) / uid, a.map_style)
             q = ann.qc
             print(f"{uid}\t{q['PCGs']} PCG\t{q['rRNAs']} rRNA\t{q['tRNAs']} tRNA\tmissing: {q['missing']}"
                   f"\t{ann.timings.get('total', '-')}s{' (cache)' if cached else ''}")

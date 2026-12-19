@@ -27,7 +27,7 @@ from pathlib import Path
 import pandas as pd
 from Bio import SeqIO
 
-from . import export, mapplot, notify
+from . import export, maps, notify
 from .cache import DATA_DIR, cached_annotate
 from .pipeline import Params
 
@@ -155,6 +155,14 @@ def list_jobs(limit: int = 50) -> list[dict]:
     return out
 
 
+def map_style(job_dir: Path) -> str:
+    """Style of the circular map saved with a job."""
+    try:
+        return maps.valid(json.loads((Path(job_dir) / "job.json").read_text()).get("map_style"))
+    except (OSError, ValueError):
+        return maps.STANDARD
+
+
 # ------------------------------------------------------------- submit ----- #
 DEDUPE_SECONDS = int(os.environ.get("ANNOT_DEDUPE_SECONDS", 600))
 
@@ -175,13 +183,15 @@ def _clean_overrides(overrides: dict[str, str] | None, valid_ids: set[str] | Non
 
 
 def _fingerprint(recs: list, params: Params, email: str, organism_from_headers: bool = False,
-                 organism_overrides: dict[str, str] | None = None) -> str:
+                 organism_overrides: dict[str, str] | None = None, map_style: str = maps.STANDARD) -> str:
     h = hashlib.sha256()
     for u, desc, s in recs:
         h.update((f"{u}\t{desc}\t{s}\n" if organism_from_headers else f"{u}\t{s}\n").encode())
     h.update(json.dumps(asdict(params), sort_keys=True, default=str).encode())
     if organism_overrides:
         h.update(json.dumps(organism_overrides, sort_keys=True).encode())
+    if map_style != maps.STANDARD:
+        h.update(f"map:{map_style}".encode())
     h.update(email.lower().encode())
     return h.hexdigest()
 
@@ -207,20 +217,23 @@ def _recent_duplicate(fp: str) -> str | None:
 
 def submit_once(fasta_text: str, params: Params, label: str = "", email: str = "",
                 organism_from_headers: bool = True,
-                organism_overrides: dict[str, str] | None = None) -> tuple[str, bool]:
+                organism_overrides: dict[str, str] | None = None,
+                map_style: str = maps.STANDARD) -> tuple[str, bool]:
     """Like submit(), but an identical job submitted in the last DEDUPE_SECONDS is reused.
+    map_style: the circular map saved with the job (maps.LABELS).
     Returns (job id, created now?)."""
     JOBS_DIR.mkdir(parents=True, exist_ok=True)
     recs, _ = parse_fasta(fasta_text)
     email = email.strip() if notify.valid_email(email) else ""
     overrides = _clean_overrides(organism_overrides, {u for u, _, _ in recs})
-    fp = _fingerprint(recs, params, email, organism_from_headers, overrides)
+    map_style = maps.valid(map_style)
+    fp = _fingerprint(recs, params, email, organism_from_headers, overrides, map_style)
     with open(JOBS_DIR / ".submit.lock", "w") as lock:      # two clicks at the same moment
         fcntl.flock(lock, fcntl.LOCK_EX)
         dup = _recent_duplicate(fp)
         if dup:
             return dup, False
-        return _create(recs, params, label, email, fp, organism_from_headers, overrides), True
+        return _create(recs, params, label, email, fp, organism_from_headers, overrides, map_style), True
 
 
 def submit(fasta_text: str, params: Params, label: str = "", email: str = "") -> str:
@@ -231,13 +244,13 @@ def submit(fasta_text: str, params: Params, label: str = "", email: str = "") ->
 
 def _create(recs: list, params: Params, label: str, email: str, fp: str,
             organism_from_headers: bool = True,
-            organism_overrides: dict[str, str] | None = None) -> str:
+            organism_overrides: dict[str, str] | None = None, map_style: str = maps.STANDARD) -> str:
     jid = time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6]
     d = JOBS_DIR / jid
     d.mkdir()
     (d / "input.fasta").write_text("".join(f">{u} {desc}\n{s}\n" for u, desc, s in recs))
     meta = {"params": asdict(params), "label": label, "email": email, "fingerprint": fp,
-            "organism_from_headers": organism_from_headers}
+            "organism_from_headers": organism_from_headers, "map_style": map_style}
     if organism_overrides:
         meta["organism_overrides"] = organism_overrides
     _write_json(d / "job.json", meta)
@@ -273,7 +286,7 @@ def _acquire_slot(d: Path):
 
 
 # ------------------------------------------------------------- worker ----- #
-def write_outputs(ann, out: Path) -> None:
+def write_outputs(ann, out: Path, map_style: str = maps.STANDARD) -> None:
     out.mkdir(parents=True, exist_ok=True)
     sid = ann.seq_id.split()[0]
     (out / f"{sid}.gbk").write_text(export.to_genbank(ann))
@@ -288,11 +301,10 @@ def write_outputs(ann, out: Path) -> None:
     rows.to_csv(out / f"{sid}_features.tsv", sep="\t", index=False)
     rows.to_excel(out / f"{sid}_features.xlsx", index=False, sheet_name="features")
     (out / f"{sid}.json").write_text(ann.to_json())
-    if mapplot.available():
-        try:
-            mapplot.circular_map(ann, out / f"{sid}_map.png", out / f"{sid}_map.svg")
-        except Exception as exc:                 # the map is a bonus: never fail the annotation
-            (out / f"{sid}_map.error.txt").write_text(f"{type(exc).__name__}: {exc}\n")
+    try:
+        maps.save(ann, map_style, out / f"{sid}_map.png", out / f"{sid}_map.svg")
+    except Exception as exc:                     # the map is a bonus: never fail the annotation
+        (out / f"{sid}_map.error.txt").write_text(f"{type(exc).__name__}: {exc}\n")
     val = export.table2asn_validate(ann, out / "table2asn")
     if val is not None:
         (out / f"{sid}_table2asn.val.txt").write_text(val)
@@ -335,7 +347,7 @@ def run_job(job_dir: str) -> None:
 
         def one(uid, seq):
             ann, cached = cached_annotate(uid, seq, replace(params, organism=organism[uid]))
-            write_outputs(ann, res_dir / uid)
+            write_outputs(ann, res_dir / uid, maps.valid(cfg.get("map_style")))
             return ann, cached
 
         with ThreadPoolExecutor(max_workers=workers) as ex:

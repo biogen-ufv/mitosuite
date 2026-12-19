@@ -17,7 +17,7 @@ MitoSuite brings mitochondrial genome workflows together into a single web appli
 ### Core Workflow & Reporting
 | Module | Description |
 | :--- | :--- |
-| **The One RingMap Annotator** | Circular-aware mitochondrial genome annotation (`ringmap` v0.6.1): protein-coding genes (`miniprot`), consensus tRNA prediction (Infernal + ARAGORN `-mt` + homology), rRNAs (Infernal + BLASTn fallback), control regions, duplicated genes, pseudogenes, frameshifts, and NCBI submission validation (`table2asn`). |
+| **The One RingMap Annotator** | Circular-aware mitochondrial genome annotation (`ringmap` v1.0.0): protein-coding genes (`miniprot`), consensus tRNA prediction (Infernal + ARAGORN `-mt` + homology), rRNAs (Infernal + BLASTn fallback), control regions, duplicated genes, pseudogenes, frameshifts, and NCBI submission validation (`table2asn`). |
 | **Mitogenome Report** | One-click consolidated report (**HTML**, **PDF**, and **Excel**) containing genome summary, nucleotide composition, gene order, circular maps, gene tables, tRNA/rRNA secondary structures, RSCU, and methods. |
 | **My Jobs** | Unified tracker for background jobs (The One RingMap, Mauve, Dfam) with live status, duration, and retrieval by Job ID. |
 | **NCBI Taxon Search** | Query and retrieve SRA and GenBank records by taxon or accession. |

@@ -67,7 +67,7 @@ def order_label(name, ftype: str | None = None) -> str:
 
 
 # Default colours per gene class (shared by Circular Genome Viewer and Gene Order Analysis): the smAUG palette
-# (smaug.visualizer.CANONICAL_COLORS, kept equal by tests/test_smaug_improvements.py)
+# (smaug.visualizer.CANONICAL_COLORS; ringmap.mapmodel.CLASS_COLORS too, kept equal by tests/test_smaug_improvements.py)
 DEFAULT_CLASS_COLORS = {
     "COX": "#059669",     # complex IV, cytochrome c oxidase: green
     "CYTB": "#D97706",    # complex III, cytochrome b: amber

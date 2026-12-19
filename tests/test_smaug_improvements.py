@@ -131,19 +131,19 @@ def test_genome_viewer_three_styles_shared_colours_and_legend():
         "from unittest.mock import patch\n"
         "import streamlit as st\n"
         "import app_viewer\n"
-        "import smaug.visualizer as V\n"
+        "import ringmap.dualring as V\n"
         "class _Up:\n"
         "    name = 'human.gb'\n"
         f"    def getvalue(self): return {gb_bytes!r}\n"
         "def _no_scan(*a, **k):\n"
         "    raise AssertionError('the viewer must not search ORFs')\n"
-        "_orig = V.render_circular_svg\n"
+        "_orig = V.dual_ring_svg\n"
         "def _spy(*a, **k):\n"
         "    st.session_state['_dual_kwargs'] = {x: k[x] for x in ('colors', 'show_legend', 'width')}\n"
         "    return _orig(*a, **k)\n"
         "with patch('common.workspace.uploader', return_value=[_Up()]), \\\n"
         "     patch('smaug.pipeline.run_analysis', _no_scan), patch('smaug.orf_finder.find_hidden_orfs', _no_scan), \\\n"
-        "     patch.object(V, 'render_circular_svg', _spy):\n"
+        "     patch.object(V, 'dual_ring_svg', _spy):\n"
         "    app_viewer.render_genome_viewer()\n"
     )
     at = AppTest.from_string(harness, default_timeout=180)
@@ -166,7 +166,7 @@ def test_genome_viewer_three_styles_shared_colours_and_legend():
     at.color_picker(key="g_cnd").set_value("#123456")
     at.run()
     kw = at.session_state["_dual_kwargs"]
-    assert kw["colors"]["complex_i"] == "#123456" and kw["show_legend"] is True and kw["width"] == 1220
+    assert kw["colors"]["ND"] == "#123456" and kw["show_legend"] is True and kw["width"] == 1220
 
 
 def test_classic_map_has_gene_group_legend():
@@ -177,6 +177,7 @@ def test_classic_map_has_gene_group_legend():
 
     import app_viewer
     from common.genes import DEFAULT_CLASS_COLORS
+    from ringmap.ringplot import draw_map
 
     rec = next(SeqIO.parse(str(SAMPLE_GBK), "genbank"))
     buf = _io.StringIO()
@@ -194,11 +195,13 @@ def test_classic_map_has_gene_group_legend():
                  max_label_length=20, label_place="outside", label_black=False, font="DejaVu Sans",
                  show_gc_content=False, gc_r=(50, 60), show_gc_skew=False, skew_r=(39, 49), show_spacers=False,
                  gc_colors=("#000000",) * 4, show_legend=True)
-        fig, _ = app_viewer.draw_map(gbk, "Homo sapiens", o, dict(DEFAULT_CLASS_COLORS))
+        groups = {x: app_viewer.gff_groups(gbk, x) for x in (1, -1)}
+        fig, _ = draw_map(gbk, "Homo sapiens", o, dict(DEFAULT_CLASS_COLORS), groups_of=groups.get,
+                          label=app_viewer.get_feature_label_text)
         texts = [t.get_text() for leg in fig.legends for t in leg.get_texts()]
         assert "Complex I (ND1–ND6, ND4L)" in texts and "tRNA genes" in texts
         o["show_legend"] = False
-        fig2, _ = app_viewer.draw_map(gbk, "Homo sapiens", o, dict(DEFAULT_CLASS_COLORS))
+        fig2, _ = draw_map(gbk, "Homo sapiens", o, dict(DEFAULT_CLASS_COLORS), groups_of=groups.get)
         assert not fig2.legends
     finally:
         os.unlink(path)
@@ -273,14 +276,18 @@ def test_layout_centre_text_and_custom_colours():
 
 
 def test_viewer_and_gene_order_share_the_smaug_palette():
-    import app_viewer
     from common.genes import DEFAULT_CLASS_COLORS
+    from ringmap.mapmodel import CLASS_COLORS
     from smaug.visualizer import CANONICAL_COLORS, GC_PROFILE_COLOR
 
-    for group, dual_key in app_viewer.DUAL_RING_KEYS.items():
+    keys = {"ND": "complex_i", "CYTB": "complex_iii", "COX": "complex_iv", "ATP": "complex_v", "RRNA": "rrna",
+            "TRNA": "trna", "DLOOP": "dloop", "CDS": "other"}
+    for group, dual_key in keys.items():
         assert DEFAULT_CLASS_COLORS[group].upper() == CANONICAL_COLORS[dual_key][0].upper(), group
-    assert app_viewer.VIEWER_COLORS["GC"] == GC_PROFILE_COLOR
-    for page, prefix in (("app_viewer.py", "VIEWER_COLORS"), ("app_mito_order.py", "DEFAULT_CLASS_COLORS")):
+    for group, colour in DEFAULT_CLASS_COLORS.items():
+        assert CLASS_COLORS[group].upper() == colour.upper(), group
+    assert CLASS_COLORS["GC"] == GC_PROFILE_COLOR
+    for page, prefix in (("ringmap/viewer_ui.py", "CLASS_COLORS"), ("app_mito_order.py", "DEFAULT_CLASS_COLORS")):
         src = (ROOT / page).read_text()
         assert f'color_picker("Cytochrome c oxidase (COX)", {prefix}["COX"]' in src, page
 
@@ -316,18 +323,18 @@ ORIGIN
 def test_shared_genbank_reading_for_every_map_style():
     """Arrow/Box read GenBank like Dual-ring: same features and names, CDD domain annotations dropped,
     a feature across the origin split in two pieces with one label and one arrow head."""
-    import app_viewer
+    from ringmap.ringplot import gene_groups, piece_label
     from smaug.parsers import load_genomes_from_text
 
     g = load_genomes_from_text(GB_WRAP, filename="t.gb")[0]
     assert sorted((f.feature_type, f.name) for f in g.features) == [("CDS", "COX1"), ("rep_origin", "OL"), ("tRNA", "trnS2")]
-    fwd, rev = app_viewer.groups_from_record(g, 1), app_viewer.groups_from_record(g, -1)
+    fwd, rev = gene_groups(g, 1), gene_groups(g, -1)
     cox = fwd["COX"]
     assert [(int(f.location.start), int(f.location.end)) for f in cox] == [(90, 100), (0, 20)]
-    assert [app_viewer.get_feature_label_text(f) for f in cox] == ["", "COX1"]
+    assert [piece_label(f) for f in cox] == ["", "COX1"]
     assert ["_body" in f.qualifiers for f in cox] == [True, False]     # arrow head where transcription ends
-    assert [app_viewer.get_feature_label_text(f) for f in fwd["DLOOP"]] == ["OL"]
-    assert [app_viewer.get_feature_label_text(f) for f in rev["TRNA"]] == ["trnS2"]
+    assert [piece_label(f) for f in fwd["DLOOP"]] == ["OL"]
+    assert [piece_label(f) for f in rev["TRNA"]] == ["trnS2"]
     assert not any(rev[k] for k in ("COX", "ND", "DLOOP")) and not fwd["ND"]
 
 

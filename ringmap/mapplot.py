@@ -1,6 +1,6 @@
 """Circular genome map (PNG + SVG) with pyCirclize.
 
-Same layout and default colours as the MitoSuite viewer (MitoSuite/app_viewer.py): + strand
+The standard map saved with every job (the other styles: ringplot.py and dualring.py): + strand
 track outside, - strand track inside, labels with connector lines, GC content and GC skew
 (deviation from the genome mean, in windows), ticks every TICK bp and the organism, length
 and GC% in the centre. Features across the origin are drawn in two pieces, labelled once.
@@ -83,6 +83,8 @@ def _circular_map(ann, png, svg, dpi, size):
     def label_of(f) -> str:
         if f.name == "control region":
             return "CR"
+        if f.name.endswith("(rCR2)"):
+            return "rCR2"
         if f.name.startswith("control region "):
             return "CR" + f.name.split()[-1]
         if f.name == "non-coding region":
@@ -148,7 +150,7 @@ def _circular_map(ann, png, svg, dpi, size):
                Patch(fc=COLORS["CDS-"], ec="#111111", label="CDS (−)"),
                Patch(fc=COLORS["rRNA"], ec="#111111", label="rRNA"),
                Patch(fc=COLORS["tRNA"], ec="#111111", label="tRNA"),
-               Patch(fc=COLORS["control"], ec="#111111", label="control region (CR, CR2…)")]
+               Patch(fc=COLORS["control"], ec="#111111", label="control region (CR, CR2, rCR2…)")]
     kinds = {f.kind for f in ann.features} | {f.name for f in ann.features}
     if "non-coding region" in kinds:
         handles.append(Patch(fc=COLORS["noncoding"], ec="#111111", label="non-coding region (NC)"))
