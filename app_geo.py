@@ -5,13 +5,17 @@ compared with the sample, so one shared variant never assigns a haplogroup and t
 the sample fits. The regional table shows how frequent the assigned lineage is in each region; it is
 not an estimate of the sample's own origin.
 """
+from functools import lru_cache
 from pathlib import Path
 
 import pandas as pd
 import streamlit as st
+from Bio import SeqIO
 
 from common import haplogroups as hg
+from common.variants import normalize
 
+RCRS_GB = Path(__file__).resolve().parent / "data" / "homo_sapiens-mitNC_012920.gb"
 GEO_DATA_PATH = Path(__file__).resolve().parents[0] / "data" / "haplogroup_geo_phylotree.csv"
 SAMPLE_COLUMNS = ("seq_id", "sample", "sample_id", "SampleID", "id")
 
@@ -20,10 +24,14 @@ SAMPLE_COLUMNS = ("seq_id", "sample", "sample_id", "SampleID", "id")
 def load_geo() -> pd.DataFrame:
     """haplogroup, region, frequency (%) — one row per haplogroup and region with a value."""
     df = pd.read_csv(GEO_DATA_PATH, dtype=str)
-    df = df[df["mutation"].fillna("").str.match(r"^m\.\d")]          # drops the 'm.NoneNone' rows
     df["frequency"] = pd.to_numeric(df["frequency"], errors="coerce")
     df = df.dropna(subset=["frequency"])
     return df.drop_duplicates(["haplogroup", "region"])[["haplogroup", "region", "frequency"]]
+
+
+@lru_cache(maxsize=1)
+def _rcrs() -> str:
+    return str(next(SeqIO.parse(str(RCRS_GB), "genbank")).seq).upper()
 
 
 def samples_from_table(df: pd.DataFrame) -> tuple[dict[str, list[str]], list[str]]:
@@ -31,10 +39,11 @@ def samples_from_table(df: pd.DataFrame) -> tuple[dict[str, list[str]], list[str
     col = next((c for c in SAMPLE_COLUMNS if c in df.columns), None)
     groups = df.groupby(df[col].astype(str), sort=False) if col else [("sample", df)]
     samples, bad = {}, []
+    rcrs = _rcrs()
     for sid, part in groups:
         polys = []
         for m in part["mutation"].dropna().astype(str):
-            p = hg.to_haplogrep(m)
+            p = hg.to_haplogrep(normalize(m, rcrs))
             (polys.extend(p) if p else bad.append(m))
         samples[str(sid)] = list(dict.fromkeys(polys))
     return samples, bad

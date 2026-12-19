@@ -4,6 +4,8 @@ from collections import defaultdict
 import streamlit as st
 from Bio import SeqIO
 
+from common.genes import translate_cds
+
 
 def sanitize_filename(name: str) -> str:
     """Sanitize string to be used as a valid filename component."""
@@ -97,9 +99,12 @@ def extract_features(
                             aa_seq = feature.qualifiers["translation"][0]
                         else:
                             # Automatic translation fallback using specified genetic code
-                            aa_seq = str(
-                                seq_obj.translate(table=genetic_code, to_stop=True)
-                            )
+                            # (or the one stated in the file), from /codon_start, alternative starts as Met
+                            q = feature.qualifiers
+                            table = str(q.get("transl_table", [""])[0])
+                            start = str(q.get("codon_start", ["1"])[0])
+                            aa_seq = translate_cds(seq_obj, int(table) if table.isdigit() else genetic_code,
+                                                   int(start) if start in ("2", "3") else 1)
                         extracted_data["CDS_aminoacids"].append(f"{header}\n{aa_seq}\n")
                     else:
                         # Non-CDS features (tRNA, rRNA, D-loop, etc.)

@@ -286,16 +286,11 @@ def run_rnafold_dna(records, rnafold_exe_path):
         seq_str = str(rec.seq).upper().replace("-", "")
         fasta_input = f">{rec.id}\n{seq_str}\n"
 
-        cmd = [rnafold_exe_path, "--DNA", "--noPS"]
+        # DNA energies (Mathews 2004, shipped with ViennaRNA); never the RNA ones in silence
+        cmd = [rnafold_exe_path, "--paramFile=DNA", "--noPS"]
         res = subprocess.run(
             cmd, input=fasta_input, text=True, capture_output=True
         )
-
-        if res.returncode != 0:
-            cmd = [rnafold_exe_path, "--noPS"]
-            res = subprocess.run(
-                cmd, input=fasta_input, text=True, capture_output=True
-            )
 
         if res.returncode == 0 and res.stdout:
             match = re.search(r"([.()]+)\s+\(\s*(-?\d+\.\d+)\)", res.stdout)
@@ -780,7 +775,7 @@ def main():
             st.caption(f"RNAfold: `{rnafold_path or 'not found'}` · RNAplot: `{rnaplot_path or 'not found'}`")
 
             run_fold = st.checkbox(
-                "Predict DNA Secondary Structure (RNAfold --DNA)", value=True
+                "Predict DNA Secondary Structure (RNAfold, DNA energy parameters)", value=True
             )
 
             if rnafold_path:

@@ -231,20 +231,32 @@ def record_gene_order(record, classes: Iterable[str] = ("PCG", "tRNA", "rRNA", "
             continue
         if gene_class(name) not in classes:
             continue
-        start, end = int(feat.location.start), int(feat.location.end)
+        # pieces, not start..end: a gene across the origin, join(16024..16569,1..576), does not cover the genome
+        parts = sorted((int(p.start), int(p.end)) for p in feat.location.parts)
         strand = feat.location.strand if feat.location.strand in (1, -1) else 1
-        found.append((start, end, name, strand))
-    found.sort(key=lambda x: (x[0], x[1]))
+        found.append((parts, name, strand))
+    found.sort(key=lambda x: (x[0][0][0], x[0][-1][1]))
 
-    kept: list[tuple[int, int, str, int]] = []
-    for start, end, name, strand in found:
-        dup = any(n == name and start < e and s < end for s, e, n, _ in kept)
-        if not dup:
-            kept.append((start, end, name, strand))
+    try:
+        length = len(record.seq)
+    except TypeError:
+        length = 0
+    circular = record.annotations.get("topology") != "linear"
+    kept: list[tuple[list[tuple[int, int]], str, int]] = []
+    for parts, name, strand in found:
+        same = next((k for k in kept if k[1] == name and (
+            any(a < e and s < b for a, b in parts for s, e in k[0])
+            # one gene annotated as two features, one on each side of the origin
+            or (circular and length and k[2] == strand and len(parts) == len(k[0]) == 1
+                and k[0][0][0] == 0 and parts[-1][1] == length))), None)
+        if same is None:
+            kept.append((parts, name, strand))
+        else:
+            same[0].extend(parts)
 
     order: list[Gene] = []
     counts: dict[str, int] = {}
-    for _, _, name, strand in kept:
+    for _, name, strand in kept:
         counts[name] = counts.get(name, 0) + 1
         if counts[name] > 1:
             if not suffix_duplicates:

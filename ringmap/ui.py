@@ -1,6 +1,7 @@
 """The One RingMap Streamlit interface."""
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import tempfile
@@ -140,16 +141,47 @@ def _new_job() -> None:
                                 "(e.g. '>NC_012920.1 Homo sapiens mitochondrion'). Headers without a species "
                                 "name get the organism of the form above.")
     orgs = [jobs.organism_from_header(desc) if from_hdr else None for _, desc, _ in recs]
+    org_df = pd.DataFrame({"ID": [u for u, _, _ in recs], "Header": [d for _, d, _ in recs],
+                           "Organism": [o or params.organism for o in orgs],
+                           "Source": ["header" if o else "form" for o in orgs]})
+    # Reset the editor when the sequences, header toggle, or fallback organism change.
+    org_sig = hashlib.sha256(
+        json.dumps([[[u, d] for u, d, _ in recs], from_hdr, params.organism]).encode()
+    ).hexdigest()[:12]
+    org_editor_key = f"rm_org_ed_{org_sig}"
     with st.expander(f"Organism of each sequence ({sum(o is not None for o in orgs)}/{len(recs)} from the headers)",
                      expanded=from_hdr and len(recs) > 1):
-        st.dataframe(pd.DataFrame({"ID": [u for u, _, _ in recs], "Header": [d for _, d, _ in recs],
-                                   "Organism": [o or params.organism for o in orgs],
-                                   "Source": ["header" if o else "form" for o in orgs]}),
-                     hide_index=True, use_container_width=True)
+        st.caption("Double-click the **Organism** column to adjust any species name before submitting.")
+        edited_orgs = st.data_editor(
+            org_df,
+            column_config={
+                "Organism": st.column_config.TextColumn(
+                    "Organism",
+                    help="Species name used for this sequence. Leaving it empty falls back to the organism above.",
+                ),
+            },
+            disabled=["ID", "Header", "Source"],
+            num_rows="fixed",
+            hide_index=True,
+            use_container_width=True,
+            key=org_editor_key,
+        )
+        org_overrides: dict[str, str] = {}
+        for (uid, _, _), auto_org, raw_org in zip(recs, orgs, edited_orgs["Organism"]):
+            val = "" if pd.isna(raw_org) else " ".join(str(raw_org).split())
+            final_org = val or params.organism
+            if final_org != (auto_org or params.organism):
+                org_overrides[uid] = final_org
+        if org_overrides:
+            st.caption(f"✏️ {len(org_overrides)} species name(s) manually edited.")
     label = st.text_input("Job label (optional)", up.name if up else "", key="rm_lbl")
     if st.button("▶ Submit (runs in the background)", type="primary", key="rm_go", disabled=bad_email):
         mail = email if notify.configured() else ""
-        jid, created = jobs.submit_once(text, params, label, mail, organism_from_headers=from_hdr)
+        jid, created = jobs.submit_once(
+            text, params, label, mail,
+            organism_from_headers=from_hdr,
+            organism_overrides=org_overrides or None,
+        )
         if jid not in _my_jobs():
             _my_jobs().append(jid)
         st.query_params["job"] = jid
@@ -186,8 +218,8 @@ def _jobs_live() -> None:
 
 
 def _jobs_body(live: bool = False) -> None:
-    show_all = st.toggle("Show all server jobs", False)
-    ids = [j["id"] for j in jobs.list_jobs()] if show_all else list(dict.fromkeys(reversed(_my_jobs())))
+    # only this session's jobs: the site is public and other users' genomes may be unpublished
+    ids = list(dict.fromkeys(reversed(_my_jobs())))
     manual = st.text_input("Open job by ID", "")
     if manual.strip():
         ids = [manual.strip()] + [i for i in ids if i != manual.strip()]

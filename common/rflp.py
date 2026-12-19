@@ -59,7 +59,7 @@ def group_name(header: str, mode: str = "genbank", delimiter: str = "_", field_i
 
 
 def mafft_align(records) -> list:
-    """MAFFT --auto alignment (direction adjusted). Raises RuntimeError when MAFFT fails."""
+    """MAFFT --auto alignment (direction adjusted; --threadit 0: same input, same alignment). Raises RuntimeError when MAFFT fails."""
     exe = shutil.which("mafft")
     if not exe:
         raise RuntimeError("MAFFT is not installed.")
@@ -68,7 +68,8 @@ def mafft_align(records) -> list:
         with open(inp, "w") as fh:
             for i, r in enumerate(records):
                 fh.write(f">s{i}\n{str(r.seq).replace('-', '')}\n")
-        res = subprocess.run([exe, "--auto", "--adjustdirection", "--quiet", "--thread", "-1", str(inp)],
+        res = subprocess.run([exe, "--auto", "--adjustdirection", "--quiet", "--thread", "-1",
+                              "--threadit", "0", str(inp)],
                              capture_output=True, text=True, timeout=3600)
         if res.returncode != 0:
             raise RuntimeError(f"MAFFT failed: {res.stderr[-500:]}")
@@ -89,6 +90,7 @@ class Enzyme:
     enzyme: object                       # Bio.Restriction type
     isoschizomers: list = field(default_factory=list)
     regex: re.Pattern = None             # matches the site on both strands (lookahead, overlapping)
+    maybe: re.Pattern = None             # the same, accepting N / IUPAC codes that could be the site
 
     @property
     def size(self) -> int:
@@ -99,10 +101,15 @@ class Enzyme:
                             if self.isoschizomers else "")
 
 
-def _site_regex(site: str) -> re.Pattern:
-    fwd = "".join(IUPAC[b] for b in site)
+# any character that could stand for one of the bases of an IUPAC code ("?" = N)
+_COULD_BE = {b: "[" + "".join(c for c, v in BASES_OF.items() if set(v) & set(bases)) + "?]"
+             for b, bases in BASES_OF.items()}
+
+
+def _site_regex(site: str, classes: dict = IUPAC) -> re.Pattern:
+    fwd = "".join(classes[b] for b in site)
     rc = str(Seq(site).reverse_complement())
-    rev = "".join(IUPAC[b] for b in rc)
+    rev = "".join(classes[b] for b in rc)
     return re.compile(f"(?=({fwd}))" if rc == site else f"(?=({fwd}|{rev}))")
 
 
@@ -121,8 +128,18 @@ def enzyme_set(commercial_only: bool = True, min_site: int = 4, max_site: int = 
     out = []
     for (site, *_), es in groups.items():
         es = sorted(es, key=lambda x: str(x))
-        out.append(Enzyme(str(es[0]), site, es[0], [str(x) for x in es[1:]], _site_regex(site)))
+        out.append(Enzyme(str(es[0]), site, es[0], [str(x) for x in es[1:]], _site_regex(site),
+                          _site_regex(site, _COULD_BE)))
     return sorted(out, key=lambda x: x.name)
+
+
+def undetermined_sites(enz: Enzyme, seq: str) -> list[int]:
+    """Starts (0-based, gap-free sequence) where missing or ambiguous bases leave open whether the
+    recognition site is there."""
+    if not re.search(r"[^ACGT]", seq):
+        return []
+    sure = {m.start() for m in enz.regex.finditer(seq)}
+    return [m.start() for m in enz.maybe.finditer(seq) if m.start() not in sure]
 
 
 def cut_positions(enz: Enzyme | list, seq: str) -> list[int]:
@@ -284,15 +301,20 @@ class Locus:
 
 def site_loci(d: Dataset, enzymes: list[Enzyme]) -> tuple[list[Locus], int]:
     """Diagnostic recognition-site loci (fixed within groups, different between groups) and the
-    number of polymorphic sites discarded because they vary inside a group."""
+    number of polymorphic sites discarded because they vary inside a group. A sequence with N / IUPAC
+    codes that could be the site, or that does not reach it (partial sequence), says nothing about it:
+    the group is judged by its other members, and a site unknown in a whole group is not diagnostic."""
     loci, n_intra = [], 0
     G = len(d.group_names)
     ungapped = [a.replace("-", "") for a in d.aligned]
     for enz in enzymes:
         starts: dict[int, set] = {}            # column -> sequences with the site starting there
         ends: dict[int, int] = {}
+        unsure: dict[int, set] = {}            # column -> sequences where the site cannot be read
         for i, s in enumerate(ungapped):
             cm = d.col_maps[i]
+            for p in undetermined_sites(enz, s):
+                unsure.setdefault(int(cm[p]), set()).add(i)
             for m in enz.regex.finditer(s):
                 p = m.start()
                 c0, c1 = int(cm[p]), int(cm[p + enz.size - 1]) + 1
@@ -300,7 +322,12 @@ def site_loci(d: Dataset, enzymes: list[Enzyme]) -> tuple[list[Locus], int]:
                 ends[c0] = max(ends.get(c0, 0), c1)
         for c0, seqs in starts.items():
             pres, ok = {}, True
-            for g, idx in d.members.items():
+            blind = unsure.get(c0, set()) | {i for i, cm in enumerate(d.col_maps)
+                                             if i not in seqs and (not len(cm) or cm[0] > c0 or cm[-1] < ends[c0] - 1)}
+            known = {g: [i for i in idx if i not in blind] for g, idx in d.members.items()}
+            if not all(known.values()):
+                continue
+            for g, idx in known.items():
                 k = sum(1 for i in idx if i in seqs)
                 if k == len(idx):
                     pres[g] = 1
@@ -400,13 +427,16 @@ def _frags_from_cuts(cuts, L) -> list[int]:
 
 
 def group_patterns(d: Dataset, enzs, a: int, b: int, gel: Gel, _cache: dict | None = None):
-    """{group: fragments} for the amplicon columns [a, b), or None when a group is not uniform."""
+    """{group: fragments} for the amplicon columns [a, b), or None when a group is not uniform or none of
+    its sequences can be read (missing bases where a site could be)."""
     cache = {} if _cache is None else _cache
     pats = {}
     for g, idx in d.members.items():
         first = None
         for i in idx:
             amp = d.ungapped(i, a, b)
+            if any(undetermined_sites(e, amp) for e in enzs):
+                continue
             cuts = set()
             for e in enzs:
                 key = (e.name, i, a, b)
@@ -418,6 +448,8 @@ def group_patterns(d: Dataset, enzs, a: int, b: int, gel: Gel, _cache: dict | No
                 first = fr
             elif not gel.same(first, fr):
                 return None
+        if first is None:
+            return None
         pats[g] = first
     return pats
 
@@ -535,12 +567,29 @@ def to_newick(Z, labels) -> str:
     return f"({rec(root.get_left(), h)},{rec(root.get_right(), h)});"
 
 
+def gbk_organism(record) -> str:
+    """Organism name from the GenBank `source` feature's /organism qualifier,
+    falling back to the header ORGANISM annotation. Underscores are replaced with spaces."""
+    for f in getattr(record, "features", ()):
+        if f.type == "source":
+            vals = f.qualifiers.get("organism")
+            if vals:
+                val = vals[0] if isinstance(vals, (list, tuple)) else vals
+                org = " ".join(str(val).replace("_", " ").split()).strip()
+                if org and org not in (".", "-"):
+                    return org
+    org = " ".join(str(record.annotations.get("organism") or "").replace("_", " ").split()).strip()
+    if org and org not in (".", "-"):
+        return org
+    return ""
+
+
 def records_from_genbank(records, region: str):
     """(id, organism, sequence) of a gene/region of each GenBank record ('Whole sequence' = all)."""
     from common.genes import feature_name
     out = []
     for r in records:
-        org = (r.annotations.get("organism") or r.id).strip()
+        org = gbk_organism(r) or r.id.strip()
         if region == "Whole sequence":
             out.append((r.id, org, str(r.seq).upper()))
             continue

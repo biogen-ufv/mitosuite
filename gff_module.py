@@ -3,6 +3,8 @@ import io
 from BCBio import GFF
 from Bio import SeqIO
 from Bio.SeqFeature import FeatureLocation, SeqFeature
+
+from ringmap.genes import ALL_GENES as ALL_GENE_NAMES
 import pandas as pd
 import streamlit as st
 
@@ -63,6 +65,80 @@ def extract_gff_and_fasta_content(gff_file, fasta_file=None):
     return gff_annotation_text, fasta_text
 
 
+def _wrap_circular(loc, seq_len: int):
+    """GFF3 writes a feature across the origin of a circular sequence with end > sequence length
+    (16957..17021 on 17017 bp): GenBank needs join(16957..17017,1..4)."""
+    from Bio.SeqFeature import CompoundLocation, SimpleLocation
+
+    if not seq_len or loc is None or int(loc.end) <= seq_len or len(loc.parts) != 1 or int(loc.start) >= seq_len:
+        return loc
+    a = SimpleLocation(int(loc.start), seq_len, loc.strand)
+    b = SimpleLocation(0, int(loc.end) - seq_len, loc.strand)
+    return CompoundLocation([a, b] if loc.strand != -1 else [b, a])
+
+
+def _gff_table(record, default: int = 2) -> int:
+    """Genetic code of a GFF record: transl_table of the region / any feature, else vertebrate mito (2)."""
+    for f in [x for top in record.features for x in (top, *_leaves(top, "CDS"))]:
+        for k in ("transl_table", "Transl_table", "genetic_code"):
+            v = f.qualifiers.get(k)
+            v = v[0] if isinstance(v, list) else v
+            if v and str(v).isdigit():
+                return int(v)
+    return default
+
+
+def _leaves(feat, kind: str) -> list:
+    """Sub-features of a type at any depth, in file order."""
+    out = []
+    for f in getattr(feat, "sub_features", None) or []:
+        out += ([f] if f.type == kind else []) + _leaves(f, kind)
+    return out
+
+
+def _joined(feats: list):
+    """One location for the pieces (exons) of a gene, 5' to 3', and its /codon_start from the phase of the
+    first piece."""
+    from Bio.SeqFeature import CompoundLocation
+
+    feats = sorted(feats, key=lambda f: int(f.location.start), reverse=feats[0].location.strand == -1)
+    phase = (feats[0].qualifiers.get("phase") or ["0"])[0]
+    parts = []
+    for f in feats:
+        if f.location not in parts:
+            parts.append(f.location)
+    return (parts[0] if len(parts) == 1 else CompoundLocation(parts)), int(phase) + 1 if phase in ("1", "2") else 1
+
+
+def _flatten(features: list) -> list:
+    """GFF features as [(feature, coding location, codon_start)]: the CDS pieces (else the exons) of a gene
+    joined; pieces of one CDS written without a parent (same ID) joined too. A parent with CDS of different
+    IDs and names (an operon) gives one entry for each."""
+    out, by_id = [], {}
+    for f in features:
+        fid = (f.qualifiers.get("ID") or [None])[0]
+        if f.type == "CDS" and fid and not getattr(f, "sub_features", None):
+            if (fid, f.location.strand) in by_id:
+                by_id[(fid, f.location.strand)].append(f)
+                continue
+            by_id[(fid, f.location.strand)] = group = [f]
+            out.append((f, group))
+            continue
+        pieces = _leaves(f, "CDS") or _leaves(f, "exon")
+        groups = {}
+        for p in pieces:
+            q = p.qualifiers
+            key = (q.get("ID") or [""])[0] if p.type == "CDS" else ""
+            groups.setdefault(key, []).append(p)
+        names = {tuple(g[0].qualifiers.get("gene") or g[0].qualifiers.get("Name") or g[0].qualifiers.get("product") or ())
+                 for g in groups.values()}
+        if len(groups) > 1 and len(names) > 1:
+            out += [(g[0], g) for g in groups.values()]
+        else:
+            out.append((f, next(iter(groups.values()), [f])))          # isoforms: the first one
+    return [(f, *_joined(g)) for f, g in out]
+
+
 def sanitize_and_format_features(record, organism_name: str):
     """Converts GFF features to GenBank conventions (CDS, tRNA, rRNA and source feature)."""
     new_features = []
@@ -90,90 +166,74 @@ def sanitize_and_format_features(record, organism_name: str):
             )
         )
 
-    # 2. Process the other annotations (genes, tRNAs, rRNAs and CDSs)
-    for feat in record.features:
-        if feat.type == "source":
+    # 2. Genes by the shared normalizer (common.genes): tRNA/rRNA/CDS/D-loop; the GFF 'region' (whole
+    #    sequence), 'gene' parents of an RNA and unknown types are not turned into protein genes
+
+    from Bio.SeqFeature import SimpleLocation
+
+    from common.genes import canonical, translate_cds
+    from ringmap.genes import AA3, EXTRA_PCGS, PCGS
+    PCG = set(PCGS) | set(EXTRA_PCGS)
+
+    table = _gff_table(record)
+    rrna_product = {"rrnS": "12S ribosomal RNA", "rrnL": "16S ribosomal RNA"}
+    seen = set()
+    entries = _flatten([f for f in record.features if f.type not in (
+        "source", "region", "chromosome", "sequence_region")])
+    spliced = {(int(c.start), int(c.end), c.strand) for _, c, _ in entries if len(c.parts) > 1}
+    for feat, coding, codon_start in entries:
+        if feat.type == "gene" and len(coding.parts) == 1 \
+                and (int(coding.start), int(coding.end), coding.strand) in spliced:
+            continue                          # its CDS, written apart, has the exons
+        feat.location = _wrap_circular(feat.location, seq_len)
+        coding = _wrap_circular(coding, seq_len)
+        q = dict(feat.qualifiers)
+        for child in _leaves(feat, "CDS")[:1]:             # the name may be only in the CDS
+            for k, v in child.qualifiers.items():
+                q.setdefault(k, v)
+        texts = [str(v) for k in ("gene", "Name", "product", "gene_id", "ID", "note")
+                 for v in (q.get(k) if isinstance(q.get(k), list) else [q.get(k)] if q.get(k) else [])]
+        name = ""
+        for t in texts:
+            c = canonical(t.replace("gene-", "").replace("gene_", "").replace("trna-", "").replace("rrna-", ""))
+            if c in ALL_GENE_NAMES or c in ("CR", "trnL", "trnS") or c in EXTRA_PCGS:
+                name = c
+                break
+        raw = (texts[0] if texts else "unknown").replace("gene-", "").replace("gene_", "")
+        spans = [(name or raw, int(x.start), int(x.end), x.strand) for x in (feat.location, coding)]
+        if any(k in seen for k in spans):     # a 'gene' parent and its RNA/CDS child: one locus
             continue
-
-        gene_name = ""
-        for key in ["gene", "gene_id", "Name", "ID"]:
-            if key in feat.qualifiers and feat.qualifiers[key]:
-                val = feat.qualifiers[key]
-                val = val[0] if isinstance(val, list) else str(val)
-                gene_name = val.replace("gene_", "").strip()
-                if gene_name:
-                    break
-
-        if not gene_name:
-            gene_name = "unknown"
-
-        raw_type = feat.type.lower()
-        g_lower = gene_name.lower()
-
-        # tRNA
-        if g_lower.startswith("trn") or "trna" in raw_type:
-            clean_feat = SeqFeature(
-                location=feat.location,
-                type="tRNA",
-                qualifiers={
-                    "gene": gene_name,
-                    "product": f"tRNA-{gene_name.replace('trn', '').replace('tRNA-', '').upper()}",
-                },
-            )
-            new_features.append(clean_feat)
-
-        # rRNA
-        elif (
-            g_lower in ["rrns", "rrnl", "12s", "16s"]
-            or "rrna" in raw_type
-            or "rrn" in g_lower
-        ):
-            prod_name = (
-                "12S ribosomal RNA"
-                if g_lower in ["rrns", "12s"]
-                else (
-                    "16S ribosomal RNA"
-                    if g_lower in ["rrnl", "16s"]
-                    else f"{gene_name} ribosomal RNA"
-                )
-            )
-            clean_feat = SeqFeature(
-                location=feat.location,
-                type="rRNA",
-                qualifiers={"gene": gene_name, "product": prod_name},
-            )
-            new_features.append(clean_feat)
-
-        # CDS e Gene
-        else:
-            gene_feat = SeqFeature(
-                location=feat.location,
-                type="gene",
-                qualifiers={"gene": gene_name},
-            )
-            new_features.append(gene_feat)
-
-            cds_qualifiers = {
-                "gene": gene_name,
-                "product": get_protein_product_name(gene_name),
-                "transl_table": "2",
-            }
-
+        seen.update(spans)
+        whole = feat.location                 # the gene: exons and introns, in pieces only across the origin
+        if len(coding.parts) > 1 and len(whole.parts) == 1 and not (
+                int(coding.start) == 0 and int(coding.end) == seq_len):
+            whole = SimpleLocation(min(int(coding.start), int(whole.start)), max(int(coding.end), int(whole.end)),
+                                   coding.strand)
+        if name.startswith("trn"):
+            new_features.append(SeqFeature(location=coding, type="tRNA", qualifiers={
+                "gene": name, "product": f"tRNA-{AA3[name[3]]}"}))
+        elif name in rrna_product:
+            new_features.append(SeqFeature(location=coding, type="rRNA", qualifiers={
+                "gene": name, "product": rrna_product[name]}))
+        elif name == "CR" or feat.type.lower() in ("d_loop", "d-loop", "control_region"):
+            new_features.append(SeqFeature(location=feat.location, type="D-loop",
+                                           qualifiers={"note": "control region"}))
+        elif name in PCG:
+            new_features.append(SeqFeature(location=whole, type="gene", qualifiers={"gene": name}))
+            cds_q = {"gene": name, "product": get_protein_product_name(name), "transl_table": str(table)}
+            if codon_start > 1:
+                cds_q["codon_start"] = str(codon_start)
             if record.seq and len(record.seq) > 0:
                 try:
-                    cds_seq = feat.extract(record.seq)
-                    protein_seq = str(cds_seq.translate(table=2, cds=False)).rstrip(
-                        "*"
-                    )
-                    if protein_seq:
-                        cds_qualifiers["translation"] = protein_seq
+                    prot = translate_cds(coding.extract(record.seq), table, codon_start)
+                    if prot:
+                        cds_q["translation"] = prot
                 except Exception:
                     pass
-
-            cds_feat = SeqFeature(
-                location=feat.location, type="CDS", qualifiers=cds_qualifiers
-            )
-            new_features.append(cds_feat)
+            new_features.append(SeqFeature(location=coding, type="CDS", qualifiers=cds_q))
+        else:                                  # OL, repeats, unknown ORFs...: kept, not as a protein gene
+            new_features.append(SeqFeature(location=feat.location, type="misc_feature",
+                                           qualifiers={"note": raw}))
 
     record.features = new_features
 

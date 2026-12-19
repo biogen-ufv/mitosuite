@@ -231,7 +231,7 @@ MODULE_CATALOG = [
     },
     {
         "display_title": "🧬 rRNA Structural Analysis",
-        "desc": "12S & 16S rRNA 2D folding, consensus structure drawing, LocARNA structural alignment & dendrogram, publication supplementary PDF plates, and functional integrity scoring.",
+        "desc": "12S & 16S rRNA 2D folding, consensus structure drawing, LocARNA structural alignment & dendrogram, publication supplementary PDF plates, and rRNA completeness check.",
         "key": "rrna",
         "category": "Analysis Modules",
         "keywords": [

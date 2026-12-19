@@ -437,7 +437,7 @@ def stage_discovery(d: Path, p: Params, log: Callable) -> None:
     res, fd = _res(d, "discovery"), _figdir(d)
     mito_fa, feats, mito_id, mito_len = mito_context(d)
     collapsed = load_collapsed(d)
-    clusters = clustering.cluster_mapped_reads(collapsed, samples, p.filters())
+    clusters = clustering.cluster_mapped_reads(collapsed, samples, p.filters(), {mito_id: mito_len})
     rows = [c.to_row(samples) for c in clusters]
     if feats:
         rows = annotation.annotate_clusters_with_features(rows, feats, mito_len)

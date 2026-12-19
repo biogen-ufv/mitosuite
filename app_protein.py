@@ -8,6 +8,7 @@ import pandas as pd
 import streamlit as st
 
 from common import workspace
+from common.genes import canonical
 from common.plots import PREVIEW_DPI, show_matplotlib
 import matplotlib.pyplot as plt
 
@@ -131,6 +132,32 @@ def normalize_gene_name(raw_name: str) -> str:
     return raw_name.strip()
 
 
+_STANDARD = {"COX1", "COX2", "COX3", "CYTB", "ATP6", "ATP8", "NAD1", "NAD2", "NAD3", "NAD4", "NAD4L", "NAD5", "NAD6"}
+
+
+def standard_gene_name(*texts) -> str:
+    """First of /gene, /product, /locus_tag... that names a mitochondrial protein gene (the product counts when
+    /gene is missing or is a locus tag); otherwise the first text given."""
+    texts = [str(t) for t in texts if t and t != "N/A"]
+    for t in texts:
+        for name in (normalize_gene_name(t), re.sub(r"^ND", "NAD", canonical(t, "cds"))):
+            if name in _STANDARD:
+                return name
+    return normalize_gene_name(texts[0]) if texts else "N/A"
+
+
+def label_individuals(rows: list) -> list:
+    """Genomes of the same species become "Species (accession)": they are different individuals, to be
+    compared with each other and not merged into one."""
+    seen = {}
+    for r in rows:
+        seen.setdefault(r["Species / Organism"], {}).setdefault(r["Accession ID"], len(seen))
+    for r in rows:
+        if len(seen[r["Species / Organism"]]) > 1:
+            r["Species / Organism"] = f"{r['Species / Organism']} ({r['Accession ID']})"
+    return rows
+
+
 def safe_get_qualifier(qualifiers: dict, key: str, fallback: str = "N/A") -> str:
     """Safely extracts GenBank/GFF qualifiers."""
     if not qualifiers or not isinstance(qualifiers, dict):
@@ -176,12 +203,16 @@ def extract_cds_data(uploaded_files, codon_table: int = 5) -> list:
                         except ValueError:
                             pass
 
+                        # the code stated in the file wins over the one chosen on the page
+                        stated = safe_get_qualifier(qualifiers, "transl_table", fallback="")
+                        table_id = int(stated) if stated.isdigit() and int(stated) in CodonTable.unambiguous_dna_by_id \
+                            else codon_table
                         translation = safe_get_qualifier(qualifiers, "translation", fallback="")
                         if not translation and seq_dna:
-                            translation = translate_dna(seq_dna, table_id=codon_table)
+                            translation = translate_dna(seq_dna, table_id=table_id)
 
-                        raw_gene = safe_get_qualifier(qualifiers, "gene", fallback=safe_get_qualifier(qualifiers, "locus_tag", fallback="N/A"))
-                        gene_name = normalize_gene_name(raw_gene)
+                        gene_name = standard_gene_name(*(safe_get_qualifier(qualifiers, k)
+                                                         for k in ("gene", "product", "locus_tag", "note")))
                         product = safe_get_qualifier(qualifiers, "product", fallback="N/A")
 
                         records_data.append({
@@ -190,6 +221,7 @@ def extract_cds_data(uploaded_files, codon_table: int = 5) -> list:
                             "Accession ID": record.id or "N/A",
                             "Gene": gene_name,
                             "Product": product,
+                            "Genetic Code": table_id,
                             "DNA Length (bp)": len(seq_dna),
                             "Protein Length (aa)": len(translation) if translation else 0,
                             "DNA Sequence": seq_dna,
@@ -219,8 +251,7 @@ def extract_cds_data(uploaded_files, codon_table: int = 5) -> list:
                         else:
                             organism = str(raw_organism)
 
-                        raw_gene = attr_dict.get("gene", attr_dict.get("Name", attr_dict.get("ID", "N/A")))
-                        gene_name = normalize_gene_name(raw_gene)
+                        gene_name = standard_gene_name(*(attr_dict.get(k) for k in ("gene", "Name", "product", "ID")))
                         translation = attr_dict.get("translation", "")
                         product = attr_dict.get("product", "N/A")
 
@@ -230,13 +261,14 @@ def extract_cds_data(uploaded_files, codon_table: int = 5) -> list:
                             "Accession ID": seqid,
                             "Gene": gene_name,
                             "Product": product,
+                            "Genetic Code": codon_table,
                             "DNA Length (bp)": 0,
                             "Protein Length (aa)": len(translation) if translation else 0,
                             "DNA Sequence": "",
                             "Amino Acid Sequence": translation if translation else "Not provided"
                         })
 
-    return records_data
+    return label_individuals(records_data)
 
 
 def concatenate_cds_data(df: pd.DataFrame, selected_genes: list = None) -> pd.DataFrame:
@@ -551,6 +583,13 @@ def nei_gojobori_dnds(dna1: str, dna2: str, aa1: str = "", aa2: str = "", table_
     }
 
 
+def mean_ratio(d: pd.DataFrame) -> float:
+    """Mean dN / mean dS over the pairs where both are defined. The mean of the ratios would be ruled by the
+    pairs with a tiny dS."""
+    d = d.dropna(subset=["dN", "dS"])
+    return float(d["dN"].sum() / d["dS"].sum()) if d["dS"].sum() > 0 else float("nan")
+
+
 def compute_batch_dnds(df: pd.DataFrame, codon_table: int = 5) -> pd.DataFrame:
     """Calculates dN/dS for all species combinations across all genes automatically."""
     results = []
@@ -564,10 +603,11 @@ def compute_batch_dnds(df: pd.DataFrame, codon_table: int = 5) -> pd.DataFrame:
             row1 = group_unique[group_unique["Species / Organism"] == sp1].iloc[0]
             row2 = group_unique[group_unique["Species / Organism"] == sp2].iloc[0]
 
+            codes = sorted({int(r.get("Genetic Code", codon_table)) for r in (row1, row2)})
             res = nei_gojobori_dnds(
                 row1["DNA Sequence"], row2["DNA Sequence"],
                 row1["Amino Acid Sequence"], row2["Amino Acid Sequence"],
-                table_id=codon_table
+                table_id=codes[0] if len(codes) == 1 else codon_table
             )
 
             if res:
@@ -620,7 +660,8 @@ def main():
             "Genetic Code Table",
             options=code_options,
             index=default_idx,
-            format_func=format_func
+            format_func=format_func,
+            help="Used for the CDS whose file does not state /transl_table; otherwise the stated code is used."
         )
 
     with col_up:
@@ -867,7 +908,7 @@ def main():
 
                     m1, m2, m3, m4 = st.columns(4)
                     m1.metric("Pairs Analyzed", len(df_view))
-                    m2.metric("Global Mean dN/dS", f"{df_view['dN/dS'].mean():.4f}" if not df_view.empty else "0")
+                    m2.metric("Mean dN / mean dS", f"{mean_ratio(df_view):.4f}" if not df_view.empty else "0")
                     m3.metric("Mean dS (Synonymous)", f"{df_view['dS'].mean():.4f}" if not df_view.empty else "0")
                     m4.metric("Mean dN (Nonsynonymous)", f"{df_view['dN'].mean():.4f}" if not df_view.empty else "0")
 
@@ -879,14 +920,15 @@ def main():
                     # GRAPH 1: Mean dN/dS per Gene (Bar Chart)
                     with col_g1:
                         fig1, ax1 = plt.subplots(figsize=(6, 4), dpi=PREVIEW_DPI)
-                        df_bar = df_view.groupby("Gene")["dN/dS"].mean().reset_index()
+                        df_bar = pd.DataFrame([{"Gene": g, "dN/dS": mean_ratio(d)} for g, d in df_view.groupby("Gene")],
+                                              columns=["Gene", "dN/dS"])
 
                         ax1.bar(df_bar["Gene"], df_bar["dN/dS"], color="#3B82F6", edgecolor="black", alpha=0.8)
                         ax1.axhline(1.0, color="red", linestyle="--", linewidth=1.5, label="Neutral (dN/dS = 1.0)")
                         ax1.axhline(0.25, color="green", linestyle=":", linewidth=1.2, label="Strong Selection (< 0.25)")
 
-                        ax1.set_ylabel("Mean dN/dS")
-                        ax1.set_title("Mean dN/dS Ratio per Gene")
+                        ax1.set_ylabel("Mean dN / mean dS")
+                        ax1.set_title("Mean dN / mean dS per Gene")
                         ax1.tick_params(axis='x', rotation=45)
                         ax1.legend(fontsize=8)
                         ax1.grid(axis='y', linestyle=':', alpha=0.6)
@@ -926,7 +968,7 @@ def main():
                         hm_df = pd.DataFrame(index=sps, columns=sps, dtype=float)
 
                         for sp in sps:
-                            hm_df.loc[sp, sp] = 0.0
+                            hm_df.loc[sp, sp] = np.nan          # a genome with itself has no ratio
 
                         for _, r in sub_hm.iterrows():
                             hm_df.loc[r["Species 1"], r["Species 2"]] = r["dN/dS"]
@@ -948,11 +990,11 @@ def main():
                     st.markdown("---")
                     st.markdown("#### 📊 Evolutionary Means Summary Table")
                     df_summary = df_view.groupby("Gene").agg(
-                        Pairs=("dN/dS", "count"),
+                        Pairs=("dN", "count"),
                         Mean_dS=("dS", "mean"),
                         Mean_dN=("dN", "mean"),
-                        Mean_dNdS=("dN/dS", "mean")
                     ).reset_index()
+                    df_summary["Mean_dNdS"] = [mean_ratio(df_view[df_view["Gene"] == g]) for g in df_summary["Gene"]]
 
                     df_summary["Mean_dS"] = df_summary["Mean_dS"].round(4)
                     df_summary["Mean_dN"] = df_summary["Mean_dN"].round(4)

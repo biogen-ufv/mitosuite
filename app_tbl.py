@@ -1,10 +1,14 @@
 import io
 import csv
 import json
+import re
 import unicodedata
 import streamlit as st
 from typing import Dict, Any, List
 from Bio import SeqIO
+from Bio.SeqFeature import AfterPosition, BeforePosition
+
+from common.genes import feature_name
 
 AMINO_ACID_MAP: Dict[str, str] = {
     "phenylalanine": "Phe", "phenylalanin": "Phe", "phe": "Phe",
@@ -50,6 +54,26 @@ def clean_text(text: Any) -> str:
     return normalized.encode("ascii", "ignore").decode("utf-8")
 
 
+# whole words only: "conserved" is not Ser, and the word "tRNA" is not trnA (Ala)
+_AA_WORD = re.compile(r"(?:(?<![a-z])|(?<=trna))(" + "|".join(sorted(AMINO_ACID_MAP, key=len, reverse=True))
+                      + r")(?![a-z])", re.I)
+_TRN_GENE = re.compile(r"(?<![A-Za-z])trn([ACDEFGHIKLMNPQRSTVWY])(?![a-z])")
+
+
+def tbl_intervals(loc) -> List[str]:
+    """Feature-table lines "start<TAB>end" of a location, one per piece, 5' -> 3' (minus strand: start > end);
+    "<" marks a partial 5' end and ">" a partial 3' end."""
+    out = []
+    parts = list(loc.parts)
+    for i, p in enumerate(parts):
+        low, high = int(p.start) + 1, int(p.end)
+        cut_low = isinstance(p.start, BeforePosition)
+        cut_high = isinstance(p.end, AfterPosition)
+        a, b, cut5, cut3 = (high, low, cut_high, cut_low) if p.strand == -1 else (low, high, cut_low, cut_high)
+        out.append(f"{'<' if cut5 and i == 0 else ''}{a}\t{'>' if cut3 and i == len(parts) - 1 else ''}{b}")
+    return out
+
+
 def format_trna_product(qualifiers: dict) -> str:
     """Extracts and formats tRNA amino acid into the standard tRNA-Xaa format."""
     candidates: List[str] = []
@@ -59,16 +83,13 @@ def format_trna_product(qualifiers: dict) -> str:
             vals = [vals]
         candidates.extend(vals)
 
-    sorted_aa_keys = sorted(AMINO_ACID_MAP.keys(), key=len, reverse=True)
-
     for cand in candidates:
-        cand_lower = cand.lower()
-        for aa_key in sorted_aa_keys:
-            if aa_key in cand_lower:
-                return f"tRNA-{AMINO_ACID_MAP[aa_key]}"
-        for gene_key, aa_abbr in TRN_GENE_MAP.items():
-            if gene_key in cand_lower:
-                return f"tRNA-{aa_abbr}"
+        m = _AA_WORD.search(cand)
+        if m:
+            return f"tRNA-{AMINO_ACID_MAP[m.group(1).lower()]}"
+        m = _TRN_GENE.search(cand)
+        if m:
+            return f"tRNA-{TRN_GENE_MAP['trn' + m.group(1).lower()]}"
 
     return "tRNA-Xxx"
 
@@ -167,16 +188,10 @@ def gbk_to_tbl(gbk_str: str) -> str:
         tbl_lines.append(f">Feature {rec_id}")
 
         for feat in record.features:
-            loc = feat.location
-            if loc.strand == -1:
-                start = int(loc.end)
-                end = int(loc.start) + 1
-            else:
-                start = int(loc.start) + 1
-                end = int(loc.end)
-
             ftype = clean_text(feat.type)
-            tbl_lines.append(f"{start}\t{end}\t{ftype}")
+            intervals = tbl_intervals(feat.location)
+            tbl_lines.append(f"{intervals[0]}\t{ftype}")
+            tbl_lines.extend(intervals[1:])
 
             qualifiers = dict(feat.qualifiers)
 
@@ -216,7 +231,7 @@ def generate_wp_csv(gbk_str: str) -> str:
         "dloop_size", "dloop_gc", "gene_order", "full_sequence", "features_data"
     ])
 
-    dloop_keys = {"d_loop", "d-loop", "control_region", "regulatory", "rep_origin", "at_rich_region"}
+    dloop_keys = {"d_loop", "d-loop", "control_region", "at_rich_region"}
 
     for record in records:
         # Extract full DNA sequence
@@ -262,7 +277,7 @@ def generate_wp_csv(gbk_str: str) -> str:
             ftype_lower = feat.type.lower()
 
             # Check for D-loop / Control Region
-            is_dloop = ftype_lower in dloop_keys
+            is_dloop = ftype_lower in dloop_keys or feature_name(feat) == "CR"
             if not is_dloop and ftype_lower in ["misc_feature", "region"]:
                 prod = "".join(feat.qualifiers.get("product", [])).lower()
                 note = "".join(feat.qualifiers.get("note", [])).lower()
@@ -305,9 +320,13 @@ def gff_to_tbl(gff_str: str) -> str:
     """Converts a GFF3 (.gff) string to NCBI TBL format."""
     tbl_lines: List[str] = []
     current_seq = None
+    lengths: Dict[str, int] = {}              # of each sequence: a feature across the origin ends past it
 
     for line in gff_str.splitlines():
         line = line.strip()
+        region = re.match(r"##sequence-region\s+(\S+)\s+1\s+(\d+)", line)
+        if region:
+            lengths[region.group(1)] = int(region.group(2))
         if line.startswith("#") or not line:
             continue
 
@@ -323,8 +342,16 @@ def gff_to_tbl(gff_str: str) -> str:
             current_seq = seqid_clean
             tbl_lines.append(f">Feature {current_seq}")
 
-        start_str, end_str = (end, start) if strand == "-" else (start, end)
-        tbl_lines.append(f"{start_str}\t{end_str}\t{ftype_clean}")
+        if ftype.lower() in ("region", "source") and start == "1":
+            lengths.setdefault(seqid, int(end))
+        length = lengths.get(seqid, 0)
+        pieces = [(start, end)]
+        if length and int(start) <= length < int(end):
+            pieces = [(start, str(length)), ("1", str(int(end) - length))]
+        if strand == "-":
+            pieces = [(b, a) for a, b in reversed(pieces)]
+        tbl_lines.append(f"{pieces[0][0]}\t{pieces[0][1]}\t{ftype_clean}")
+        tbl_lines.extend(f"{a}\t{b}" for a, b in pieces[1:])
 
         attr_dict = {}
         for attr in attrs_str.split(";"):

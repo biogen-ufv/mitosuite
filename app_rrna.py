@@ -198,39 +198,77 @@ def parse_gff_mtdna_rrnas(gff_bytes: bytes, fasta_bytes: bytes = None, filename:
 # ==============================================================================
 # 4. VIENNARNA / CM-GUIDED EXECUTION & EVALUATION
 # ==============================================================================
-def evaluate_mtdna_rrna(seq: str, mfe: float, std_name: str) -> dict:
+# Of 500 animal rRNAs of RefSeq (250 12S, 250 16S), about 95% cover at least this share of the model;
+# shuffled and reverse-complemented rRNAs do not match it at all
+COMPLETE_COVERAGE = 0.80
+
+
+def rrna_model_hits(seq: str, gene: str) -> tuple[list[tuple], int] | None:
+    """Matches of `seq` to the mitochondrial rRNA model (Infernal): [(model from, model to, from, to, bits)] and the
+    model length. None when cmsearch or the models are not installed, or the search fails."""
+    exe, cm_dir = shutil.which("cmsearch"), find_ncrna_cm_dir()
+    cm = cm_dir / f"{gene}.cm" if cm_dir else None
+    if not exe or cm is None or not cm.is_file():
+        return None
+    with open(cm) as fh:
+        length = next((int(x.split()[1]) for x in fh if x.startswith("CLEN")), 0)
+    with tempfile.TemporaryDirectory() as tmp:
+        fa, tbl = os.path.join(tmp, "q.fa"), os.path.join(tmp, "q.tbl")
+        with open(fa, "w") as fh:
+            fh.write(f">q\n{seq.upper().replace('-', '')}\n")
+        for mode in (["--hmmonly"], []):         # sequence profile; then the structure too, for divergent rRNAs
+            try:
+                res = run_tool([exe, "--cpu", "2", *mode, "--toponly", "--noali", "-E", "1e-3", "--tblout", tbl,
+                                str(cm), fa], cwd=tmp, timeout=300)
+            except Exception:
+                return None
+            if res.returncode != 0:
+                return None
+            with open(tbl) as fh:
+                rows = [x.split() for x in fh if x.strip() and not x.startswith("#")]
+            if rows:
+                break
+    return sorted((int(r[5]), int(r[6]), int(r[7]), int(r[8]), float(r[14])) for r in rows), length
+
+
+def evaluate_mtdna_rrna(seq: str, mfe: float | None, std_name: str) -> dict:
+    """Completeness of an rRNA: the share of the mitochondrial 12S/16S model it covers (score, 0-100).
+    Length and folding energy do not enter it: any random sequence of the right length folds as stably."""
     length = len(seq)
+    density = round(mfe / length, 3) if length and mfe is not None else None
+    found = rrna_model_hits(seq, "rrnS" if "12S" in std_name else "rrnL") if length else ([], 1)
+    if found is None:
+        return {"score": None, "status": "⚪ Not evaluated", "mfe_density": density,
+                "flags": "Infernal or its rRNA models are not available on this server"}
+    hits, model = found
+    covered = set()
+    for lo, hi, *_ in hits:
+        covered.update(range(lo, hi + 1))
+    coverage = len(covered) / model
     flags = []
-    score = 0
-
-    exp_range = EXPECTED_LENGTHS.get(std_name, (750, 1700))
-    if exp_range[0] <= length <= exp_range[1]:
-        score += 50
+    exp = EXPECTED_LENGTHS.get(std_name)
+    if exp and not exp[0] <= length <= exp[1]:
+        flags.append(f"Length {length} nt, outside the usual {exp[0]}-{exp[1]} nt")
+    if not hits:
+        status = "🔴 Not recognized as this rRNA"
+        flags.append("No match to the mitochondrial model: wrong gene or strand, or a very divergent rRNA "
+                     "(some nematodes, for example)")
     else:
-        flags.append(f"Length out of mitochondrial range ({length} nt; expected {exp_range[0]}-{exp_range[1]} nt)")
-        score += 20
-
-    mfe_density = (mfe / length) if length > 0 else 0.0
-    if mfe_density <= -0.22:
-        score += 50
-    elif -0.22 < mfe_density <= -0.12:
-        score += 30
-        flags.append(f"Moderate MFE density ({mfe_density:.2f} kcal/mol/nt)")
-    else:
-        flags.append(f"Structural instability (MFE density {mfe_density:.2f} kcal/mol/nt)")
-
-    if score >= 80:
-        status = "🟢 Functional / Intact Genome"
-    elif 50 <= score < 80:
-        status = "🟡 Fragmented / Borderline"
-    else:
-        status = "🔴 Potential Pseudogene / NUMT"
-
+        status = ("🟢 Complete" if coverage >= COMPLETE_COVERAGE and len(hits) == 1
+                  else "🟡 Partial, interrupted or divergent")
+        if len(hits) > 1:
+            flags.append(f"Matches the model in {len(hits)} separate pieces: insertion, deletion or rearrangement")
+        for n, what in ((hits[0][0] - 1, "first"), (model - max(h[1] for h in hits), "last")):
+            if n > 0.1 * model:
+                flags.append(f"The {what} {n} positions of the model are missing")
+        for n, what in ((min(h[2] for h in hits) - 1, "5'"), (length - max(h[3] for h in hits), "3'")):
+            if n > 100:
+                flags.append(f"{n} nt beyond the model at the {what} end: check the gene boundary")
     return {
-        "score": score,
+        "score": round(100 * coverage),
         "status": status,
-        "mfe_density": round(mfe_density, 3),
-        "flags": "; ".join(flags) if flags else "No structural issues detected",
+        "mfe_density": density,
+        "flags": "; ".join(flags) if flags else "No issues detected",
     }
 
 
@@ -446,7 +484,7 @@ def render_mtdna_rrna_module():
     st.caption(
         "Extract and fold 12S/16S rRNA secondary structures, run LocARNA structural alignments "
         "with consensus drawings & dendrograms, export publication-ready supplementary PDF plates, "
-        "and assess functional integrity."
+        "and check rRNA completeness."
     )
 
     tools = detect_rna_tools()
@@ -482,7 +520,7 @@ def render_mtdna_rrna_module():
         "📥 1. Extraction & 2D Secondary Structures",
         "🧩 2. Consensus Structure & LocARNA Dendrogram",
         "📄 3. Publication Supplement (PDF Plate)",
-        "📊 4. Functional Integrity & Calculation Methodology",
+        "📊 4. rRNA Completeness",
     ])
 
     # ==========================================================================
@@ -994,51 +1032,37 @@ def render_mtdna_rrna_module():
     # TAB 4: FUNCTIONAL INTEGRITY & METHODOLOGY
     # ==========================================================================
     with tab2:
-        st.header("Functional Integrity Analysis & Calculation Methodology")
+        st.header("rRNA Completeness Check")
 
-        st.markdown(r"""
-        **1. Minimum Free Energy (MFE) Density ($\text{MFE Density}$)**
+        st.markdown("""
+        Each rRNA is compared with the mitochondrial 12S or 16S model of the MITOS project (Infernal `cmsearch`).
+        The **score** is the percentage of the model that the sequence covers.
 
-        The structural stability of mitochondrial ribosomal RNA is evaluated by normalizing the Minimum Free Energy ($\Delta G$) obtained from ViennaRNA over the total sequence length ($L$):
+        * 🟢 **Complete:** one continuous match over at least 80% of the model. About 95% of 500 animal rRNAs from
+          RefSeq reach this coverage.
+        * 🟡 **Partial, interrupted or divergent:** less than 80%, or a match in separate pieces.
+        * 🔴 **Not recognized:** no match. Shuffled and reverse-complemented rRNAs fall here, and so can very
+          divergent real ones, such as those of some nematodes.
 
-        $$\text{MFE Density} = \frac{\Delta G}{L} \quad (\text{kcal/mol/nt})$$
+        Length is shown as a remark. The folding energy (MFE) is only informative: random sequences of the same
+        composition fold with a similar energy, so it does not tell a real rRNA from another sequence.
 
-        * **High Stability ($\le -0.22 \text{ kcal/mol/nt}$):** Typical for native, fully folded mitochondrial rRNAs.
-        * **Moderate Stability ($-0.22 < \text{MFE Density} \le -0.12 \text{ kcal/mol/nt}$):** Borderline structural fold; may indicate partial truncation or pseudogenization.
-        * **Unstable ($>-0.12 \text{ kcal/mol/nt}$):** Structural disruption, characteristic of Nuclear Mitochondrial DNA segments (NUMTs).
-
-        ---
-
-        **2. Length Constraints for Mitochondrial rRNAs**
-
-        Mitochondrial rRNA length boundaries are strictly conserved across Metazoa:
-        * **12S rRNA ($rrnS$):** $750 - 1100 \text{ nucleotides}$
-        * **16S rRNA ($rrnL$):** $1200 - 1700 \text{ nucleotides}$
-
-        ---
-
-        **3. Functional Integrity Scoring (0–100 Scale)**
-
-        The integrity score $S_{\text{total}}$ is calculated as:
-
-        $$S_{\text{total}} = S_{\text{length}} + S_{\text{stability}}$$
-
-        * **Length Score ($S_{\text{length}}$):** $50 \text{ points}$ if $L_{\text{min}} \le L \text{ nt} \le L_{\text{max}}$; $20 \text{ points}$ if out of range.
-        * **Thermodynamic Score ($S_{\text{stability}}$):** $50 \text{ points}$ if $\text{MFE Density} \le -0.22$; $30 \text{ points}$ if $-0.22 < \text{MFE Density} \le -0.12$; $0 \text{ points}$ otherwise.
+        A complete rRNA is not proof of function. A recent nuclear copy (NUMT) can also be complete; telling them
+        apart takes read coverage, the neighbouring genes or a phylogeny.
         """)
 
         st.markdown("---")
-        st.subheader("Run Functional Evaluation")
+        st.subheader("Run the check")
 
         data = st.session_state["extracted_mtdna_rrnas"]
 
-        if data and st.button("📊 Evaluate Functional Integrity"):
+        if data and st.button("📊 Check rRNA Completeness"):
             report = []
             for r in data:
                 if not r["sequence"]:
                     continue
                 folded, _ = run_vienna_rrna_fold([r])
-                mfe = folded[0]["mfe"] if folded else 0.0
+                mfe = folded[0]["mfe"] if folded else None
                 eval_res = evaluate_mtdna_rrna(r["sequence"], mfe, r["standard_name"])
 
                 report.append({
@@ -1048,7 +1072,7 @@ def render_mtdna_rrna_module():
                     "GC (%)": r.get("gc_percent", calculate_gc_content(r["sequence"])),
                     "MFE (kcal/mol)": mfe,
                     "MFE Density (kcal/mol/nt)": eval_res["mfe_density"],
-                    "Integrity Score": eval_res["score"],
+                    "Model Coverage (%)": eval_res["score"],
                     "Status": eval_res["status"],
                     "Remarks": eval_res["flags"],
                 })

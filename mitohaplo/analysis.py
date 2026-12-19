@@ -431,6 +431,19 @@ def _rotate_circular_to_ref(
     shift_est = best_bin * 25
     # só rotaciona se o deslocamento for substancial (> 150 bp e < q_len - 150)
     if count >= 15 and 150 < shift_est < q_len - 150:
+        # the estimate is good to ~25 bp: the first unique k-mer of the reference gives the exact start
+        doubled = query + query[: k - 1]
+        for r_pos in range(0, 600):
+            km = ref[r_pos : r_pos + k]
+            if len(ref_index.get(km, ())) != 1:
+                continue
+            q_pos = doubled.find(km)
+            if q_pos < 0:
+                continue
+            exact = (q_pos - r_pos) % q_len
+            if abs(exact - shift_est) <= 200:
+                shift_est = exact
+                break
         rotated = query[shift_est:] + query[:shift_est]
         return rotated, shift_est
     return query, 0
@@ -653,6 +666,35 @@ def _merge_star_alignment(
     return msa
 
 
+def _rotate_to_common_start(
+    sequences: Sequence[LoadedSequence],
+    reference_id: Optional[str],
+    adjust_orientation: bool,
+) -> Tuple[Dict[str, str], List[str]]:
+    """Ungapped sequences with the circular genomes starting where the reference (chosen or longest) starts."""
+    seqs = {s.seq_id: s.sequence.replace("-", "") for s in sequences}
+    ref_id = reference_id if reference_id in seqs else max(seqs, key=lambda sid: len(seqs[sid]))
+    ref = seqs[ref_id]
+    k = 13 if len(ref) >= 1000 else 9
+    index = _kmer_positions(ref, k=k)
+    warnings: List[str] = []
+    flipped = rotated = 0
+    for sid, seq in seqs.items():
+        if sid == ref_id:
+            continue
+        if adjust_orientation:
+            seq, was_rc = _maybe_reverse_complement(seq, index, k=k)
+            flipped += was_rc
+        seq, shift = _rotate_circular_to_ref(seq, ref, index, k=k)
+        rotated += shift > 0
+        seqs[sid] = seq
+    if flipped:
+        warnings.append(f"{flipped} sequence(s) reverse-complemented to match the reference '{ref_id}'.")
+    if rotated:
+        warnings.append(f"{rotated} mitogenome(s) rotated to start where '{ref_id}' starts.")
+    return seqs, warnings
+
+
 def align_sequences(
     sequences: Sequence[LoadedSequence],
     method: str = "auto",
@@ -705,12 +747,15 @@ def align_sequences(
             )
         else:
             try:
+                if circular_rotate:
+                    to_align, notes = _rotate_to_common_start(sequences, reference_id, adjust_orientation)
+                else:
+                    to_align, notes = {s.seq_id: s.sequence.replace("-", "") for s in sequences}, []
                 with tempfile.TemporaryDirectory() as tmpdir:
                     in_fa = Path(tmpdir) / "input.fasta"
                     with open(in_fa, "w", encoding="utf-8") as fh:
                         for s in sequences:
-                            ungapped = s.sequence.replace("-", "")
-                            fh.write(f">{s.seq_id}\n{ungapped}\n")
+                            fh.write(f">{s.seq_id}\n{to_align[s.seq_id]}\n")
                     cmd = [mafft_bin, "--auto", "--quiet"]
                     if adjust_orientation:
                         cmd.append("--adjustdirection")
@@ -729,7 +774,7 @@ def align_sequences(
                             )
                         aligned_map[rid] = _clean_sequence(str(r.seq))
                     if len(aligned_map) == len(sequences):
-                        return aligned_map, "MAFFT (--auto)", warnings
+                        return aligned_map, "MAFFT (--auto)", notes + warnings
             except Exception as exc:
                 warnings.append(
                     f"MAFFT failed ({exc}); using the reference-guided alignment."
@@ -817,10 +862,62 @@ def _compute_distance_between(
     return diffs, compared
 
 
+def group_haplotypes(seqs: List[str], gap_as_fifth_state: bool = False) -> Tuple[List[int], List[str], int]:
+    """Haplotype of each sequence (index), sequence of each haplotype, and how many sequences fitted more
+    than one haplotype because of their missing data.
+
+    Missing or ambiguous bases are not differences: a sequence joins the haplotype it agrees with at every
+    site both know. The most complete sequences define the haplotypes first; one that fits several goes to
+    the most frequent. The haplotype sequence takes the known bases of its members."""
+    if not seqs:
+        return [], [], 0
+    valid = VALID_DNA | {"-"} if gap_as_fifth_state else VALID_DNA
+    codes = np.array([ord(c) for c in valid], dtype=np.uint8)
+    arr = np.frombuffer("".join(seqs).encode("ascii"), dtype=np.uint8).reshape(len(seqs), -1)
+    known = np.isin(arr, codes)
+    groups: Dict[str, List[int]] = defaultdict(list)
+    for i, s in enumerate(seqs):
+        groups[s].append(i)
+    missing = (~known).sum(axis=1)
+    labels = [0] * len(seqs)
+    if not missing.any():
+        for h, members in enumerate(groups.values()):
+            for i in members:
+                labels[i] = h
+        return labels, list(groups), 0
+
+    cons: List[np.ndarray] = []
+    cons_known: List[np.ndarray] = []
+    sizes: List[int] = []
+    ambiguous = 0
+    for members in sorted(groups.values(), key=lambda m: (missing[m[0]], -len(m), m[0])):
+        a, ok = arr[members[0]], known[members[0]]
+        fits = [h for h in range(len(cons)) if not np.any((cons[h] != a) & cons_known[h] & ok)]
+        if fits:
+            h = max(fits, key=lambda x: (sizes[x], -x))
+            ambiguous += len(members) if len(fits) > 1 else 0
+            new = ok & ~cons_known[h]
+            cons[h][new] = a[new]
+            cons_known[h] |= ok
+            sizes[h] += len(members)
+        else:
+            h = len(cons)
+            cons.append(a.copy())
+            cons_known.append(ok.copy())
+            sizes.append(len(members))
+        for i in members:
+            labels[i] = h
+    return labels, [c.tobytes().decode("ascii") for c in cons], ambiguous
+
+
 def compute_diversity_stats(
-    seqs: List[str], gap_as_fifth_state: bool = False
+    seqs: List[str], gap_as_fifth_state: bool = False, haplotypes: Optional[Sequence[int]] = None
 ) -> Tuple[DiversityStats, np.ndarray, Counter]:
-    """Calcula métricas padrão de diversidade mitocondrial para um conjunto de sequências."""
+    """Calcula métricas padrão de diversidade mitocondrial para um conjunto de sequências.
+
+    haplotypes: haplotype of each sequence (group_haplotypes); worked out here when not given.
+    With missing data, k and theta use at each site the number of sequences that have it, and
+    Tajima's D uses only the sites present in every sequence."""
     n = len(seqs)
     L = len(seqs[0]) if seqs else 0
     valid_chars = VALID_DNA | {"-"} if gap_as_fifth_state else VALID_DNA
@@ -845,7 +942,7 @@ def compute_diversity_stats(
         return empty, np.zeros((n, n), dtype=float), Counter()
 
     # Contagem de haplótipos
-    hap_counts = Counter(seqs)
+    hap_counts = Counter(group_haplotypes(seqs, gap_as_fifth_state)[0] if haplotypes is None else haplotypes)
     h = len(hap_counts)
 
     # Diversidade haplotípica (Nei 1987)
@@ -866,6 +963,11 @@ def compute_diversity_stats(
     segregating = 0
     pis = 0
     singletons = 0
+    seg_complete = 0          # segregating sites present in every sequence, and their pairwise differences
+    k_complete = 0.0
+    k_sites = 0.0             # sum over sites of the mean pairwise difference / of 1/a1, at each site's n
+    theta_sites = 0.0
+    harmonic = np.concatenate([[0.0, 0.0], np.cumsum(1.0 / np.arange(1, max(n, 2)))])      # a1 of n sequences
     arr = np.frombuffer("".join(seqs).encode("ascii"), dtype=np.uint8).reshape(n, L)
     valid_codes = np.array([ord(c) for c in valid_chars], dtype=np.uint8)
 
@@ -878,6 +980,13 @@ def compute_diversity_stats(
         uniq, cnts = np.unique(valid_col, return_counts=True)
         if uniq.size > 1:
             segregating += 1
+            m = int(valid_col.size)
+            site_diff = (m * m - int(np.sum(cnts.astype(np.int64) ** 2))) / (m * (m - 1))
+            k_sites += site_diff
+            theta_sites += 1.0 / harmonic[m]
+            if m == n:
+                seg_complete += 1
+                k_complete += site_diff
             if np.sum(cnts >= 2) >= 2:
                 pis += 1
             else:
@@ -886,7 +995,6 @@ def compute_diversity_stats(
     # Matriz de distâncias par-a-par e mismatch distribution
     dist_mat = np.zeros((n, n), dtype=float)
     mismatch: Counter = Counter()
-    total_diffs = 0.0
     total_pi_terms = 0.0
     n_pairs = n * (n - 1) // 2
 
@@ -906,17 +1014,16 @@ def compute_diversity_stats(
             dist_mat[i, j] = d
             dist_mat[j, i] = d
             mismatch[d] += 1
-            total_diffs += d
             if comp > 0:
                 total_pi_terms += d / comp
 
-    k_mean = (total_diffs / n_pairs) if n_pairs > 0 else 0.0
+    k_mean = k_sites
     pi = (total_pi_terms / n_pairs) if n_pairs > 0 else 0.0
 
     # Watterson's theta e Tajima's D
     if n >= 2:
         a1 = sum(1.0 / i for i in range(1, n))
-        theta_w_seq = segregating / a1 if a1 > 0 else 0.0
+        theta_w_seq = theta_sites
         theta_w_site = theta_w_seq / L if L > 0 else 0.0
     else:
         a1 = 0.0
@@ -924,7 +1031,7 @@ def compute_diversity_stats(
         theta_w_site = 0.0
 
     tajimas_d: Optional[float] = None
-    if n >= 4 and segregating > 0 and a1 > 0:
+    if n >= 4 and seg_complete > 0 and a1 > 0:
         a2 = sum(1.0 / (i * i) for i in range(1, n))
         b1 = (n + 1.0) / (3.0 * (n - 1.0))
         b2 = (2.0 * (n * n + n + 3.0)) / (9.0 * n * (n - 1.0))
@@ -932,9 +1039,9 @@ def compute_diversity_stats(
         c2 = b2 - ((n + 2.0) / (a1 * n)) + (a2 / (a1 * a1))
         e1 = c1 / a1
         e2 = c2 / (a1 * a1 + a2)
-        var_d = e1 * segregating + e2 * segregating * (segregating - 1)
+        var_d = e1 * seg_complete + e2 * seg_complete * (seg_complete - 1)
         if var_d > 0:
-            tajimas_d = (k_mean - theta_w_seq) / math.sqrt(var_d)
+            tajimas_d = (k_complete - seg_complete / a1) / math.sqrt(var_d)
 
     # GC% médio
     gc_vals = []
@@ -1101,18 +1208,26 @@ def analyze_mitochondrial_sequences(
     n_missing_cells = sum(1 for s in filt_list for ch in s if ch not in valid_for_col)
     if n_missing_cells:
         warnings.append(
-            f"{n_missing_cells} missing/ambiguous base(s) kept by the missing-data threshold: sequences that "
-            "differ only by missing data are counted as different haplotypes (as in DnaSP/PopART), "
-            "while distances ignore the missing sites."
+            f"{n_missing_cells} missing/ambiguous base(s) kept by the missing-data threshold: they do not count as "
+            "differences, so a sequence joins the haplotype it agrees with at every site both have. "
+            "Tajima's D uses only the sites present in every sequence of the group."
         )
 
     # Colapsa em haplótipos únicos
-    seq_groups: Dict[str, List[str]] = defaultdict(list)
+    labels, hap_seqs, n_ambiguous = group_haplotypes(filt_list, gap_as_fifth)
+    label_of = dict(zip(sample_ids, labels))
+    members_of: Dict[int, List[str]] = defaultdict(list)
     for sid in sample_ids:
-        seq_groups[filtered_sequences[sid]].append(sid)
+        members_of[label_of[sid]].append(sid)
+    if n_ambiguous:
+        warnings.append(
+            f"{n_ambiguous} sequence(s) fit more than one haplotype because of their missing data and were put in the "
+            "most frequent one: the number of haplotypes and Hd depend on this choice. Lower the missing-data "
+            "threshold or restrict the window to avoid it."
+        )
 
     sorted_groups = sorted(
-        seq_groups.items(), key=lambda kv: (-len(kv[1]), kv[1][0])
+        ((hap_seqs[h], members) for h, members in members_of.items()), key=lambda kv: (-len(kv[1]), kv[1][0])
     )
 
     populations = sorted({sample_to_population.get(sid, "Pop1") for sid in sample_ids})
@@ -1155,7 +1270,7 @@ def analyze_mitochondrial_sequences(
 
     # Estatísticas globais
     overall_stats, sample_dist_mat, mismatch_counts = compute_diversity_stats(
-        filt_list, gap_as_fifth_state=gap_as_fifth
+        filt_list, gap_as_fifth_state=gap_as_fifth, haplotypes=labels
     )
 
     # Estatísticas por população
@@ -1167,7 +1282,8 @@ def analyze_mitochondrial_sequences(
             if sample_to_population.get(sid, "Pop1") == pop
         ]
         p_stats, _, _ = compute_diversity_stats(
-            pop_seqs, gap_as_fifth_state=gap_as_fifth
+            pop_seqs, gap_as_fifth_state=gap_as_fifth,
+            haplotypes=[label_of[sid] for sid in sample_ids if sample_to_population.get(sid, "Pop1") == pop],
         )
         pop_rows.append(
             {
@@ -1188,10 +1304,14 @@ def analyze_mitochondrial_sequences(
         )
     pop_stats_df = pd.DataFrame(pop_rows)
 
+    # differences per site both sequences have: raw counts would shrink with the missing data
+    usable = np.isin(np.frombuffer("".join(filt_list).encode("ascii"), dtype=np.uint8).reshape(n_seqs, -1),
+                     [ord(c) for c in valid_for_col]).astype(np.int64)
+    dist_per_site = sample_dist_mat / np.maximum(usable @ usable.T, 1)
     pairwise_fst = _compute_pairwise_fst(
         sample_ids,
         {sid: sample_to_population.get(sid, "Pop1") for sid in sample_ids},
-        sample_dist_mat,
+        dist_per_site,
         len(kept_indices),
     )
 

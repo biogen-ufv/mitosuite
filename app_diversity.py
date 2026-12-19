@@ -66,7 +66,7 @@ def main():
     st.title("🧬 Nucleotide Diversity & Selection")
     st.caption("Per-gene alignments (PCGs codon-aware: protein alignment with MAFFT, back-translated), "
                "variable and parsimony-informative sites, nucleotide diversity π (Nei 1987), mean K2P "
-               "distance, mean dN/dS (Nei–Gojobori) and sliding-window π: which genes are the best markers "
+               "distance, mean dN / mean dS (Nei–Gojobori) and sliding-window π: which genes are the best markers "
                "and where the hotspots are. The alignments and partitions also download for phylogenetics.")
     files = workspace.uploader("GenBank files (≥ 3 genomes)", type=["gb", "gbk", "gbff"],
                                accept_multiple_files=True, key="div_up")
@@ -84,7 +84,7 @@ def main():
     c1, c2, c3 = st.columns(3)
     window = c1.number_input("Window (bp)", 50, 2000, 300, 50, key="div_win")
     step = c2.number_input("Step (bp)", 5, 500, 25, 5, key="div_step")
-    dnds = c3.checkbox("Mean dN/dS per PCG", len(recs) <= 30, key="div_dnds",
+    dnds = c3.checkbox("Mean dN / mean dS per PCG", len(recs) <= 30, key="div_dnds",
                        help="All pairs per gene; slow above ~30 genomes. dS saturates between distant taxa.")
     choice = bg.controls("diversity", default_background=len(recs) > 40 or (dnds and len(recs) > 20),
                          hint="About 1 min for 30 genomes with dN/dS; grows quickly with more genomes.")
@@ -118,7 +118,7 @@ def _results():
         show_plotly(_bars(tab, "pi", "Nucleotide diversity per gene"), "pi_per_gene", key="div_pi_fig")
     with b:
         if "mean dN/dS" in tab:
-            show_plotly(_bars(tab[tab.type == "PCG"], "mean dN/dS", "Mean dN/dS per PCG"), "dnds_per_gene",
+            show_plotly(_bars(tab[tab.type == "PCG"], "mean dN/dS", "Mean dN / mean dS per PCG"), "dnds_per_gene",
                         key="div_dnds_fig")
         else:
             show_plotly(_bars(tab, "mean K2P", "Mean K2P distance per gene"), "k2p_per_gene", key="div_k2p_fig")

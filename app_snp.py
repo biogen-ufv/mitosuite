@@ -14,6 +14,7 @@ from Bio import SeqIO
 
 from common.files import safe_filename, session_dir, unique_safe_names
 from common.plots import PREVIEW_DPI, PUBLICATION_DPI, fig_to_bytes, show_matplotlib
+from common.variants import load_table, shift_deletion, shift_insertion
 
 # Path definitions
 ROOT = Path(__file__).resolve().parent
@@ -82,16 +83,14 @@ def load_annotation_db(db_path_str: str = "") -> pd.DataFrame:
     if db_path_str and Path(db_path_str).exists():
         return pd.read_csv(db_path_str, dtype=str, on_bad_lines="skip")
     merged = None
+    rcrs = str(next(SeqIO.parse(str(BUILTIN_HUMAN_GB), "genbank")).seq).upper()
     for name, path in VARIANT_DB_FILES.items():
         if not path.exists():
             continue
-        df = pd.read_csv(path, dtype=str, on_bad_lines="skip")
+        df = load_table(path, rcrs)
         if "mutation" not in df.columns:
             continue
-        df = df.dropna(subset=["mutation"])
-        info = [c for c in df.columns if c != "mutation"]
-        df = (df.groupby("mutation")[info].agg(lambda v: " | ".join(sorted({x for x in v.dropna() if x})))
-              .add_prefix(f"{name}: ").reset_index())
+        df = df.rename(columns={c: f"{name}: {c}" for c in df.columns if c != "mutation"})
         merged = df if merged is None else merged.merge(df, on="mutation", how="outer")
     return merged if merged is not None else pd.DataFrame(columns=["mutation"])
 
@@ -184,6 +183,7 @@ def parse_sam_for_variants(sam_path: Path, ref_seq: str) -> List[Dict]:
 
             cigar_tuples = re.findall(r"(\d+)([MIDNSHP=X])", cigar)
             seq_pos = 0
+            indels, differs = [], []          # of this alignment; 0-based columns where the bases differ
 
             for length_str, op in cigar_tuples:
                 length = int(length_str)
@@ -196,6 +196,8 @@ def parse_sam_for_variants(sam_path: Path, ref_seq: str) -> List[Dict]:
                             break
                         rbase = ref_seq[ref_pos + i]
                         qbase = seq[seq_pos + i]
+                        if rbase != qbase:
+                            differs.append(ref_pos + i)
                         # N / IUPAC on either side is missing data, not a variant (rCRS has N at 3107)
                         if rbase != qbase and rbase in ACGT and qbase in ACGT:
                             variants.append(
@@ -211,32 +213,30 @@ def parse_sam_for_variants(sam_path: Path, ref_seq: str) -> List[Dict]:
                     ref_pos += length
                 elif op == "I":
                     ins_seq = seq[seq_pos : seq_pos + length]
-                    variants.append(
-                        {
-                            "position": ref_pos,
-                            "ref": "-",
-                            "alt": ins_seq,
-                            "type": "INS",
-                            "seq_id": qname,
-                        }
-                    )
+                    indels.append(("INS", ref_pos, ins_seq))
                     seq_pos += length
                 elif op == "D":
-                    del_seq = ref_seq[ref_pos : ref_pos + length]
-                    variants.append(
-                        {
-                            "position": ref_pos + 1,
-                            "ref": del_seq,
-                            "alt": "-",
-                            "type": "DEL",
-                            "seq_id": qname,
-                        }
-                    )
+                    # the N at 3107 of the rCRS is a placeholder: every human sequence "lacks" it
+                    for m in re.finditer(r"[ACGT]+", ref_seq[ref_pos : ref_pos + length]):
+                        indels.append(("DEL", ref_pos + m.start(), m.group()))
                     ref_pos += length
                 elif op == "S":                  # soft-clipped bases are in SEQ, hard-clipped ones are not
                     seq_pos += length
-                elif op in ("N", "P"):
+                elif op == "N":
                     ref_pos += length
+
+            # 3' rule, from the last indel to the first: a shift stops at the next difference of the sample
+            stop = min(ref_pos, len(ref_seq))
+            for kind, at, bases in reversed(indels):
+                limit = min([d for d in differs if d >= at] + [stop])
+                if kind == "DEL":
+                    at = shift_deletion(ref_seq, at, len(bases), limit)
+                    position, ref, alt = at + 1, ref_seq[at : at + len(bases)], "-"
+                else:
+                    at, bases = shift_insertion(ref_seq, at, bases, limit)
+                    position, ref, alt = at, "-", bases
+                stop = min(stop, at)
+                variants.append({"position": position, "ref": ref, "alt": alt, "type": kind, "seq_id": qname})
     return variants
 
 

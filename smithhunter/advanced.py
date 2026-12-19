@@ -170,17 +170,23 @@ def analyze_isomirs_and_editing(
     # >= 50% of the read inside it (the clustering rule)
     for item in reads:
         r, w = item if isinstance(item, tuple) else (item, 1)
+        genome_len = len(mito_seqs.get(r.chrom, "")) if mito_seqs else 0
         cands = by_chrom_strand.get((r.chrom, r.strand))
         if not cands:
             continue
         best_cid: str | None = None
         best_ov = 0
+        shift = 0
         for row in cands:
-            ov = min(r.end, int(row["end"])) - max(r.start, int(row["start"]))
-            if ov > best_ov:
-                best_ov = ov
-                best_cid = str(row["cluster_id"])
+            # a cluster across the origin ends past the genome length: the read may lie on its second half
+            for k in ((0, genome_len) if genome_len and int(row["end"]) > genome_len else (0,)):
+                ov = min(r.end + k, int(row["end"])) - max(r.start + k, int(row["start"]))
+                if ov > best_ov:
+                    best_ov, shift = ov, k
+                    best_cid = str(row["cluster_id"])
         if best_cid is not None and best_ov >= 0.5 * (r.end - r.start):
+            if shift:
+                r = MappedRead(r.chrom, r.start + shift, r.end + shift, r.strand, r.seq_rna, r.read_name, r.sample)
             cluster_reads[best_cid].append((r, w))
 
     default_chrom = next(iter(mito_seqs.keys())) if mito_seqs else ""

@@ -24,7 +24,7 @@ R = {
     "spacer": ("Spacers and Overlaps", [("upload", 0, ["homo_sapiens-mitNC_012920.gb"]), ("click", "Run Extraction"),
                               ("click", "Run Cross-BLAST")]),
     "rrna": ("rRNA Structural", [("upload", 0, ["aves5.gb"]), ("click", "Extract 12S and 16S"), ("click", "Fold Secondary"),
-                      ("tabclick", ["Evaluate Functional Integrity"])]),
+                      ("tabclick", ["Check rRNA Completeness"])]),
     "trna": ("tRNA Structural", [("upload", 0, ["homo_sapiens-mitNC_012920.gb"]), ("click", "Process & Generate 2D")]),
     "repeats": ("Repeats Analysis", [("upload", 0, ["homo_sapiens-mitNC_012920.fasta"]), ("click", "Run Analysis")]),
     "qmgr": ("qMGR", [("upload", 0, ["aves5.gb"]), ("tabs",)]),

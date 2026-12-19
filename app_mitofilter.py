@@ -2,6 +2,7 @@ import io
 from copy import deepcopy
 from Bio import SeqIO
 from Bio.Align import PairwiseAligner
+from Bio.Seq import Seq
 import streamlit as st
 
 
@@ -54,6 +55,12 @@ def main():
         step=5,
     )
 
+    orient = st.checkbox(
+        "Write sequences found on the other strand in the direction of the reference", value=True,
+        help="Both strands are always compared. When on, a sequence that matches the reference as its reverse "
+             "complement is reverse-complemented in the output.",
+    )
+
     # Space validation
     has_space_header = " " in header_name
     has_space_file = " " in file_name_input
@@ -91,12 +98,12 @@ def main():
             if ref_file:
                 ref_string = io.StringIO(ref_file.getvalue().decode("utf-8"))
                 for r in SeqIO.parse(ref_string, "fasta"):
-                    ref_seq = str(r.seq).upper()
+                    ref_seq = str(r.seq).upper().replace("-", "").replace("U", "T")
                     break
             elif ref_text.strip():
                 lines = ref_text.strip().split("\n")
                 seq_str = "".join([l.strip() for l in lines if not l.startswith(">")])
-                ref_seq = seq_str.upper()
+                ref_seq = "".join(seq_str.split()).upper().replace("-", "").replace("U", "T")
 
             if not ref_seq:
                 st.error("Failed to extract reference sequence.")
@@ -111,19 +118,27 @@ def main():
                 query_string = io.StringIO(query_file.getvalue().decode("utf-8"))
                 records = list(SeqIO.parse(query_string, "fasta"))
 
-                mito_records = []
+                mito_records, found = [], []
                 progress_bar = st.progress(0)
 
                 for idx, record in enumerate(records):
-                    seq_str = str(record.seq).upper()
-                    score = aligner.score(seq_str, ref_seq)
+                    seq_str = str(record.seq).upper().replace("-", "").replace("U", "T")
+                    if not seq_str:
+                        continue
+                    forward = aligner.score(ref_seq, seq_str)
+                    reverse = aligner.score(ref_seq, str(Seq(seq_str).reverse_complement()))
+                    score = max(forward, reverse)
                     min_len = min(len(seq_str), len(ref_seq))
                     identity_approx = (
                         (score / min_len) * 100 if min_len > 0 else 0
                     )
 
                     if identity_approx >= min_identity:
+                        if reverse > forward and orient:
+                            record.seq = record.seq.reverse_complement()
                         mito_records.append(record)
+                        found.append({"Original ID": record.id, "Strand": "-" if reverse > forward else "+",
+                                      "Length (nt)": len(seq_str), "Score (%)": round(identity_approx, 1)})
 
                     progress_bar.progress((idx + 1) / len(records))
 
@@ -137,6 +152,7 @@ def main():
                     )
                     rec_copy.description = ""
                     formatted_records.append(rec_copy)
+                    found[i] = {"New ID": rec_copy.id, **found[i]}
 
                 output_io = io.StringIO()
                 SeqIO.write(formatted_records, output_io, "fasta")
@@ -150,6 +166,7 @@ def main():
                     "count": len(mito_records),
                     "data": output_io.getvalue(),
                     "filename": clean_filename,
+                    "found": found,
                 }
 
     # Render persisted results
@@ -162,6 +179,7 @@ def main():
             st.success(
                 f"Identified **{res['count']}** sequences with mitochondrial similarity!"
             )
+            st.dataframe(res.get("found", []), use_container_width=True, hide_index=True)
             st.download_button(
                 label=f"📥 Download {res['filename']}",
                 data=res["data"],

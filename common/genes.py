@@ -319,3 +319,24 @@ def _feature_name_raw(feature) -> str:
             if c in _rg.ALL_GENES or c in ("trnL", "trnS"):
                 return c
     return first
+
+
+def translate_cds(nt, table: int = 2, codon_start: int = 1) -> str:
+    """Protein of a CDS as GenBank /translation writes it: from /codon_start, an alternative start codon of
+    the table read as Met (ATT, ATA, GTG... in mitochondrial codes), stop codons and an incomplete final
+    codon (T--, TA- completed by polyadenylation) left out, internal stops kept as '*'."""
+    from Bio.Data import CodonTable
+    from Bio.Seq import Seq
+
+    s = str(nt).upper().replace("U", "T")[max(0, int(codon_start or 1) - 1):]
+    s = s[: len(s) - len(s) % 3]
+    if not s:
+        return ""
+    prot = str(Seq(s).translate(table=table))
+    try:
+        starts = CodonTable.unambiguous_dna_by_id[table].start_codons
+    except KeyError:
+        starts = ["ATG"]
+    if int(codon_start or 1) == 1 and s[:3] in starts:
+        prot = "M" + prot[1:]
+    return prot.rstrip("*")

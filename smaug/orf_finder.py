@@ -34,7 +34,9 @@ _HYDROPHOBIC = set("AILMFWV")
 _AROMATIC = set("FWY")
 
 # Curated benchmark library of well-characterized Mitochondrial-Derived Peptides (MDPs)
-# Used for fast offline motif/homology screening even when BLAST is disabled.
+# Used for fast offline motif/homology screening even when BLAST is disabled. Every sequence is encoded in the
+# human reference (tests/test_batch5.py). Gau (COX1 antisense) is not here: the human protein was deduced from a
+# nuclear copy of COX1 (Faure et al. 2011), the mitochondrial one has stop codons.
 KNOWN_MDPS: Dict[str, str] = {
     "Humanin (24aa, MT-RNR2)": "MAPRGFSCLLLLTSEIDLPVKRRA",
     "Humanin-cyto (21aa, MT-RNR2)": "MAPRGFSCLLLLTSEIDLPVK",
@@ -45,8 +47,7 @@ KNOWN_MDPS: Dict[str, str] = {
     "SHLP4 (26aa, MT-RNR2)": "MLEVMFLVNRRGKICRVPFTFFNLSL",
     "SHLP5 (24aa, MT-RNR2)": "MYCSEVGFCSEVAPTEIFNAGLVV",
     "SHLP6 (20aa, MT-RNR2)": "MLDQDIPMVQPLLKVRLFND",
-    "SHMOOSE (58aa, MT-TS2/ND5)": "MRLGGSRSLPPWPPPRTRLSPPPTRPRPRSRPRLPPTRPRPRSRPRLPPTRPRPRSRP",
-    "Gau-human (100aa, COX1-AS)": "MLLHNLRLMLLLLLLHLL",
+    "SHMOOSE (58aa, MT-TS2/ND5)": "MPPCLTTWLSQLLKDNSYPLVLGPKNFGATPNKSNNHAHYYNHPNPDFPNSPHPYHPR",
 }
 
 
@@ -298,6 +299,23 @@ def _scan_strand_orfs(
     return found
 
 
+def _scan_known_mdps(seqs: Dict[int, str], genome_len: int, config: AnalysisConfig, circular: bool) -> List[tuple]:
+    """ORFs of the standard code (ATG start) that match a known peptide. Humanin, MOTS-c and most SHLPs are
+    read by cytosolic ribosomes: in the vertebrate mitochondrial code AGR is a stop and ATA is Met, so a scan
+    with that code misses or changes them. Best start of each stop codon only."""
+    code = get_genetic_code(1)
+    best: Dict[Tuple[int, int], Tuple[float, tuple]] = {}
+    for strand, seq in seqs.items():
+        for cand in _scan_strand_orfs(seq=seq, strand=strand, genome_len=genome_len, start_codons={"ATG"},
+                                      stop_codons=code.stop_codons(), min_aa=config.min_aa, max_aa=config.max_aa,
+                                      allow_nested=True, circular=circular):
+            name, ident = screen_known_mdps(code.translate(cand[6][:-3], to_stop=False, cds_start_met=True))
+            key = (strand, cand[1] if strand == 1 else cand[0])
+            if name and (key not in best or ident > best[key][0]):
+                best[key] = (ident, cand)
+    return [cand for _, cand in best.values()]
+
+
 def find_hidden_orfs(genome: GenomeRecord, config: AnalysisConfig) -> List[HiddenORF]:
     """Discover hidden mitochondrial ORFs across up to 6 reading frames."""
     gcode = get_genetic_code(config.genetic_code)
@@ -350,12 +368,21 @@ def find_hidden_orfs(genome: GenomeRecord, config: AnalysisConfig) -> List[Hidde
             )
         )
 
+    candidates = [(c, config.genetic_code) for c in raw_candidates]
+    if config.genetic_code != 1 and not config.custom_start_codons:
+        seqs = {s: seq if s == 1 else reverse_complement(seq) for s in config.strands}
+        same = {(c[0], c[1], c[2]) for c in raw_candidates
+                if gcode.translate(c[6][:-3], to_stop=False, cds_start_met=True)
+                == get_genetic_code(1).translate(c[6][:-3], to_stop=False, cds_start_met=True)}
+        candidates += [(c, 1) for c in _scan_known_mdps(seqs, genome_len, config, is_circular)
+                       if (c[0], c[1], c[2]) not in same]
+
     # Filter out canonical CDS and in-frame CDS sub-ORFs
     orfs: List[HiddenORF] = []
     # Sort deterministically by genomic start, then strand, then longer first
-    raw_candidates.sort(key=lambda x: (x[0], -x[2], -len(x[6])))
+    candidates.sort(key=lambda x: (x[0][0], -x[0][2], -len(x[0][6]), x[1]))
 
-    for g_start, g_end, strand, frame_label, start_codon, stop_codon, nt_seq, wraps in raw_candidates:
+    for (g_start, g_end, strand, frame_label, start_codon, stop_codon, nt_seq, wraps), code_id in candidates:
         if _is_canonical_cds_or_suborf(
             start=g_start,
             end=g_end,
@@ -368,7 +395,7 @@ def find_hidden_orfs(genome: GenomeRecord, config: AnalysisConfig) -> List[Hidde
         ):
             continue
 
-        aa_seq = gcode.translate(nt_seq[:-3], to_stop=False, cds_start_met=True)
+        aa_seq = get_genetic_code(code_id).translate(nt_seq[:-3], to_stop=False, cds_start_met=True)
         # Skip ORFs containing internal stops or excessive ambiguous residues
         if "*" in aa_seq or aa_seq.count("X") > max(1, len(aa_seq) // 5):
             continue
@@ -389,7 +416,7 @@ def find_hidden_orfs(genome: GenomeRecord, config: AnalysisConfig) -> List[Hidde
             nt_sequence=nt_seq,
             aa_sequence=aa_seq,
             wraps_origin=wraps,
-            genetic_code=config.genetic_code,
+            genetic_code=code_id,
             gc_content=biophys["gc_content"],
             molecular_weight_da=biophys["molecular_weight_da"],
             isoelectric_point=biophys["isoelectric_point"],

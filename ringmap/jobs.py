@@ -115,7 +115,17 @@ def _write_json(path: Path, data: dict) -> None:
     tmp.replace(path)
 
 
+_JOB_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}")
+
+
+def valid_id(job_id: str) -> bool:
+    """A plain folder name of JOBS_DIR: IDs come from links and text boxes."""
+    return bool(_JOB_ID.fullmatch(job_id or ""))
+
+
 def read_status(job_id: str) -> dict | None:
+    if not valid_id(job_id):
+        return None
     p = JOBS_DIR / job_id / "status.json"
     if not p.exists():
         return None
@@ -149,11 +159,29 @@ def list_jobs(limit: int = 50) -> list[dict]:
 DEDUPE_SECONDS = int(os.environ.get("ANNOT_DEDUPE_SECONDS", 600))
 
 
-def _fingerprint(recs: list, params: Params, email: str, organism_from_headers: bool = False) -> str:
+def _clean_overrides(overrides: dict[str, str] | None, valid_ids: set[str] | None = None) -> dict[str, str]:
+    """Normalize per-sequence organism overrides (collapse whitespace, drop empty/unknown IDs)."""
+    if not overrides:
+        return {}
+    out: dict[str, str] = {}
+    for k, v in overrides.items():
+        uid = str(k)
+        if valid_ids is not None and uid not in valid_ids:
+            continue
+        name = " ".join(str(v or "").split())
+        if name:
+            out[uid] = name
+    return out
+
+
+def _fingerprint(recs: list, params: Params, email: str, organism_from_headers: bool = False,
+                 organism_overrides: dict[str, str] | None = None) -> str:
     h = hashlib.sha256()
     for u, desc, s in recs:
         h.update((f"{u}\t{desc}\t{s}\n" if organism_from_headers else f"{u}\t{s}\n").encode())
     h.update(json.dumps(asdict(params), sort_keys=True, default=str).encode())
+    if organism_overrides:
+        h.update(json.dumps(organism_overrides, sort_keys=True).encode())
     h.update(email.lower().encode())
     return h.hexdigest()
 
@@ -178,19 +206,21 @@ def _recent_duplicate(fp: str) -> str | None:
 
 
 def submit_once(fasta_text: str, params: Params, label: str = "", email: str = "",
-                organism_from_headers: bool = True) -> tuple[str, bool]:
+                organism_from_headers: bool = True,
+                organism_overrides: dict[str, str] | None = None) -> tuple[str, bool]:
     """Like submit(), but an identical job submitted in the last DEDUPE_SECONDS is reused.
     Returns (job id, created now?)."""
     JOBS_DIR.mkdir(parents=True, exist_ok=True)
     recs, _ = parse_fasta(fasta_text)
     email = email.strip() if notify.valid_email(email) else ""
-    fp = _fingerprint(recs, params, email, organism_from_headers)
+    overrides = _clean_overrides(organism_overrides, {u for u, _, _ in recs})
+    fp = _fingerprint(recs, params, email, organism_from_headers, overrides)
     with open(JOBS_DIR / ".submit.lock", "w") as lock:      # two clicks at the same moment
         fcntl.flock(lock, fcntl.LOCK_EX)
         dup = _recent_duplicate(fp)
         if dup:
             return dup, False
-        return _create(recs, params, label, email, fp, organism_from_headers), True
+        return _create(recs, params, label, email, fp, organism_from_headers, overrides), True
 
 
 def submit(fasta_text: str, params: Params, label: str = "", email: str = "") -> str:
@@ -199,13 +229,18 @@ def submit(fasta_text: str, params: Params, label: str = "", email: str = "") ->
     return submit_once(fasta_text, params, label, email)[0]
 
 
-def _create(recs: list, params: Params, label: str, email: str, fp: str, organism_from_headers: bool = True) -> str:
+def _create(recs: list, params: Params, label: str, email: str, fp: str,
+            organism_from_headers: bool = True,
+            organism_overrides: dict[str, str] | None = None) -> str:
     jid = time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6]
     d = JOBS_DIR / jid
     d.mkdir()
     (d / "input.fasta").write_text("".join(f">{u} {desc}\n{s}\n" for u, desc, s in recs))
-    _write_json(d / "job.json", {"params": asdict(params), "label": label, "email": email, "fingerprint": fp,
-                                 "organism_from_headers": organism_from_headers})
+    meta = {"params": asdict(params), "label": label, "email": email, "fingerprint": fp,
+            "organism_from_headers": organism_from_headers}
+    if organism_overrides:
+        meta["organism_overrides"] = organism_overrides
+    _write_json(d / "job.json", meta)
     _update(d, state="queued", total=len(recs), done=0, failed=0, created=time.time(),
             label=label, message="queued", notify=bool(email))
     logf = open(d / "worker.log", "w")
@@ -283,9 +318,12 @@ def run_job(job_dir: str) -> None:
     summary: list[dict] = []
     try:
         recs = [(r.id, r.description, str(r.seq)) for r in SeqIO.parse(str(d / "input.fasta"), "fasta")]
-        # species of each sequence from its FASTA header; the form's organism when the header has none
+        # species of each sequence: manual edit > FASTA header > form's organism
         from_hdr = cfg.get("organism_from_headers", False)
-        organism = {uid: (organism_from_header(desc[len(uid):]) if from_hdr else None) or params.organism
+        overrides = _clean_overrides(cfg.get("organism_overrides"))
+        organism = {uid: overrides.get(uid)
+                    or (organism_from_header(desc[len(uid):]) if from_hdr else None)
+                    or params.organism
                     for uid, desc, _ in recs}
         workers = max(1, min(len(recs), MAX_THREADS // 4))
         params.threads = max(1, MAX_THREADS // workers)

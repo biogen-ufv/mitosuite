@@ -90,10 +90,35 @@ def collapse_reads(reads) -> list[tuple[MappedRead, int]]:
     return list(c.items())
 
 
+def _circle_cuts(reads: list, lengths: dict[str, int]) -> dict[str, tuple[int, int]]:
+    """{chrom: (position where fewest reads pass, length)} for the chromosomes with reads across the origin."""
+    crossing = {r.chrom for r, _ in _weighted(reads) if r.end > lengths.get(r.chrom, r.end)}
+    out = {}
+    for chrom in crossing:
+        n = lengths[chrom]
+        depth = [0] * (2 * n + 1)                         # reads that would be broken by a cut before p
+        for r, w in _weighted(reads):
+            if r.chrom == chrom and r.start < n and r.end - r.start < n:
+                depth[r.start + 1] += w
+                depth[r.end] -= w
+        run, total = 0, []
+        for d in depth:
+            run += d
+            total.append(run)
+        out[chrom] = (min(range(n), key=lambda p: total[p] + total[p + n]), n)
+    return out
+
+
+def _shifted(r: MappedRead, cut: int, length: int) -> MappedRead:
+    start = (r.start - cut) % length
+    return MappedRead(r.chrom, start, start + r.end - r.start, r.strand, r.seq_rna, r.read_name, r.sample)
+
+
 def cluster_mapped_reads(
     reads: Iterable,
     sample_names: list[str],
     params: FilterParams | None = None,
+    genome_lengths: dict[str, int] | None = None,
 ) -> list[SmithCluster]:
     """
     Groups reads mapped to the mitochondrial genome by overlap on the same strand, measures the
@@ -105,11 +130,18 @@ def cluster_mapped_reads(
     5' end within boundary_tol of the seed, join it. Only reads near the anchor are examined (sorted
     starts + bisect) and seeds come from a heap, so the cost grows with distinct reads, not with
     reads x clusters.
+
+    genome_lengths ({chrom: length}, circular genomes): when reads cross the origin, the genome is cut where
+    no read passes, so one locus is not split in two; such a cluster keeps start < length < end.
     """
     import bisect
     import heapq
 
     cfg = params or FilterParams()
+    reads = list(reads)
+    cuts = _circle_cuts(reads, genome_lengths or {})
+    if cuts:
+        reads = [(_shifted(r, *cuts[r.chrom]) if r.chrom in cuts else r, w) for r, w in _weighted(reads)]
     # distinct (start, end, seq) per chrom/strand with per-sample counts
     grouped: dict[tuple[str, str], dict[tuple[int, int, str], Counter]] = defaultdict(dict)
     for r, w in _weighted(reads):
@@ -197,6 +229,10 @@ def cluster_mapped_reads(
         cons_3p = sum(c for p, c in pos3_counts.items() if abs(p - peak_3p) <= cfg.boundary_tol) / total
         rep_seq, rep_seq_reads = seq_counts.most_common(1)[0]
         rep_len = len(rep_seq)
+        if chrom in cuts:                                 # back to the coordinates of the genome
+            cut, length = cuts[chrom]
+            back = cut - length if start + cut >= length else cut
+            start, end, peak_5p, peak_3p = start + back, end + back, peak_5p + back, peak_3p + back
 
         reasons: list[str] = []
         if total < cfg.min_total_reads:
@@ -212,7 +248,7 @@ def cluster_mapped_reads(
 
         strand_tag = "plus" if strand == "+" else "minus"
         safe_chrom = sanitize_filename(chrom, fallback="mtDNA")
-        cid = f"smith_{idx:04d}_{safe_chrom}_{strand_tag}_{peak_5p + 1}"
+        cid = f"smith_{idx:04d}_{safe_chrom}_{strand_tag}_{(peak_5p % cuts[chrom][1] if chrom in cuts else peak_5p) + 1}"
         clusters.append(SmithCluster(
             cluster_id=cid, chrom=chrom, start=start, end=end, strand=strand, total_reads=total,
             n_replicates=n_reps, peak_5p=peak_5p, peak_3p=peak_3p, conservation_5p=cons_5p,

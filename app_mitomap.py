@@ -1,6 +1,11 @@
 import streamlit as st
 import pandas as pd
+from functools import lru_cache
 from pathlib import Path
+
+from Bio import SeqIO
+
+from common.variants import load_table, normalize
 
 DATA_DIR = Path(__file__).resolve().parents[0] / "data"
 
@@ -13,10 +18,14 @@ ANNOTATION_FILES = {
     "MutationsSomatic": DATA_DIR / "MutationsSomatic_normalized.csv",
 }
 
+@lru_cache(maxsize=1)
+def rcrs() -> str:
+    return str(next(SeqIO.parse(str(DATA_DIR / "homo_sapiens-mitNC_012920.gb"), "genbank")).seq).upper()
+
+
 def load_annotation_file(path):
     try:
-        df = pd.read_csv(path, dtype=str, on_bad_lines="skip")
-        return df
+        return load_table(path, rcrs())
     except Exception as e:
         st.error(f"Failed to load annotation file {path.name}: {e}")
         return None
@@ -39,6 +48,9 @@ def main():
     if 'mutation' not in variants_df.columns:
         st.error("Uploaded variants CSV must contain a 'mutation' column")
         return
+
+    # same spelling of the indels as in the databases (m.247GA>G = m.249delA)
+    variants_df["mutation"] = [normalize(m, rcrs()) if isinstance(m, str) else m for m in variants_df["mutation"]]
 
     annotation_dfs = {}
     for name, path in ANNOTATION_FILES.items():

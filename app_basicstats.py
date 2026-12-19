@@ -168,8 +168,10 @@ def identify_feature_type(feature):
     id_qual = str(feature.qualifiers.get("ID", [""])[0])
     combined = f"{gene_qual} {prod_qual} {note_qual} {name_qual} {id_qual}".upper()
 
-    if ftype_lower in ["d-loop", "d_loop", "control_region", "rep_origin"]:
+    if ftype_lower in ["d-loop", "d_loop", "control_region"]:
         return "D-loop"
+    if ftype_lower == "rep_origin":            # OriL is not the control region
+        return "D-loop" if feature_name(feature) == "CR" else "OTHER"
 
     if ftype_lower == "rrna" or any(k in combined for k in ["12S", "16S", "RRNS", "RRNL", "RIBOSOMAL RNA"]):
         if "RIBOSOMAL PROTEIN" not in combined:
@@ -229,15 +231,18 @@ def check_gene_completeness(df):
 
         trna_group = group[group["Feature"].str.upper() == "TRNA"]
         trna_found = set(normalize_feature_name(g, "TRNA") for g in trna_group["Gene"].dropna())
-        trna_missing = []
-        for t in CORE_TRNAS_DEFAULT:
-            if t in trna_found:
-                continue
-            if t in ["trnL1", "trnL2"] and ("trnL" in trna_found or "trnL1" in trna_found or "trnL2" in trna_found):
-                continue
-            if t in ["trnS1", "trnS2"] and ("trnS" in trna_found or "trnS1" in trna_found or "trnS2" in trna_found):
-                continue
-            trna_missing.append(t)
+        trna_missing = [t for t in CORE_TRNAS_DEFAULT if t not in trna_found and t not in LEU_SER]
+        # Leu and Ser have two tRNAs each. One whose subtype the file does not state ("trnL") stands for
+        # one missing subtype only, never for both; one named subtype never stands for the other.
+        for fam in ("trnL", "trnS"):
+            absent = [t for t in (fam + "1", fam + "2") if t not in trna_found]
+            names = trna_group["Gene"].dropna().map(lambda g: normalize_feature_name(g, "TRNA"))
+            unnamed = int((names == fam).sum())
+            if unnamed == 0:
+                trna_missing += absent
+            elif len(absent) > unnamed:
+                trna_missing.append(f"{fam}1 or {fam}2")
+        trna_missing.sort()
         trna_count_str = f"{len(CORE_TRNAS_DEFAULT) - len(trna_missing)}/{len(CORE_TRNAS_DEFAULT)}"
         trna_missing_str = ", ".join(trna_missing) if trna_missing else "None"
 

@@ -44,7 +44,7 @@ class TestSyntaxAndWiring(unittest.TestCase):
         self.assertIn("Process & Generate 2D", trna_src)
         self.assertIn("Extract 12S and 16S", rrna_src)
         self.assertIn("Fold Secondary", rrna_src)
-        self.assertIn("Evaluate Functional Integrity", rrna_src)
+        self.assertIn("Check rRNA Completeness", rrna_src)
         self.assertIn("def evaluate_mtdna_rrna", rrna_src)
         self.assertIn("svg_for_download", rrna_src)
 

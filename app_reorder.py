@@ -25,6 +25,16 @@ def format_feature_label(idx, feature):
 
     return f"[{idx}] {feat_type} | {name} | Pos: {start}..{end} ({strand})"
 
+def feature_start(feature, seq_len):
+    """0-based first position of a feature on the circle. A feature across the origin, such as
+    join(3961..4000,1..30), starts before the origin (3960), not at the smallest coordinate (0)."""
+    parts = sorted((int(p.start), int(p.end)) for p in feature.location.parts)
+    if len(parts) < 2 or parts[0][0] != 0 or parts[-1][1] != seq_len:
+        return parts[0][0]
+    # the piece after the widest gap between pieces (exons of a spliced gene stay together)
+    gap, start = max((b[0] - a[1], b[0]) for a, b in zip(parts, parts[1:]))
+    return start if gap > 0 else 0
+
 def rotate_gbk(record, shift_pos):
     seq_len = len(record.seq)
     if shift_pos == 0:
@@ -63,6 +73,18 @@ def rotate_gbk(record, shift_pos):
                 # parts in biological (5'->3') order: on the minus strand the feature starts
                 # at its highest coordinate, i.e. in the piece that now begins the sequence
                 new_parts.extend([p_start, p_end] if strand == -1 else [p_end, p_start])
+
+        # pieces that were split only by the old origin are one again: join(1..40,41..70) -> 1..70
+        seam, joined = seq_len - shift_pos, []
+        for part in new_parts:
+            last = joined[-1] if joined else None
+            if last is not None and last.strand == part.strand and seam == (
+                    int(last.start) if part.strand == -1 else int(last.end)) == (
+                    int(part.end) if part.strand == -1 else int(part.start)):
+                joined[-1] = FeatureLocation(min(last.start, part.start), max(last.end, part.end), strand=part.strand)
+            else:
+                joined.append(part)
+        new_parts = joined
 
         if len(new_parts) == 1:
             feat_loc = new_parts[0]
@@ -156,8 +178,10 @@ def main():
             for i, record in enumerate(records):
                 matched_feat = find_feature_by_name(record, gene_target)
                 if matched_feat:
-                    shift = int(matched_feat.location.start)
+                    shift = feature_start(matched_feat, len(record.seq))
                     st.write(f"✅ **{record.id}**: gene '{gene_target}' found at position {shift + 1}")
+                    if matched_feat.location.strand == -1:
+                        st.caption("This gene is on the minus strand: the new sequence begins with its 3' end.")
                 else:
                     shift = 0
                     st.warning(f"⚠️ **{record.id}**: gene '{gene_target}' not found. Start position left unchanged.")
@@ -183,11 +207,15 @@ def main():
                         )
 
                         selected_idx = int(selected_option.split(']')[0].replace('[', ''))
-                        shift_position = int(record.features[selected_idx].location.start)
+                        shift_position = feature_start(record.features[selected_idx], len(record.seq))
                         selected_shifts.append(shift_position)
                         st.info(f"New start position (0-based): **{shift_position}**")
 
         st.divider()
+        linear = [r.id for r in records if r.annotations.get("topology") == "linear"]
+        if linear:
+            st.warning("Marked as linear in the file: " + ", ".join(linear) + ". Reorienting joins the two ends "
+                       "and marks the result as circular; do it only if the genome is complete.")
 
         if st.button("Reorient Sequences"):
             reordered_records = []

@@ -40,7 +40,11 @@ def extract(records, genes=PCGS + RRNAS) -> tuple[dict, dict]:
                 continue
             g = feature_name(f)
             if g in out and r.id not in out[g]:
-                out[g][r.id] = str(f.extract(r.seq)).upper()
+                s = str(f.extract(r.seq)).upper()
+                if f.type == "CDS":               # partial CDS: the first codon starts at /codon_start
+                    start = str(f.qualifiers.get("codon_start", ["1"])[0])
+                    s = s[int(start) - 1 if start in ("2", "3") else 0:]
+                out[g][r.id] = s
     return {g: v for g, v in out.items() if len(v) >= 2}, codes
 
 
@@ -49,8 +53,11 @@ def _run_aligner(fasta: str) -> str:
         src = Path(tmp) / "in.fa"
         src.write_text(fasta)
         if shutil.which("mafft"):
-            p = subprocess.run(["mafft", "--auto", "--quiet", "--thread", "2", str(src)],
+            # --threadit 0: with threaded refinement MAFFT gives a different alignment on each run
+            p = subprocess.run(["mafft", "--auto", "--quiet", "--thread", "2", "--threadit", "0", str(src)],
                                capture_output=True, text=True, timeout=1800)
+            if p.returncode != 0 or not p.stdout.strip():
+                raise RuntimeError(f"MAFFT failed: {p.stderr[-300:] or 'no alignment produced'}")
             return p.stdout
         out = Path(tmp) / "out.fa"
         subprocess.run(["muscle", "-align", str(src), "-output", str(out)], capture_output=True, timeout=3600)
@@ -184,7 +191,10 @@ def window_pi(m: np.ndarray, window: int, step: int) -> pd.DataFrame:
         npairs += 1
     ok_sum[1:], diff_sum[1:] = np.cumsum(tot_ok), np.cumsum(tot_diff)
     rows = []
-    for s in range(0, max(1, L - window + 1), step):
+    starts = list(range(0, max(1, L - window + 1), step))
+    if starts[-1] + window < L:                  # last window: up to the end of the alignment
+        starts.append(L - window)
+    for s in starts:
         e = min(L, s + window)
         c = ok_sum[e] - ok_sum[s]
         rows.append({"midpoint": (s + e) / 2, "pi": (diff_sum[e] - diff_sum[s]) / c if c else np.nan})
@@ -204,12 +214,14 @@ def analyse(records, window=300, step=25, with_dnds=False, progress=None) -> dic
         st["gene"], st["type"] = g, "PCG" if g in PCGS else "rRNA"
         if with_dnds and g in PCGS:
             from app_protein import nei_gojobori_dnds
-            vals = []
+            dn, ds = [], []
             for a, b in combinations(seqs[g], 2):
                 r = nei_gojobori_dnds(seqs[g][a], seqs[g][b], table_id=codes.get(a, 2))
-                if r and np.isfinite(r["dN/dS"]):        # saturated dS and dS = 0 give NaN
-                    vals.append(r["dN/dS"])
-            st["mean dN/dS"] = float(np.mean(vals)) if vals else np.nan
+                if r and np.isfinite(r["dN"]) and np.isfinite(r["dS"]):        # saturated pairs left out
+                    dn.append(r["dN"])
+                    ds.append(r["dS"])
+            # ratio of the means: the mean of the ratios is ruled by the pairs with a tiny dS
+            st["mean dN/dS"] = float(np.sum(dn) / np.sum(ds)) if np.sum(ds) > 0 else np.nan
         rows.append(st)
     # concatenation (all genomes; missing genes as gaps) and partitions
     concat, parts, pos = {i: [] for i in ids}, [], 1

@@ -5,7 +5,7 @@ its own gene (the MITOS/MiTFi models in The One RingMap DB) and the model's cons
 projected onto the sequence (only pairs that can form: Watson-Crick or G-U). That gives the
 cloverleaf (or the D-arm-less trnS1) the way MITOS draws it. Without a model the structure comes
 from RNAfold (MFE), with the anticodon loop constrained unpaired. The free energy of the final
-structure comes from RNAeval, the drawing from RNAplot; rRNAs also get the integrity score of
+structure comes from RNAeval, the drawing from RNAplot; rRNAs also get the completeness score of
 the rRNA module. Results are stored next to the job.
 """
 from __future__ import annotations
@@ -30,7 +30,7 @@ from common.genes import feature_name, infer_leu_ser_anticodons
 from ringmap import export
 
 AC_RE = re.compile(r"pos:(complement\()?(\d+)\.\.(\d+)")
-VERSION = 6
+VERSION = 7
 PAIRS = {"AU", "UA", "GC", "CG", "GU", "UG"}
 OPEN, CLOSE = "<([{", ">)]}"
 
@@ -227,16 +227,19 @@ def fold_record(rec, cm_dir: Path | None = None, threads: int = 4) -> list[dict]
         if it["gene"] in ("trnL", "trnS") and it.get("method", "").startswith("CM"):
             it["method"] += f" — best fit of the {it['gene']}1/{it['gene']}2 models (identity not inferred)"
         if it["type"] == "rRNA":
-            # the integrity score is calibrated on the MFE (as in the rRNA module), not on the
-            # free energy of the model structure
             mfe = fold(it["sequence"]) if it.get("method", "").startswith("CM") else it
             it["mfe_min"] = mfe["mfe"]
-        if it["type"] == "rRNA" and it.get("mfe_min") is not None:
-            ev = evaluate_mtdna_rrna(it["sequence"], it["mfe_min"],
+    _check_rrnas(items)
+    return items
+
+
+def _check_rrnas(items: list[dict]) -> None:
+    for it in items:
+        if it["type"] == "rRNA":
+            ev = evaluate_mtdna_rrna(it["sequence"], it.get("mfe_min"),
                                      "12S rRNA" if it["gene"] == "rrnS" else "16S rRNA")
             it.update(integrity=ev["score"], status=ev["status"], mfe_density=ev["mfe_density"],
                       remarks=ev["flags"])
-    return items
 
 
 # ------------------------------------------------------------- storage ---- #
@@ -249,6 +252,10 @@ def load(job_dir: Path, uid: str) -> list[dict] | None:
     if p.exists():
         d = json.loads(p.read_text())
         if d.get("version") == VERSION:
+            return d["items"]
+        if d.get("version") == 6:                # same structures; only the rRNA check changed
+            _check_rrnas(d["items"])
+            save(job_dir, uid, d["items"])
             return d["items"]
     return None
 
@@ -327,8 +334,8 @@ def render(job_dir: Path, key: str) -> None:
         st.caption("Structures from the Infernal model of each gene (cmalign, as in MITOS) "
                    + ("" if cm_dir else "— no models in this job's DB, so RNAfold MFE is used instead ")
                    + "· free energy from ViennaRNA (RNAeval). Model-guided structures usually have a higher "
-                   "ΔG than the MFE (the energy model ignores tertiary contacts); the rRNA integrity "
-                   "score uses the MFE, as in the rRNA module.")
+                   "ΔG than the MFE (the energy model ignores tertiary contacts); the rRNA score is "
+                   "the share of the mitochondrial rRNA model that the gene covers.")
         return
 
     tr = [i for i in items if i["type"] == "tRNA"]
@@ -363,8 +370,8 @@ def render(job_dir: Path, key: str) -> None:
             st.markdown(f"#### {it['gene']} · {it['start']}–{it['end']} ({it['strand']}) · {it['length']} nt")
             st.caption(it.get("method", ""))
             st.markdown(f"ΔG of the drawn (model-guided) structure **{it['mfe']}** kcal/mol · "
-                        f"unconstrained MFE {it.get('mfe_min')} · MFE density {it.get('mfe_density')} · integrity "
-                        f"**{it.get('integrity')}**/100 · {it.get('status', '')}  \n_{it.get('remarks', '')}_")
+                        f"unconstrained MFE {it.get('mfe_min')} · MFE density {it.get('mfe_density')} · model "
+                        f"coverage **{it.get('integrity')}**% · {it.get('status', '')}  \n_{it.get('remarks', '')}_")
             if it.get("svg"):
                 st.markdown(_img(it["svg"], 700), unsafe_allow_html=True)
     with t_tab:

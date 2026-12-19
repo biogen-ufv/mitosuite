@@ -311,7 +311,7 @@ def build(records, title: str = "Mitogenome report", structures: dict | None = N
             for i in rr:
                 b = base64.b64encode(i["svg"].encode()).decode()
                 H.append(f"<h3>{i['gene']} secondary structure</h3><p class='note'>{html.escape(i.get('method', ''))}"
-                         f" · integrity {i.get('integrity')}/100 · MFE {i.get('mfe_min')} kcal/mol</p>"
+                         f" · rRNA model coverage {i.get('integrity')}% · MFE {i.get('mfe_min')} kcal/mol</p>"
                          f"<div class='rrna'><img src='data:image/svg+xml;base64,{b}'/></div>")
         H.append("</div>")
     tables["genes"] = pd.concat(gene_tabs, ignore_index=True)[["ID"] + list(gene_tabs[0].columns[:-1])]
