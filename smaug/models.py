@@ -311,7 +311,7 @@ class BlastConfig:
     evalue: float = 10.0  # Higher default is important for short peptides/MDPs
     max_hits: int = 5
     max_queries: int = 25  # Safety cap for remote NCBI batching
-    batch_size: int = 10
+    batch_size: int = 15
     entrez_query: str = ""  # Optional NCBI filter, e.g. "txid7742[ORGN]"
     word_size: Optional[int] = None  # Auto-set to 2 for short peptides (<30 aa)
     matrix: str = "PAM30"  # Auto-adjusted to BLOSUM62 for longer ORFs if None/auto
@@ -403,4 +403,165 @@ class AnalysisResult:
             "summary": self.summary,
             "warnings": self.warnings,
             "orfs": [o.to_dict() for o in self.orfs],
+        }
+
+
+@dataclass
+class ComparativeClusterMember:
+    """Best representative ORF from a single sample belonging to a conserved ORF cluster."""
+
+    sample_id: str
+    sample_label: str
+    orf_id: str
+    start: int
+    end: int
+    rel_pos_pct: float
+    strand: int
+    frame: int
+    aa_length: int
+    start_codon: str
+    stop_codon: str
+    aa_sequence: str
+    mdp_score: float
+    identity_to_rep: float
+    host_gene: str
+    genomic_context: str
+    known_mdp_match: Optional[str] = None
+    blast_hit_summary: str = ""
+
+    def to_dict(self) -> Dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass
+class ConservedORFCluster:
+    """A cluster of homologous/syntenic hidden ORFs across one or more mitochondrial samples."""
+
+    cluster_id: str
+    conservation_tier: str  # "core" (100% samples), "shared" (>=2 samples), "unique" (1 sample)
+    sample_count: int
+    total_samples: int
+    conservation_pct: float
+    canonical_host_gene: str
+    host_gene_type: str
+    genomic_context: str
+    strand_relation: str
+    primary_frame_shift: Optional[int]
+    representative_aa: str
+    representative_sample_id: str
+    mean_aa_length: float
+    min_aa_length: int
+    max_aa_length: int
+    mean_mdp_score: float
+    mean_identity_pct: float
+    mean_gravy: float
+    mean_pi: float
+    known_mdp_match: Optional[str] = None
+    members: Dict[str, ComparativeClusterMember] = field(default_factory=dict)
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "cluster_id": self.cluster_id,
+            "conservation_tier": self.conservation_tier,
+            "sample_count": self.sample_count,
+            "total_samples": self.total_samples,
+            "conservation_pct": self.conservation_pct,
+            "canonical_host_gene": self.canonical_host_gene,
+            "host_gene_type": self.host_gene_type,
+            "genomic_context": self.genomic_context,
+            "strand_relation": self.strand_relation,
+            "primary_frame_shift": self.primary_frame_shift,
+            "representative_aa": self.representative_aa,
+            "representative_sample_id": self.representative_sample_id,
+            "mean_aa_length": self.mean_aa_length,
+            "min_aa_length": self.min_aa_length,
+            "max_aa_length": self.max_aa_length,
+            "mean_mdp_score": self.mean_mdp_score,
+            "mean_identity_pct": self.mean_identity_pct,
+            "mean_gravy": self.mean_gravy,
+            "mean_pi": self.mean_pi,
+            "known_mdp_match": self.known_mdp_match,
+            "members": {sid: m.to_dict() for sid, m in self.members.items()},
+        }
+
+
+@dataclass
+class SampleComparativeMetrics:
+    """Summary metrics for a single sample within a comparative multi-genome SMAUG run."""
+
+    sample_id: str
+    display_label: str
+    accession: str
+    organism: str
+    genome_length: int
+    gc_content: float
+    genetic_code: int
+    canonical_features: int
+    total_orfs: int
+    orf_density_per_kb: float
+    inside_gene_orfs: int
+    intergenic_orfs: int
+    forward_orfs: int
+    reverse_orfs: int
+    known_mdp_matches: int
+    blast_hits: int
+    mean_aa_length: float
+    median_aa_length: float
+    max_aa_length: int
+    mean_mdp_score: float
+    mean_gravy: float
+    mean_pi: float
+    core_clusters: int
+    shared_clusters: int
+    unique_clusters: int
+    context_counts: Dict[str, int] = field(default_factory=dict)
+    host_gene_counts: Dict[str, int] = field(default_factory=dict)
+    host_gene_density: Dict[str, float] = field(default_factory=dict)
+    start_codon_counts: Dict[str, int] = field(default_factory=dict)
+
+    def to_dict(self) -> Dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass
+class ComparativeAnalysisResult:
+    """Complete structured output of a multi-sample comparative SMAUG analysis."""
+
+    samples: Dict[str, AnalysisResult]
+    sample_order: List[str]
+    sample_labels: Dict[str, str]
+    sample_metrics: List[SampleComparativeMetrics]
+    clusters: List[ConservedORFCluster]
+    orf_to_cluster: Dict[Tuple[str, str], str]
+    host_gene_order: List[str]
+    host_gene_matrix: Dict[str, Dict[str, int]]  # sample_id -> {canonical_host_gene: count}
+    host_gene_density_matrix: Dict[str, Dict[str, float]]  # sample_id -> {canonical_host_gene: orfs/kb}
+    host_gene_top_score_matrix: Dict[str, Dict[str, float]]  # sample_id -> {canonical_host_gene: max_mdp_score}
+    jaccard_matrix: Dict[str, Dict[str, float]]  # sample_id -> {sample_id: jaccard 0..1}
+    shared_cluster_matrix: Dict[str, Dict[str, int]]  # sample_id -> {sample_id: shared cluster count}
+    identity_threshold: float
+    config: AnalysisConfig
+    summary: Dict[str, Any] = field(default_factory=dict)
+    warnings: List[str] = field(default_factory=list)
+    generated_at: str = ""
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "tool": "SMAUG - Comparative Multi-Sample Mitochondrial ORF Finder",
+            "version": "1.0.0",
+            "generated_at": self.generated_at,
+            "identity_threshold": self.identity_threshold,
+            "config": self.config.to_dict(),
+            "summary": self.summary,
+            "warnings": self.warnings,
+            "sample_order": self.sample_order,
+            "sample_labels": self.sample_labels,
+            "sample_metrics": [m.to_dict() for m in self.sample_metrics],
+            "host_gene_order": self.host_gene_order,
+            "host_gene_matrix": self.host_gene_matrix,
+            "host_gene_density_matrix": self.host_gene_density_matrix,
+            "host_gene_top_score_matrix": self.host_gene_top_score_matrix,
+            "jaccard_matrix": self.jaccard_matrix,
+            "shared_cluster_matrix": self.shared_cluster_matrix,
+            "clusters": [c.to_dict() for c in self.clusters],
         }

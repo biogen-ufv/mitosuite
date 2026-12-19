@@ -72,11 +72,22 @@ def _cluster_section(binary: pd.DataFrame, key: str):
     fig, Z, D = _dendrogram(binary, metric, method)
     show_matplotlib(fig, "rflp_dendrogram", key=f"{key}_fig")
     nwk = rflp.to_newick(Z, list(binary.index))
-    a, b = st.columns(2)
+    a, b, c = st.columns(3)
     a.download_button("⬇ Tree (Newick, for iTOL/FigTree)", nwk.encode(), "rflp_tree.nwk", "text/plain",
                       key=f"{key}_nwk", on_click="ignore")
     b.download_button("⬇ Distance matrix (CSV)", D.to_csv().encode(), "rflp_distances.csv", "text/csv",
                       key=f"{key}_dcsv", on_click="ignore")
+    with c:
+        from common import phylostudio
+        phylostudio.render_phylostudio_handoff_widget(
+            phylostudio.build_tree_handoff_payload(
+                nwk, title="MitoRFLP Dendrogram (MitoSuite)", filename="rflp_tree", source="mitosuite",
+            ),
+            key=f"{key}_ps",
+            button_label="🎨 Send to PhyloStudio",
+            open_label="🚀 Open in PhyloStudio",
+            fallback_filename="rflp_tree.phylocrex.json",
+        )
     with st.expander("Distance matrix"):
         st.dataframe(D.style.format("{:.3f}"), use_container_width=True)
 

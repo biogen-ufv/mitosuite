@@ -38,6 +38,65 @@ _GFF_TYPE_MAP = {
 }
 
 
+_REFSEQ_PREFIX_RE = re.compile(r"^[A-Z]{2}_\d")
+_FASTA_ORG_RE = re.compile(r"\[organism=([^\]]+)\]", re.I)
+
+
+def clean_species_name(text: str) -> str:
+    """Remove underscores from species/sample names while keeping RefSeq prefixes (e.g. NC_024682.1) intact."""
+    s = str(text or "").strip()
+    if not s or s in (".", "-"):
+        return ""
+    tokens: List[str] = []
+    for tok in s.split():
+        if _REFSEQ_PREFIX_RE.match(tok):
+            m = re.match(r"^([A-Z]{2}_\d+(?:\.\d+)?)(?:_(.+))?$", tok)
+            if m and m.group(2):
+                tokens.append(m.group(1))
+                tokens.append(m.group(2).replace("_", " "))
+            else:
+                tokens.append(tok)
+        else:
+            tokens.append(tok.replace("_", " "))
+    cleaned = " ".join(" ".join(tokens).split()).strip()
+    return "" if cleaned in (".", "-") else cleaned
+
+
+def is_organism_derived_id(rec_id: str, organism: str) -> bool:
+    """Return True if `rec_id` is empty, matches `organism`, or is a truncated prefix (e.g. 16-char LOCUS)."""
+    cid = clean_species_name(rec_id).lower()
+    corg = clean_species_name(organism).lower()
+    if not cid:
+        return True
+    if not corg:
+        return False
+    if cid == corg:
+        return True
+    if corg.startswith(cid) and len(cid) >= 6:
+        return True
+    cid_compact = re.sub(r"[\s_\-]+", "", cid)
+    corg_compact = re.sub(r"[\s_\-]+", "", corg)
+    return len(cid_compact) >= 6 and corg_compact.startswith(cid_compact)
+
+
+def format_genome_header_label(genome: GenomeRecord) -> str:
+    """Format 'Organism (ACCESSION)' only when accession is distinct from the organism name."""
+    primary = clean_species_name(genome.organism or genome.name) or genome.accession or genome.record_id
+    acc = (genome.accession or genome.record_id or "").strip()
+    if acc and not is_organism_derived_id(acc, primary):
+        return f"{primary} ({acc})"
+    return primary
+
+
+def preferred_genome_stem(genome: GenomeRecord) -> str:
+    """Return a clean file-name stem: real accession when distinct, otherwise full organism/name."""
+    primary = clean_species_name(genome.organism or genome.name)
+    acc = (genome.accession or genome.record_id or "").strip()
+    if acc and not is_organism_derived_id(acc, primary):
+        return acc
+    return primary or acc or "smaug"
+
+
 def _clean_sequence(raw: str) -> str:
     return re.sub(r"[^ACGTURYKMSWBDHVNacgturykmswbdhvn]", "", raw).upper().replace("U", "T")
 
@@ -217,6 +276,7 @@ def parse_genbank_text(text: str) -> GenomeRecord:
     accession = ""
     definition_lines: List[str] = []
     organism = ""
+    source_organism = ""
     features: List[GeneFeature] = []
     seq_chunks: List[str] = []
 
@@ -230,10 +290,14 @@ def parse_genbank_text(text: str) -> GenomeRecord:
 
     def flush_feature() -> None:
         nonlocal current_feat_type, current_loc_parts, current_qualifiers, current_qual_key
-        nonlocal detected_transl_table
+        nonlocal detected_transl_table, source_organism
         if not current_feat_type:
             return
         ftype = current_feat_type
+        if ftype == "source":
+            src_org = clean_species_name(current_qualifiers.get("organism", ""))
+            if src_org and not source_organism:
+                source_organism = src_org
         # Treat misc_feature labeled as D-loop/control region as D-loop
         note_prod = (
             current_qualifiers.get("note", "") + " " + current_qualifiers.get("product", "")
@@ -382,15 +446,17 @@ def parse_genbank_text(text: str) -> GenomeRecord:
     # Deduplicate overlapping D-loop / identical features if both gene and CDS exist
     deduped = _deduplicate_features(features)
 
+    clean_org = source_organism or clean_species_name(organism)
     rec_id = accession or locus_name
-    desc = " ".join(definition_lines).strip() or organism or rec_id
+    clean_locus = clean_species_name(locus_name)
+    desc = " ".join(definition_lines).strip() or clean_org or rec_id
     return GenomeRecord(
         record_id=rec_id,
-        name=organism or locus_name or rec_id,
+        name=clean_org or clean_locus or rec_id,
         description=desc,
         sequence=sequence,
         topology=topology,
-        organism=organism,
+        organism=clean_org,
         accession=accession or locus_name,
         genetic_code=detected_transl_table or 2,
         features=deduped,
@@ -444,13 +510,16 @@ def parse_fasta_text(text: str) -> GenomeRecord:
     parts = header.split(None, 1)
     rec_id = parts[0] if parts else "mtDNA"
     desc = parts[1] if len(parts) > 1 else rec_id
+    m_org = _FASTA_ORG_RE.search(header)
+    clean_org = clean_species_name(m_org.group(1)) if m_org else ""
+    clean_name = clean_org or clean_species_name(rec_id) or rec_id
     return GenomeRecord(
         record_id=rec_id,
-        name=rec_id,
+        name=clean_name,
         description=desc,
         sequence=sequence,
         topology="circular",
-        organism="",
+        organism=clean_org,
         accession=rec_id,
         genetic_code=2,
         features=[],
@@ -528,11 +597,12 @@ def load_genome(
 
 
 def parse_genbank_records(text: str) -> List[GenomeRecord]:
-    """Parse one or more GenBank records from a flatfile string."""
+    """Parse one or more GenBank records from a flatfile string (single or multi-GBK)."""
+    clean_text = text.lstrip("\ufeff")
     records: List[GenomeRecord] = []
-    chunks = re.split(r"(?m)^//\s*$", text)
+    chunks = re.split(r"(?m)^//\s*$", clean_text)
     for chunk in chunks:
-        if "LOCUS" in chunk and "ORIGIN" in chunk:
+        if re.search(r"(?m)^LOCUS\s+", chunk) and re.search(r"(?m)^ORIGIN\b", chunk):
             records.append(parse_genbank_text(chunk + "\n//\n"))
     if not records:
         raise ValueError("No valid GenBank records found in input.")
@@ -554,14 +624,17 @@ def parse_fasta_records(text: str) -> List[GenomeRecord]:
         parts = header.split(None, 1)
         rec_id = parts[0] if parts else f"mtDNA_{len(records) + 1}"
         desc = parts[1] if len(parts) > 1 else rec_id
+        m_org = _FASTA_ORG_RE.search(header)
+        clean_org = clean_species_name(m_org.group(1)) if m_org else ""
+        clean_name = clean_org or clean_species_name(rec_id) or rec_id
         records.append(
             GenomeRecord(
                 record_id=rec_id,
-                name=rec_id,
+                name=clean_name,
                 description=desc,
                 sequence=sequence,
                 topology="circular",
-                organism="",
+                organism=clean_org,
                 accession=rec_id,
                 genetic_code=2,
                 features=[],
@@ -591,16 +664,21 @@ def load_genomes_from_text(
     filename: str = "",
     gff_text: Optional[str] = None,
 ) -> List[GenomeRecord]:
-    """Parse one or more genome records (GenBank or FASTA) with optional GFF3 annotations."""
-    stripped = text.lstrip()
-    is_gb = (
-        stripped.startswith("LOCUS")
-        or filename.lower().endswith((".gb", ".gbk", ".gbff", ".genbank"))
-    )
-    if is_gb and "LOCUS" in text[:500]:
-        records = parse_genbank_records(text)
-    elif stripped.startswith(">") or filename.lower().endswith((".fa", ".fasta", ".fna", ".fas")):
-        records = parse_fasta_records(text)
+    """Parse one or more genome records (single/multi GenBank or FASTA) with optional GFF3 annotations."""
+    clean_text = text.lstrip("\ufeff")
+    stripped = clean_text.lstrip()
+    fname = filename.lower()
+    if fname.endswith(".gz"):
+        fname = fname[:-3]
+    is_gb_ext = fname.endswith((".gb", ".gbk", ".gbff", ".genbank"))
+    is_fa_ext = fname.endswith((".fa", ".fasta", ".fna", ".fas"))
+
+    if stripped.startswith("LOCUS") or (is_gb_ext and re.search(r"(?m)^LOCUS\s+", clean_text)) or re.search(
+        r"(?m)^LOCUS\s+", stripped[:4096]
+    ):
+        records = parse_genbank_records(clean_text)
+    elif stripped.startswith(">") or is_fa_ext:
+        records = parse_fasta_records(clean_text)
     else:
         raise ValueError(
             "Unrecognized genome format. Please provide a GenBank (.gb/.gbk/.gbff) or FASTA (.fa/.fasta) file."

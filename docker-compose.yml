@@ -18,6 +18,8 @@ services:
       - REDIS_HOST=redis
       - WEBUI_BASE_PATH=mitosuite
       - MITOPHYLO_URL=https://biogen.crp.ufv.br/Mitophylo/
+      - PHYLOSTUDIO_PUBLIC_URL=${PHYLOSTUDIO_PUBLIC_URL:-https://biogen.crp.ufv.br/phylostudio}
+      - PHYLOSTUDIO_INTERNAL_URL=${PHYLOSTUDIO_INTERNAL_URL:-}
       - ANNOT_THREADS=8             # CPUs for The One RingMap annotation
       - ANNOT_MAX_JOBS=2            # concurrent The One RingMap jobs (the rest wait in the queue)
     # FastAPI + PhyloStudio interface (webui/); sessions live in memory, so keep a single process

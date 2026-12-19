@@ -288,3 +288,18 @@ def test_trna_identity_from_sequence_fixes_corrupted_names():
     SeqIO.write(bad, buf, "genbank")
     names = [f.name for f in app_viewer.shared_reading(buf.getvalue()).features if f.feature_type == "tRNA"]
     assert names[6:11] == ["trnW", "trnA", "trnN", "trnC", "trnY"]
+
+
+def test_geo_table_markers_on_the_right_node():
+    """Markers of the regional table are the branch of each haplogroup (PhyloTree 17), not of its child on
+    the rCRS path (the rCRS-rooted tree file lists them one node off); indels are written, not 'None'."""
+    import csv
+
+    marks = {}
+    for r in csv.DictReader(open(ROOT / "data" / "haplogroup_geo_phylotree.csv")):
+        marks.setdefault(r["haplogroup"], set()).add(r["mutation"])
+    assert {"m.8701G>A", "m.9540C>T", "m.10398G>A", "m.10873C>T", "m.15301A>G"} == marks["N"]
+    assert marks["R"] == {"m.12705T>C", "m.16223T>C"} and marks["R0"] == {"m.73G>A", "m.11719A>G"}
+    assert marks["H"] == {"m.2706G>A", "m.7028T>C"} and marks["H2"] == {"m.1438G>A"}
+    assert marks["H2a"] == {"m.4769G>A"} and marks["H2a2a1"] == {"m.263G>A"}
+    assert "None" not in (ROOT / "data" / "haplogroup_geo_phylotree.csv").read_text()

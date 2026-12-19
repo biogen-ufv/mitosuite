@@ -31,10 +31,29 @@ ALLOWED_PROGRAMS = {"blastp", "blastx"}
 ALLOWED_DATABASES = {"swissprot", "refseq_protein", "nr", "pdb"}
 _CACHE_KEY_RE = re.compile(r"^[0-9a-f]{64}$")
 
+# Valid NCBI BLASTP affine gap costs ("existence extension") for each scoring matrix.
+# Omitting GAPCOSTS with PAM30 causes NCBI QBLAST to reject the submission with
+# "Message ID#36 Error: Gap existence and extension values of 11 and 1 not supported for PAM30".
+_MATRIX_GAPCOSTS: Dict[str, str] = {
+    "PAM30": "9 1",
+    "PAM70": "10 1",
+    "PAM250": "14 2",
+    "BLOSUM80": "10 1",
+    "BLOSUM62": "11 1",
+    "BLOSUM45": "15 2",
+}
+_INVALID_RIDS = {"RTOE", "RID", "STATUS", "UNKNOWN", "FAILED", "WAITING", "READY"}
+_SHORT_PEPTIDE_MAX_AA = 35
+_MAX_POLL_RETRIES = 2
+
 _request_lock = threading.Lock()
 _last_request = 0.0
 
 ProgressCallback = Callable[[int, int, str], None]
+
+
+class BlastThrottledError(RuntimeError):
+    """Raised when NCBI QBLAST reports a queue wait (RTOE) far beyond our timeout (IP throttling/overload)."""
 
 
 def _extract_organism_from_title(title: str) -> str:
@@ -216,6 +235,39 @@ def _validate_config(cfg: BlastConfig) -> None:
         raise ValueError("Invalid Entrez query.")
 
 
+def _extract_qblast_error(body: str) -> str:
+    """Extract a readable NCBI QBLAST error message from an HTML/text response."""
+    m = re.search(r"Message ID#\d+[^<]*", body, re.S)
+    if m:
+        detail = re.sub(r"\s+", " ", m.group(0)).strip()
+        return detail[:300]
+    m_err = re.search(r'<p[^>]*class=["\']error["\'][^>]*>(.*?)</p>', body, re.S | re.I)
+    if m_err:
+        detail = re.sub(r"<[^>]+>", " ", m_err.group(1))
+        detail = re.sub(r"\s+", " ", detail).strip()
+        if detail:
+            return detail[:300]
+    snippet = re.sub(r"<[^>]+>", " ", body)
+    return re.sub(r"\s+", " ", snippet).strip()[:240] or "empty response from NCBI"
+
+
+def _parse_qblast_put_response(body: str) -> Tuple[str, float]:
+    """Parse RID and RTOE strictly from single lines inside QBlastInfoBegin..QBlastInfoEnd."""
+    block_m = re.search(r"QBlastInfoBegin(.*?)QBlastInfoEnd", body, re.S)
+    info = block_m.group(1) if block_m else body
+
+    # Use [ \t]* (never \s*) so an empty "RID =\nRTOE =" never captures "RTOE" as the RID.
+    rid_match = re.search(r"(?m)^[ \t]*RID[ \t]*=[ \t]*([A-Z0-9\-]+)[ \t]*$", info)
+    rtoe_match = re.search(r"(?m)^[ \t]*RTOE[ \t]*=[ \t]*(\d+)[ \t]*$", info)
+
+    rid = rid_match.group(1).strip() if rid_match else ""
+    if not rid or rid.upper() in _INVALID_RIDS:
+        raise RuntimeError(f"NCBI QBLAST submission failed: {_extract_qblast_error(body)}")
+
+    rtoe = float(rtoe_match.group(1)) if rtoe_match else MIN_REQUEST_GAP_SEC
+    return rid, max(MIN_REQUEST_GAP_SEC, rtoe)
+
+
 def submit_qblast_batch(
     queries: List[Tuple[str, str]],
     cfg: BlastConfig,
@@ -223,7 +275,7 @@ def submit_qblast_batch(
     """Submit a batch of (query_id, sequence) pairs to NCBI QBLAST and return (RID, RTOE)."""
     fasta_query = "\n".join(f">{qid}\n{seq}" for qid, seq in queries)
     avg_len = sum(len(s) for _, s in queries) / max(1, len(queries))
-    is_short_peptide = cfg.program == "blastp" and cfg.auto_short_params and avg_len <= 35
+    is_short_peptide = cfg.program == "blastp" and cfg.auto_short_params and avg_len <= _SHORT_PEPTIDE_MAX_AA
 
     params: Dict[str, str] = {
         "CMD": "Put",
@@ -240,24 +292,16 @@ def submit_qblast_batch(
         params["ENTREZ_QUERY"] = cfg.entrez_query
 
     if is_short_peptide:
+        matrix = (cfg.matrix or "PAM30").upper()
         params["WORD_SIZE"] = str(cfg.word_size or 2)
-        params["MATRIX_NAME"] = cfg.matrix or "PAM30"
+        params["MATRIX_NAME"] = matrix
+        params["GAPCOSTS"] = _MATRIX_GAPCOSTS.get(matrix, "9 1")
         params["COMPOSITION_BASED_STATISTICS"] = "0"
     elif cfg.word_size:
         params["WORD_SIZE"] = str(cfg.word_size)
 
     body = _http_post(NCBI_BLAST_URL, params, timeout=45.0)
-
-    rid_match = re.search(r"RID\s*=\s*([A-Z0-9\-]+)", body)
-    rtoe_match = re.search(r"RTOE\s*=\s*(\d+)", body)
-    if not rid_match:
-        err_match = re.search(r"Message ID#\d+\s*(.*)", body)
-        detail = err_match.group(1).strip() if err_match else body[:240]
-        raise RuntimeError(f"NCBI QBLAST submission failed: {detail}")
-
-    rid = rid_match.group(1).strip()
-    rtoe = float(rtoe_match.group(1)) if rtoe_match else 10.0
-    return rid, max(MIN_REQUEST_GAP_SEC, min(rtoe, 60.0))
+    return _parse_qblast_put_response(body)
 
 
 def poll_and_fetch_qblast(
@@ -268,31 +312,58 @@ def poll_and_fetch_qblast(
     on_status: Optional[Callable[[str], None]] = None,
 ) -> Dict[str, List[BlastHit]]:
     """Poll NCBI QBLAST for RID completion and return parsed hits dict."""
+    if not rid or rid.upper() in _INVALID_RIDS:
+        raise RuntimeError(f"Invalid NCBI BLAST RID '{rid}'.")
+
+    # If NCBI places this server's IP in a long fair-share penalty queue (e.g. RTOE = 22,000s),
+    # abort immediately instead of polling uselessly for 15 minutes and worsening the IP throttle.
+    throttle_limit = max(cfg.timeout_sec * 1.5, 1800.0)
+    if initial_wait > throttle_limit:
+        raise BlastThrottledError(
+            f"NCBI QBLAST queue wait estimate (RTOE={int(initial_wait)}s) far exceeds the "
+            f"{cfg.timeout_sec:.0f}s timeout (RID {rid}). NCBI is currently throttling or heavily loaded; "
+            f"try again later or reduce concurrent BLAST queries."
+        )
+
     deadline = time.monotonic() + cfg.timeout_sec
-    wait_sec = max(MIN_REQUEST_GAP_SEC, initial_wait)
+    wait_sec = max(MIN_REQUEST_GAP_SEC, min(initial_wait, 60.0))
+    poll_errors = 0
 
     while True:
         time.sleep(wait_sec)
         if on_status:
             on_status(f"Polling NCBI BLAST RID {rid}...")
-        status_body = _http_get(
-            NCBI_BLAST_URL,
-            {
-                "CMD": "Get",
-                "FORMAT_OBJECT": "SearchInfo",
-                "RID": rid,
-                "TOOL": "SMAUG",
-                "EMAIL": cfg.email,
-            },
-            timeout=30.0,
-        )
-        if "Status=READY" in status_body:
-            if "ThereAreHits=yes" not in status_body and "ThereAreHits=no" in status_body:
+        try:
+            status_body = _http_get(
+                NCBI_BLAST_URL,
+                {
+                    "CMD": "Get",
+                    "FORMAT_OBJECT": "SearchInfo",
+                    "RID": rid,
+                    "TOOL": "SMAUG",
+                    "EMAIL": cfg.email,
+                },
+                timeout=30.0,
+            )
+            poll_errors = 0
+        except (urllib.error.URLError, http.client.HTTPException, OSError) as exc:
+            poll_errors += 1
+            if poll_errors > _MAX_POLL_RETRIES or time.monotonic() >= deadline:
+                raise RuntimeError(f"NCBI BLAST poll failed for RID {rid}: {exc}") from exc
+            wait_sec = max(MIN_POLL_GAP_SEC, cfg.poll_interval_sec)
+            continue
+
+        status_m = re.search(r"Status\s*=\s*(READY|WAITING|FAILED|UNKNOWN)", status_body)
+        status = status_m.group(1) if status_m else ""
+        if status == "READY":
+            if re.search(r"ThereAreHits\s*=\s*no\b", status_body, re.I) and not re.search(
+                r"ThereAreHits\s*=\s*yes\b", status_body, re.I
+            ):
                 return {}
             break
-        if "Status=FAILED" in status_body:
+        if status == "FAILED":
             raise RuntimeError(f"NCBI BLAST job {rid} reported Status=FAILED.")
-        if "Status=UNKNOWN" in status_body:
+        if status == "UNKNOWN":
             raise RuntimeError(f"NCBI BLAST job {rid} expired or is UNKNOWN.")
         if time.monotonic() >= deadline:
             raise TimeoutError(f"NCBI BLAST job {rid} timed out after {cfg.timeout_sec:.0f}s.")
@@ -341,6 +412,7 @@ def run_remote_blast(
     cfg: BlastConfig,
     *,
     on_progress: Optional[ProgressCallback] = None,
+    preserve_order: bool = False,
 ) -> List[str]:
     """Run remote NCBI QBLAST for prioritized hidden ORFs. Returns a list of warnings."""
     warnings: List[str] = []
@@ -348,8 +420,8 @@ def run_remote_blast(
         return warnings
     _validate_config(cfg)
 
-    # Prioritize ORFs by MDP/priority score so max_queries covers the best candidates first
-    ranked = sorted(orfs, key=lambda o: (-o.mdp_score, -o.aa_length, o.start))
+    # Prioritize ORFs by MDP/priority score (unless caller already ordered them, e.g. conserved clusters)
+    ranked = list(orfs) if preserve_order else sorted(orfs, key=lambda o: (-o.mdp_score, -o.aa_length, o.start))
     selected = ranked[: cfg.max_queries]
     skipped = ranked[cfg.max_queries :]
     for s_orf in skipped:
@@ -357,16 +429,18 @@ def run_remote_blast(
     if skipped:
         warnings.append(
             f"Remote BLAST limited to top {cfg.max_queries} prioritized ORFs "
-            f"({len(skipped)} lower-priority ORFs marked as skipped; increase --blast-max-queries to query more)."
+            f"({len(skipped)} lower-priority ORFs marked as skipped; "
+            f'increase "Max prioritized ORFs" in Remote NCBI BLAST settings to query more).'
         )
 
-    # Check cache first
-    to_query: List[HiddenORF] = []
+    # Check cache first and deduplicate identical query sequences within this run
+    seq_groups: Dict[str, List[HiddenORF]] = {}
+    unique_to_query: List[Tuple[str, HiddenORF]] = []
     done_count = 0
     total_count = len(selected)
 
     for orf in selected:
-        seq = orf.nt_sequence if cfg.program == "blastx" else orf.aa_sequence
+        seq = (orf.nt_sequence if cfg.program == "blastx" else orf.aa_sequence).upper()
         ckey = _cache_key(seq, cfg)
         cached = _load_cached_hits(cfg.cache_dir, ckey)
         if cached is not None:
@@ -375,23 +449,40 @@ def run_remote_blast(
             if on_progress:
                 on_progress(done_count, total_count, f"Loaded cached BLAST for {orf.orf_id}")
         else:
-            to_query.append(orf)
+            if seq not in seq_groups:
+                seq_groups[seq] = []
+                unique_to_query.append((seq, orf))
+            seq_groups[seq].append(orf)
 
-    if not to_query:
+    if not unique_to_query:
         return warnings
 
+    # Partition short peptides (<=35 aa, PAM30+GAPCOSTS=9 1+WORD_SIZE=2) from longer peptides (BLOSUM62)
+    # so short-peptide parameters are never mismatched against long ORFs in the same batch.
     batch_size = max(1, min(cfg.batch_size, 20))
-    for i in range(0, len(to_query), batch_size):
-        batch = to_query[i : i + batch_size]
-        query_pairs = [
-            (orf.orf_id, orf.nt_sequence if cfg.program == "blastx" else orf.aa_sequence)
-            for orf in batch
-        ]
+    if cfg.program == "blastp" and cfg.auto_short_params:
+        short_items = [(s, o) for s, o in unique_to_query if len(s) <= _SHORT_PEPTIDE_MAX_AA]
+        long_items = [(s, o) for s, o in unique_to_query if len(s) > _SHORT_PEPTIDE_MAX_AA]
+        buckets = [b for b in (short_items, long_items) if b]
+    else:
+        buckets = [unique_to_query]
+
+    batches: List[List[Tuple[str, HiddenORF]]] = []
+    for bucket in buckets:
+        for i in range(0, len(bucket), batch_size):
+            batches.append(bucket[i : i + batch_size])
+
+    consecutive_failures = 0
+    for batch_idx, batch in enumerate(batches, start=1):
+        # Assign guaranteed-unique query IDs within the batch (important in comparative mode
+        # where representative ORFs from different genomes may share the same orf_id like SMAUG_ORF_0001).
+        batch_tagged = [(f"Q{q_idx}_{orf.orf_id}", seq, orf) for q_idx, (seq, orf) in enumerate(batch, start=1)]
+        query_pairs = [(qid, seq) for qid, seq, _ in batch_tagged]
         if on_progress:
             on_progress(
                 done_count,
                 total_count,
-                f"Submitting NCBI {cfg.program} batch {i // batch_size + 1} ({len(batch)} ORFs)...",
+                f"Submitting NCBI {cfg.program} batch {batch_idx}/{len(batches)} ({len(batch)} unique ORFs)...",
             )
         try:
             rid, rtoe = submit_qblast_batch(query_pairs, cfg)
@@ -405,23 +496,51 @@ def run_remote_blast(
                     else None
                 ),
             )
-            for orf in batch:
-                hits = hit_map.get(orf.orf_id, [])
-                _apply_blast_annotation(orf, hits)
-                seq = orf.nt_sequence if cfg.program == "blastx" else orf.aa_sequence
+            consecutive_failures = 0
+            for qid, seq, rep_orf in batch_tagged:
+                hits = hit_map.get(qid, hit_map.get(rep_orf.orf_id, []))
                 _save_cached_hits(cfg.cache_dir, _cache_key(seq, cfg), hits)
-                done_count += 1
-                if on_progress:
-                    status_lbl = f"{len(hits)} hit(s)" if hits else "no hits"
-                    on_progress(done_count, total_count, f"BLAST complete for {orf.orf_id}: {status_lbl}")
-        except (urllib.error.URLError, http.client.HTTPException, ET.ParseError, ValueError,
-                TimeoutError, RuntimeError, OSError) as exc:
-            warn_msg = f"NCBI BLAST batch {i // batch_size + 1} failed: {exc}"
+                for member_orf in seq_groups[seq]:
+                    _apply_blast_annotation(member_orf, list(hits))
+                    done_count += 1
+                    if on_progress:
+                        status_lbl = f"{len(hits)} hit(s)" if hits else "no hits"
+                        on_progress(done_count, total_count, f"BLAST complete for {member_orf.orf_id}: {status_lbl}")
+        except BlastThrottledError as exc:
+            warn_msg = f"NCBI BLAST batch {batch_idx} stopped: {exc}"
             warnings.append(warn_msg)
-            for orf in batch:
-                orf.blast_status = "error"
-                done_count += 1
+            for rem_batch in batches[batch_idx - 1 :]:
+                for seq, _ in rem_batch:
+                    for member_orf in seq_groups[seq]:
+                        member_orf.blast_status = "error"
+                        done_count += 1
             if on_progress:
                 on_progress(done_count, total_count, warn_msg)
+            break
+        except (urllib.error.URLError, http.client.HTTPException, ET.ParseError, ValueError,
+                TimeoutError, RuntimeError, OSError) as exc:
+            consecutive_failures += 1
+            warn_msg = f"NCBI BLAST batch {batch_idx} failed: {exc}"
+            warnings.append(warn_msg)
+            for seq, _ in batch:
+                for member_orf in seq_groups[seq]:
+                    member_orf.blast_status = "error"
+                    done_count += 1
+            if on_progress:
+                on_progress(done_count, total_count, warn_msg)
+            if consecutive_failures >= 2 and batch_idx < len(batches):
+                stop_msg = (
+                    f"Stopped remaining {len(batches) - batch_idx} NCBI BLAST batch(es) after "
+                    f"{consecutive_failures} consecutive failures to avoid NCBI rate-limiting."
+                )
+                warnings.append(stop_msg)
+                for rem_batch in batches[batch_idx:]:
+                    for seq, _ in rem_batch:
+                        for member_orf in seq_groups[seq]:
+                            member_orf.blast_status = "error"
+                            done_count += 1
+                if on_progress:
+                    on_progress(done_count, total_count, stop_msg)
+                break
 
     return warnings

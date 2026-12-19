@@ -3,6 +3,7 @@
 ASAP, ABGD and mPTP (the authors' programs) on one alignment of a marker (COX1 by default), their
 partitions side by side, the agreement for any two sequences, K2P distances and the barcode gap.
 """
+import html
 import io
 import os
 import re
@@ -15,9 +16,10 @@ import plotly.graph_objects as go
 import streamlit as st
 from Bio import SeqIO
 
-from common import bg, delimit, workspace
+from common import bg, delimit, phylostudio, workspace
 from common.files import session_dir
 from common.genes import feature_name
+from common import delimit_itol as ditol
 from common import delimit_plots as dplots
 from common.plots import fig_to_bytes, show_matplotlib, show_plotly
 
@@ -52,6 +54,37 @@ def _seq_name(rec) -> str:
     return re.sub(r"\s+", " ", name) or first
 
 
+def _gbk_rows(gb, region: str) -> list[tuple[str, str, str]]:
+    """Extract (organism, organism, sequence) from GenBank records so tables and figures
+    use only the GenBank source /organism feature (without underscores)."""
+    from common.rflp import records_from_genbank
+    out = []
+    for _, org, s in records_from_genbank(gb, region):
+        clean_org = dplots.clean_species_label(org)
+        out.append((clean_org, clean_org, s))
+    return out
+
+
+def _build_inputs(rows: list[tuple[str, str, str]]) -> tuple[dict[str, str], dict[str, str]]:
+    seqs, labels, seen = {}, {}, {}
+    for rid, org, s in rows:
+        base = rid.strip()
+        n = base
+        if n in seqs:                                   # duplicate names get a space-separated counter (no underscore)
+            seen[base] = seen.get(base, 1) + 1
+            n = f"{base} {seen[base]}"
+            while n in seqs:
+                seen[base] += 1
+                n = f"{base} {seen[base]}"
+        else:
+            seen[base] = 1
+        seqs[n] = s
+        clean_org = dplots.clean_species_label(org)
+        if clean_org:
+            labels[n] = clean_org
+    return seqs, labels
+
+
 def _load():
     files = workspace.uploader("Sequences (FASTA, aligned or not; or annotated GenBank)",
                                type=["fasta", "fa", "fas", "fna", "gb", "gbk", "gbff"],
@@ -61,7 +94,7 @@ def _load():
     fasta, gb = [], []
     for f in files:
         text = f.getvalue().decode("utf-8", "replace")
-        if text.lstrip().upper().startswith("LOCUS"):
+        if text.lstrip("\ufeff \t\r\n").upper().startswith("LOCUS"):
             gb += list(SeqIO.parse(io.StringIO(text), "genbank"))
         else:
             fasta += list(SeqIO.parse(io.StringIO(text), "fasta"))
@@ -74,23 +107,11 @@ def _load():
         region = st.selectbox("Marker (gene extracted from every GenBank record)", ["Whole sequence"] + regions,
                               index=default, key=f"{K}region",
                               help="COX1 is the standard barcode; CYTB, 12S/16S or ND genes are used in some groups.")
-        from common.rflp import records_from_genbank
-        got = records_from_genbank(gb, region)
+        got = _gbk_rows(gb, region)
         if len(got) < len(gb):
             st.warning(f"{len(gb) - len(got)} record(s) without {region} were left out.")
         rows += got
-    seqs, labels, seen = {}, {}, {}
-    for rid, org, s in rows:
-        n = rid
-        if n in seen:                                   # duplicate IDs get a suffix
-            seen[rid] += 1
-            n = f"{rid}_{seen[rid]}"
-        else:
-            seen[rid] = 1
-        seqs[n] = s
-        if org:
-            labels[n] = org
-    return seqs, labels
+    return _build_inputs(rows)
 
 
 def _settings(names):
@@ -182,17 +203,90 @@ def _hist(dist, part):
     return fig
 
 
+def _has_separate_ids(names, labels) -> bool:
+    """True when at least one sequence ID is distinct from (and not a truncated prefix of) its organism label."""
+    if not labels:
+        return False
+    for n in names:
+        cn = dplots.clean_species_label(n).lower()
+        cl = dplots.clean_species_label(labels.get(n, "")).lower()
+        if cl and cl not in cn and not (cl.startswith(cn) and len(cn) >= 6):
+            return True
+    return False
+
+
+def _itol_export_section(res, labels, parts, default_methods, show_names: bool, italic: bool):
+    """Expandable iTOL export configurator and download controls."""
+    with st.expander("🌳 Export to iTOL (with delimitation bars, distances, support & popups)", expanded=False):
+        st.caption(
+            "Generates a ready-to-upload bundle for [iTOL](https://itol.embl.de/upload.cgi): "
+            "`tree.nwk` plus drag-and-drop datasets for clean species labels (no underscores), italic styling, "
+            "per-method species delimitation strips, K2P barcode-gap bars, mPTP clade support, and interactive "
+            "per-tip detail popups."
+        )
+        m_opts = list(parts)
+        default_sel = [m for m in default_methods if m in m_opts] or m_opts
+        ic1, ic2 = st.columns([2, 1])
+        sel_methods = ic1.multiselect("Delimitation strips to include", m_opts, default_sel, key=f"{K}itol_meth")
+        has_input_names = bool(labels) and len(labels) == len(res.get("alignment", {}))
+        inc_input = ic2.checkbox("Input organism strip", value=has_input_names, disabled=not has_input_names,
+                                 key=f"{K}itol_inp")
+        o1, o2, o3 = st.columns(3)
+        inc_gap = o1.checkbox("Barcode gap bars (K2P %)", value=True, key=f"{K}itol_gap")
+        inc_pop = o2.checkbox("Interactive tip popups", value=True, key=f"{K}itol_pop")
+        has_sup = any("support" in res.get(m, {}) for m in ("mPTP", "PTP"))
+        inc_sup = o3.checkbox("mPTP/PTP clade support", value=has_sup, disabled=not has_sup, key=f"{K}itol_sup")
+
+        def _make_bundle_zip() -> bytes:
+            return ditol.build_itol_zip(
+                res, labels=labels, methods=sel_methods, show_labels=show_names, italic=italic,
+                include_input_names=inc_input, include_barcode_gap=inc_gap,
+                include_popups=inc_pop, include_support=inc_sup,
+            )
+
+        def _make_tree_nwk() -> bytes:
+            bundle = ditol.build_itol_bundle(
+                res, labels=labels, methods=sel_methods, show_labels=show_names, italic=italic,
+                include_input_names=False, include_barcode_gap=False,
+                include_popups=False, include_support=False,
+            )
+            return bundle["tree.nwk"].encode("utf-8")
+
+        b1, b2, _ = st.columns([1.4, 1.2, 2.4])
+        b1.download_button("🌳 Download iTOL bundle (.zip)", _make_bundle_zip, "species_delimitation_itol.zip",
+                           "application/zip", key=f"{K}itol_zip_exp", on_click="ignore")
+        b2.download_button("🌲 Tree only (tree.nwk)", _make_tree_nwk,
+                           "species_delimitation_tree.nwk", "text/plain", key=f"{K}itol_nwk", on_click="ignore")
+        st.caption(
+            "Includes `tree.nwk`, `01_labels.txt`, `02_label_style_italic.txt`, one `DATASET_COLORSTRIP` per "
+            "selected method, K2P barcode-gap bars, mPTP clade support (when MCMC ran), interactive tip popups, "
+            "`summary_table.tsv`, and `README_iTOL.txt`."
+        )
+
+
 def _summary_tab(res, labels, parts):
     if not res.get("tree"):
         st.warning("No tree for the summary figure: " + res["errors"].get("tree", "FastTree did not run."))
         return
-    c1, c2, c3 = st.columns([3, 1, 1])
-    opts = list(parts) + (["Names in input"] if labels and len(labels) == len(res["alignment"]) else [])
-    cols = c1.multiselect("Columns", opts, opts, key=f"{K}figcols")
-    show_names = c2.checkbox("Names from the input next to the IDs", bool(labels), key=f"{K}fignames")
-    show_sup = c3.checkbox("mPTP support at the species", "mPTP" in res and "support" in res.get("mPTP", {}),
-                           key=f"{K}figsup", disabled="support" not in res.get("mPTP", {}),
-                           help="P(not split), the posterior that the species is not divided further.")
+    names = list(res["alignment"])
+    sep_ids = _has_separate_ids(names, labels)
+    opts = list(parts) + (["Names in input"] if labels and len(labels) == len(names) else [])
+    if sep_ids:
+        c1, c2, c3, c4 = st.columns([2.6, 1, 1, 1])
+        cols = c1.multiselect("Columns", opts, opts, key=f"{K}figcols")
+        italic = c2.checkbox("Italic species names", True, key=f"{K}figitalic")
+        show_names = c3.checkbox("Names next to IDs", True, key=f"{K}fignames")
+        show_sup = c4.checkbox("mPTP support", "mPTP" in res and "support" in res.get("mPTP", {}),
+                               key=f"{K}figsup", disabled="support" not in res.get("mPTP", {}),
+                               help="P(not split), the posterior that the species is not divided further.")
+    else:
+        c1, c2, c3 = st.columns([3, 1, 1])
+        cols = c1.multiselect("Columns", opts, opts, key=f"{K}figcols")
+        italic = c2.checkbox("Italic species names", True, key=f"{K}figitalic")
+        show_names = True
+        show_sup = c3.checkbox("mPTP support at the species", "mPTP" in res and "support" in res.get("mPTP", {}),
+                               key=f"{K}figsup", disabled="support" not in res.get("mPTP", {}),
+                               help="P(not split), the posterior that the species is not divided further.")
     if not cols:
         return
     allp = dict(parts)
@@ -207,14 +301,40 @@ def _summary_tab(res, labels, parts):
             if len(members) > 1:
                 sup[members] = f"{r['P(not split)']:.2f}"
     fig = dplots.summary_figure(res["tree"], {m: allp[m] for m in cols}, res["idmap"],
-                                labels if show_names else None, sup)
+                                labels=labels, support=sup, show_labels=show_names, italic=italic)
     pdf = fig_to_bytes(fig, "pdf")
     show_matplotlib(fig, "species_delimitation_summary", key=f"{K}sumfig")
-    st.download_button("📄 PDF (vector)", pdf, "species_delimitation_summary.pdf", "application/pdf",
-                       key=f"{K}sumpdf", on_click="ignore")
+    sel_part_methods = [m for m in cols if m in parts]
+    inc_inp_col = "Names in input" in cols
+    d1, d2, d3 = st.columns([1.0, 1.3, 1.7])
+    d1.download_button("📄 PDF (vector)", pdf, "species_delimitation_summary.pdf", "application/pdf",
+                       key=f"{K}sumpdf", on_click="ignore", use_container_width=True)
+    d2.download_button(
+        "🌳 Export to iTOL (.zip)",
+        data=lambda: ditol.build_itol_zip(
+            res, labels=labels, methods=sel_part_methods,
+            show_labels=show_names, italic=italic, include_input_names=inc_inp_col,
+        ),
+        file_name="species_delimitation_itol.zip", mime="application/zip",
+        key=f"{K}sumitol", on_click="ignore", use_container_width=True,
+    )
+    with d3:
+        ps_sig = f"{res.get('work', '')}|{','.join(sel_part_methods)}|{show_names}|{inc_inp_col}|{len(names)}"
+        phylostudio.render_phylostudio_handoff_widget(
+            lambda: ditol.build_phylostudio_payload(
+                res, labels=labels, methods=sel_part_methods,
+                show_labels=show_names, include_input_names=inc_inp_col,
+            ),
+            key=f"{K}ps_summary",
+            button_label="🎨 Send to PhyloStudio",
+            open_label="🚀 Open in PhyloStudio (new tab)",
+            fallback_filename="species_delimitation_phylostudio.phylocrex.json",
+            sig_hint=ps_sig,
+        )
     st.caption("ML tree (FastTree GTR, rooted as in the analysis); each bar is one delimited species. Hatched bars: a "
                "species that is not a single block in this tree (distance methods can group sequences the tree "
                "separates). Orange numbers: mPTP posterior that the species is not split further.")
+    _itol_export_section(res, labels, parts, [m for m in cols if m in parts], show_names, italic)
 
 
 def _wide(df) -> dict:
@@ -230,25 +350,28 @@ def _wide(df) -> dict:
     return cfg
 
 
-def _display_names(names, labels) -> dict:
-    """Name shown in the figures: the species is added to an accession ('MN483000.1  Accipiter nisus')."""
+def _display_names(names, labels, show_labels: bool = True) -> dict:
+    """Clean tip name shown in figures (underscores removed; organism added to accession IDs without duplicating)."""
     labels = labels or {}
-    out = {}
-    for n in names:
-        lab = labels.get(n, "")
-        out[n] = f"{n}  {lab}" if lab and lab not in n and lab.replace(" ", "_") not in n else n
-    return out
+    return {n: dplots.format_tip_label(n, labels.get(n, ""), show_label=show_labels) for n in names}
 
 
 def _program_tab(res, labels=None):
     import base64
+    italic = st.session_state.get(f"{K}figitalic", True)
     figs = dplots.program_svgs(res["work"], res["idmap"], _display_names(res["alignment"], labels),
-                               res.get("tree"))
+                               res.get("tree"), italic=italic)
     if not figs:
         st.info("No graphics from the programs.")
         return
     st.caption("The programs' own graphics, with the sequence names restored. SVG is vector (any size); PNG is "
                "rendered at 4× for print.")
+    has_cairo = False
+    try:
+        import cairosvg  # noqa: F401
+        has_cairo = True
+    except ImportError:
+        pass
     for i, (m, title, svg) in enumerate(figs):
         with st.expander(title, expanded=i == 0):
             b64 = base64.b64encode(svg.encode()).decode()
@@ -257,13 +380,13 @@ def _program_tab(res, labels=None):
             name = re.sub(r"[^A-Za-z0-9]+", "_", title).strip("_").lower()
             c1, c2, _ = st.columns([1, 1, 4])
             c1.download_button("📐 SVG", svg, f"{name}.svg", "image/svg+xml", key=f"{K}psvg{i}", on_click="ignore")
-            png = dplots.svg_to_png(svg)
-            if png:
-                c2.download_button("🖼 PNG (4×)", png, f"{name}.png", "image/png", key=f"{K}ppng{i}",
+            if has_cairo:
+                c2.download_button("🖼 PNG (4×)", data=lambda s=svg: dplots.svg_to_png(s) or b"",
+                                   file_name=f"{name}.png", mime="image/png", key=f"{K}ppng{i}",
                                    on_click="ignore")
 
 
-def _zip(res) -> bytes:
+def _zip(res, labels=None) -> bytes:
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("alignment.fasta", "".join(f">{k}\n{v}\n" for k, v in res["alignment"].items()))
@@ -276,6 +399,12 @@ def _zip(res) -> bytes:
                     z.write(f, f"{m}/{os.path.basename(f)}")
         z.writestr("ID_map.txt", "Programs ran on S0001.. names:\n" +
                    "".join(f"{s}\t{n}\n" for s, n in delimit.safe_ids(list(res["alignment"])).items()))
+        if res.get("tree") and os.path.exists(res["tree"]):
+            try:
+                for fname, content in ditol.build_itol_bundle(res, labels=labels).items():
+                    z.writestr(f"iTOL/{fname}", content)
+            except Exception:
+                pass
     return buf.getvalue()
 
 
@@ -364,10 +493,18 @@ def _results():
         st.dataframe(res["table"].sort_values(list(parts)[0]), hide_index=True, use_container_width=True,
                      column_config=_wide(res["table"]))
         co = delimit.coassignment({m: p for m, p in parts.items() if m != "Majority"})
-        fig = go.Figure(go.Heatmap(z=co.values, x=list(co.columns), y=list(co.index), colorscale="Blues", zmin=0, zmax=1,
+        co_names = list(co.index)
+        italic = st.session_state.get(f"{K}figitalic", True)
+        co_ticks = [f"<i>{html.escape(dplots.clean_species_label(n))}</i>" if italic
+                    else html.escape(dplots.clean_species_label(n)) for n in co_names]
+        fig = go.Figure(go.Heatmap(z=co.values, x=co_names, y=co_names, colorscale="Blues", zmin=0, zmax=1,
                                    colorbar=dict(title="share of<br>methods")))
         fig.update_layout(title="Pairs placed in the same species (share of methods)",
-                          height=max(400, 14 * len(co) + 150), yaxis=dict(autorange="reversed"))
+                          height=max(440, 14 * len(co) + 180),
+                          yaxis=dict(autorange="reversed", tickmode="array", tickvals=co_names, ticktext=co_ticks,
+                                     automargin=True),
+                          xaxis=dict(tickmode="array", tickvals=co_names, ticktext=co_ticks, tickangle=-60,
+                                     automargin=True))
         show_plotly(fig, "delimitation_coassignment", key=f"{K}cofig")
         st.markdown("**Agreement between methods** — match ratio (Ahrens et al. 2016): 2 × groups identical in both "
                     "/ total groups; 1 = same partition.")
@@ -379,8 +516,10 @@ def _results():
         st.download_button("⬇ All partitions (SPART, for SPART Explorer / LIMES)", delimit.to_spart(res["parts"]),
                            "species_delimitation.spart", "text/plain", key=f"{K}spart", on_click="ignore",
                            help="SPART format (Miralles et al. 2022). LIMES computes further congruence indices (Ctax).")
-        st.download_button("⬇ Partitions, distances, alignment and program outputs (.zip)", _zip(res),
-                           "species_delimitation.zip", "application/zip", key=f"{K}zip", on_click="ignore")
+        st.download_button("⬇ Partitions, distances, alignment, iTOL and program outputs (.zip)",
+                           data=lambda: _zip(res, labels),
+                           file_name="species_delimitation.zip", mime="application/zip", key=f"{K}zip",
+                           on_click="ignore")
     with t3:
         ref_opts = list(parts) + (["Names in the input"] if labels and len(labels) == len(res["alignment"]) else [])
         ref = st.selectbox("Species defined by", ref_opts, key=f"{K}gapref")
@@ -396,7 +535,8 @@ def _results():
             show_plotly(_hist(res["dist"], part), "distance_histogram", key=f"{K}histfig")
         order = dplots.leaf_order(res["tree"], res["idmap"]) if res.get("tree") else list(res["dist"].index)
         show_plotly(dplots.distance_heatmap(res["dist"], order, part,
-                                            f"Pairwise distances in tree order (boxes: species by {ref})"),
+                                            f"Pairwise distances in tree order (boxes: species by {ref})",
+                                            italic=st.session_state.get(f"{K}figitalic", True)),
                     "distance_heatmap", key=f"{K}dheat")
         st.dataframe(gap.style.format({"max intraspecific": "{:.4f}", "nearest-neighbour distance": "{:.4f}",
                                        "barcode gap": "{:.4f}"}, na_rep="–"), hide_index=True, use_container_width=True,
@@ -412,6 +552,11 @@ def _results():
                                "groups; the one with fewer groups is used. Compare the top partitions below.")
                 st.dataframe(res[m]["table"].head(10), hide_index=True)
             elif m == "ABGD":
+                if res[m].get("slope_used") and res[m].get("slope_requested") and res[m]["slope_used"] < res[m]["slope_requested"] - 1e-9:
+                    st.info(
+                        f"ABGD found no barcode gap at X = {res[m]['slope_requested']:g} and automatically "
+                        f"re-ran with relative gap width X = {res[m]['slope_used']:g}."
+                    )
                 st.caption(f"Chosen: {res[m]['chosen']}.")
                 st.dataframe(res[m]["table"], hide_index=True)
             elif m == "Threshold":

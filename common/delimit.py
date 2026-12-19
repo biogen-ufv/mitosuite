@@ -132,26 +132,58 @@ def run_asap(aln_path, outdir, dist: int = 0, idmap: dict | None = None) -> dict
 
 
 # ------------------------------------------------------------------ ABGD ---- #
+def _abgd_clean_msg(text: str) -> str:
+    txt = re.sub(r"<[^>]+>", " ", text or "")
+    return re.sub(r"\s+", " ", txt).strip()
+
+
 def run_abgd(aln_path, outdir, dist: int = 0, pmin=0.001, pmax=0.1, steps=10, slope=1.5,
              idmap: dict | None = None) -> dict:
-    os.makedirs(outdir, exist_ok=True)
-    p = subprocess.run(["abgd", "-a", "-d", str(dist), "-p", str(pmin), "-P", str(pmax), "-n", str(steps),
-                        "-X", str(slope), "-o", str(outdir), str(aln_path)],
-                       capture_output=True, text=True, timeout=3600)
-    priors = [{"prior P": float(m.group(3)), "species (recursive)": int(m.group(1)),
-               "species (initial)": int(m.group(2))}
-              for m in re.finditer(r"Partition \d+ : (\d+) / (\d+) groups with / out recursion for P= ([\d.eE+-]+)",
-                                   p.stdout)]
-    init = [f for f in glob.glob(os.path.join(outdir, "*.spart")) if not f.endswith((".rec.spart", ".xml"))]
+    req_slope = float(slope)
+    # ABGD fails with "Only one partition found... try to rerun with a lower X" on dense/shallow
+    # alignments when the default X=1.5 is too strict; step X down automatically as ABGD suggests.
+    slopes_to_try = [req_slope] + [x for x in (1.0, 0.8, 0.5, 0.3, 0.1) if x < req_slope - 1e-9]
+    used_slope = req_slope
+    p = None
+    priors, init = [], []
+    for x_val in slopes_to_try:
+        shutil.rmtree(outdir, ignore_errors=True)
+        os.makedirs(outdir, exist_ok=True)
+        p = subprocess.run(["abgd", "-a", "-d", str(dist), "-p", str(pmin), "-P", str(pmax), "-n", str(steps),
+                            "-X", f"{x_val:g}", "-o", str(outdir), str(aln_path)],
+                           capture_output=True, text=True, timeout=3600)
+        priors = [{"prior P": float(m.group(3)), "species (recursive)": int(m.group(1)),
+                   "species (initial)": int(m.group(2))}
+                  for m in re.finditer(r"Partition \d+ : (\d+) / (\d+) groups with / out recursion for P= ([\d.eE+-]+)",
+                                       p.stdout)]
+        init = [f for f in glob.glob(os.path.join(outdir, "*.spart")) if not f.endswith((".rec.spart", ".xml"))]
+        if init and priors:
+            used_slope = x_val
+            break
+        combined = (p.stderr or "") + "\n" + (p.stdout or "")
+        if "only one partition found" not in combined.lower() and "lower x" not in combined.lower():
+            break
+
     if not init or not priors:
-        raise RuntimeError("ABGD produced no partition: " + (p.stderr or p.stdout)[-400:])
+        raw = _abgd_clean_msg((p.stderr or p.stdout) if p is not None else "")
+        if "only one partition found" in raw.lower() or "lower x" in raw.lower():
+            raise RuntimeError(
+                f"ABGD found no barcode gap (only 1 group detected even after lowering relative gap width X "
+                f"from {req_slope:g} down to {slopes_to_try[-1]:g}). Try lowering Pmin (currently {pmin:g}) "
+                f"or adding sister/outgroup sequences in Methods & settings."
+            )
+        raise RuntimeError("ABGD produced no partition: " + raw[-300:])
+
     s = parse_spart(init[0])
     # the partition most priors agree on (initial partitions: the stable plateau used in practice)
     common = Counter(s["counts"]).most_common(1)[0][0]
     k = max(i for i, c in enumerate(s["counts"]) if c == common)
+    chosen = (f"{common} species (initial partition shared by {s['counts'].count(common)} of "
+              f"{len(s['counts'])} priors)")
+    if used_slope < req_slope - 1e-9:
+        chosen += f" — relative gap width X automatically lowered from {req_slope:g} to {used_slope:g}"
     return {"best": _part(s, k, idmap or {}), "table": pd.DataFrame(priors),
-            "chosen": f"{common} species (initial partition shared by {s['counts'].count(common)} of "
-                      f"{len(s['counts'])} priors)",
+            "chosen": chosen, "slope_requested": req_slope, "slope_used": used_slope,
             "files": init + glob.glob(os.path.join(outdir, "*.rec.spart")) + glob.glob(os.path.join(outdir, "*.svg")),
             "log": p.stdout}
 

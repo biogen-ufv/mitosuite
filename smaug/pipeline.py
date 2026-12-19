@@ -5,13 +5,14 @@ from __future__ import annotations
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, Optional
+from typing import Dict, List, Optional
 
 from .annotator import write_all_annotations
 from .blast import ProgressCallback, run_remote_blast
 from .context import annotate_host_context, summarize_by_host_gene
 from .models import AnalysisConfig, AnalysisResult, GenomeRecord
 from .orf_finder import find_hidden_orfs
+from .parsers import preferred_genome_stem
 from .report import render_html_report
 from .visualizer import render_circular_svg, render_host_genes_svg, svg_to_png_bytes
 
@@ -90,6 +91,44 @@ def run_job(genome: GenomeRecord, config: AnalysisConfig, progress=None) -> Dict
     }
 
 
+def run_comparative_job(
+    genomes: List[GenomeRecord],
+    config: AnalysisConfig,
+    identity_threshold: float = 70.0,
+    use_record_genetic_code: bool = True,
+    progress=None,
+) -> Dict[str, object]:
+    """Background entry point (common.bg, RQ worker) for multi-sample comparative SMAUG analysis."""
+    from .comparative import run_comparative_analysis
+    from .comparative_viz import render_comparative_overview_svg, render_comparative_synteny_svg
+
+    step = progress or (lambda _f, _t="": None)
+    step(0.02, f"Starting comparative ORF scan across {len(genomes)} genomes")
+
+    def _on_prog(done: int, total: int, msg: str) -> None:
+        frac = 0.04 + (0.46 if config.blast.enabled else 0.88) * (done / total if total else 0.0)
+        step(min(0.92, frac), msg)
+
+    def _on_blast(done: int, total: int, msg: str) -> None:
+        frac = 0.50 + 0.42 * (done / total if total else 0.0)
+        step(min(0.92, frac), f"Cohort NCBI BLAST ({done}/{total}): {msg}")
+
+    comp = run_comparative_analysis(
+        genomes,
+        config,
+        identity_threshold=identity_threshold,
+        use_record_genetic_code=use_record_genetic_code,
+        on_progress=_on_prog,
+        on_blast_progress=_on_blast if config.blast.enabled else None,
+    )
+    step(0.95, "Drawing comparative figures")
+    return {
+        "comparative_result": comp,
+        "overview_svg": render_comparative_overview_svg(comp),
+        "synteny_svg": render_comparative_synteny_svg(comp),
+    }
+
+
 def export_full_bundle(
     result: AnalysisResult,
     output_dir: str | Path,
@@ -99,7 +138,7 @@ def export_full_bundle(
     """Write all annotations, SVG maps, high-DPI PNG maps (when backend available), and HTML report."""
     out = Path(output_dir)
     out.mkdir(parents=True, exist_ok=True)
-    stem = (result.genome.accession or result.genome.record_id or "smaug").replace(" ", "_")
+    stem = preferred_genome_stem(result.genome).replace(" ", "_")
 
     paths = write_all_annotations(result, out)
 

@@ -31,6 +31,7 @@ from typing import Dict, List, Optional, Tuple
 
 from .context import summarize_by_host_gene
 from .models import AnalysisResult, GeneFeature, HiddenORF
+from .parsers import clean_species_name, format_genome_header_label, is_organism_derived_id
 
 # Cohesive publication-grade color palettes
 CANONICAL_COLORS: Dict[str, Tuple[str, str]] = {
@@ -449,12 +450,13 @@ def render_circular_svg(
         r_gc_amp = max(0.0, float(radii.get("gc_amp", r_gc_amp)))
         r_medallion = float(radii.get("center", r_medallion))
 
+    header_label = format_genome_header_label(genome)
     header: List[str] = [
         '<text x="28" y="34" font-size="20" font-weight="700" fill="#0F172A">'
         + ("smAUG — Circular Mitochondrial Genome &amp; Hidden ORF Map" if show_orfs
            else "Circular Mitochondrial Genome Map") + "</text>",
         f'<text x="28" y="54" font-size="12" fill="#475569">'
-        f'{_esc(genome.name)} ({_esc(genome.accession or genome.record_id)}) • '
+        f'{_esc(header_label)} • '
         f'{g_len:,} bp • GC {genome.gc_content:.1f}% • '
         f'Genetic Code Table {result.config.genetic_code}'
         + (f' • Preset: {_esc(result.config.preset)}' if show_orfs else '') + '</text>',
@@ -793,7 +795,8 @@ def render_circular_svg(
     )
     if not show_orfs:
         # Layout only: species (GenBank /organism), length and GC% — nothing else
-        org_txt = _truncate_label(genome.organism or genome.name, max(40.0, 1.8 * r_medallion), char_w=6.8)
+        clean_org = clean_species_name(genome.organism or genome.name) or genome.organism or genome.name
+        org_txt = _truncate_label(clean_org, max(40.0, 1.8 * r_medallion), char_w=6.8)
         parts.append(
             f'<text x="{cx:.1f}" y="{cy - 14:.1f}" font-size="12.5" font-weight="700" font-style="italic" '
             f'fill="#0F172A" text-anchor="middle">{_esc(org_txt)}</text>'
@@ -807,14 +810,20 @@ def render_circular_svg(
             f'GC {genome.gc_content:.1f}%</text>'
         )
     else:
-        short_org = _truncate_label(genome.organism or genome.name, 148.0, char_w=6.8)
-        short_acc = _truncate_label(genome.accession or genome.record_id, 152.0, char_w=6.0)
+        clean_org = clean_species_name(genome.organism or genome.name) or genome.organism or genome.name
+        short_org = _truncate_label(clean_org, 152.0, char_w=6.6)
+        raw_acc = (genome.accession or genome.record_id or "").strip()
+        show_acc = bool(raw_acc) and not is_organism_derived_id(raw_acc, clean_org)
+        org_style = ' font-style="italic"' if genome.organism else ""
         parts.append(
-            f'<text x="{cx:.1f}" y="{cy - 32:.1f}" font-size="12" font-weight="700" fill="#0F172A" text-anchor="middle">{_esc(short_org)}</text>'
+            f'<text x="{cx:.1f}" y="{cy - (32 if show_acc else 24):.1f}" font-size="12" font-weight="700"{org_style} '
+            f'fill="#0F172A" text-anchor="middle">{_esc(short_org)}</text>'
         )
-        parts.append(
-            f'<text x="{cx:.1f}" y="{cy - 16:.1f}" font-size="10.5" fill="#475569" text-anchor="middle">{_esc(short_acc)}</text>'
-        )
+        if show_acc:
+            short_acc = _truncate_label(raw_acc, 152.0, char_w=6.0)
+            parts.append(
+                f'<text x="{cx:.1f}" y="{cy - 16:.1f}" font-size="10.5" fill="#475569" text-anchor="middle">{_esc(short_acc)}</text>'
+            )
         parts.append(
             f'<text x="{cx:.1f}" y="{cy + 5:.1f}" font-size="15.5" font-weight="700" fill="#0F172A" text-anchor="middle">{g_len:,} bp</text>'
         )
@@ -1096,6 +1105,7 @@ def render_host_genes_svg(
 
     height = int(math.ceil(total_h + 20.0))
 
+    host_header_label = format_genome_header_label(genome)
     parts: List[str] = [
         f'<svg xmlns="http://www.w3.org/2000/svg" id="smaug-host-svg" '
         f'viewBox="0 0 {width} {height}" width="{width}" height="{height}" '
@@ -1103,8 +1113,8 @@ def render_host_genes_svg(
         f'<rect x="0" y="0" width="{width}" height="{height}" fill="#FFFFFF"/>',
         f'<text x="{margin_x}" y="34" font-size="20" font-weight="700" fill="#0F172A">SMAUG — Host-Gene Hidden ORF Architecture</text>',
         f'<text x="{margin_x}" y="54" font-size="12" fill="#475569">'
-        f'Exact localization of hidden ORFs inside canonical genes of {_esc(genome.name)} '
-        f'({_esc(genome.accession or genome.record_id)}, {g_len:,} bp)</text>',
+        f'Exact localization of hidden ORFs inside canonical genes of {_esc(host_header_label)} '
+        f'({g_len:,} bp)</text>',
         f'<line x1="{margin_x}" y1="64" x2="{width - margin_x}" y2="64" stroke="#E2E8F0" stroke-width="1"/>',
     ]
 

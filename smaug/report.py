@@ -9,6 +9,7 @@ from typing import Optional
 
 from .context import summarize_by_host_gene
 from .models import AnalysisResult
+from .parsers import clean_species_name, format_genome_header_label, is_organism_derived_id, preferred_genome_stem
 from .visualizer import CONTEXT_COLORS, render_circular_svg, render_host_genes_svg
 
 
@@ -61,7 +62,7 @@ def render_html_report(
 
     # Safe JSON payload for interactive table, search, and detail drawer
     orfs_json = json.dumps([o.to_dict() for o in orfs], ensure_ascii=False).replace("</", "<\\/").replace("<!--", "<\\u0021--")
-    stem = _safe_stem(genome.accession or genome.record_id or "smaug")
+    stem = _safe_stem(preferred_genome_stem(genome))
 
     inside_gene_count = sum(1 for o in orfs if o.primary_host_gene is not None)
     mdp_count = sum(1 for o in orfs if o.known_mdp_match)
@@ -72,12 +73,19 @@ def render_html_report(
         items = "".join(f"<li>{_esc(w)}</li>" for w in result.warnings)
         warnings_html = f'<div class="alert-warn"><strong>Analysis Notes:</strong><ul>{items}</ul></div>'
 
+    header_label = format_genome_header_label(genome)
+    primary_name = clean_species_name(genome.organism or genome.name) or genome.name
+    raw_acc = (genome.accession or genome.record_id or "").strip()
+    show_acc = bool(raw_acc) and not is_organism_derived_id(raw_acc, primary_name)
+    name_html = f"<strong><em>{_esc(primary_name)}</em></strong>" if genome.organism else f"<strong>{_esc(primary_name)}</strong>"
+    acc_html = f" ({_esc(raw_acc)})" if show_acc else ""
+
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>SMAUG Report — {_esc(genome.name)} ({_esc(genome.accession or genome.record_id)})</title>
+<title>SMAUG Report — {_esc(header_label)}</title>
 <style>
   :root {{
     --bg: #F8FAFC;
@@ -214,7 +222,7 @@ def render_html_report(
 <header>
   <h1>SMAUG — Simple Mitochondrial ORF Finder</h1>
   <div class="sub">
-    <strong>{_esc(genome.name)}</strong> ({_esc(genome.accession or genome.record_id)}) &bull;
+    {name_html}{acc_html} &bull;
     {genome.length:,} bp ({_esc(genome.topology)}) &bull; GC {genome.gc_content:.1f}% &bull;
     Genetic Code Table {result.config.genetic_code} &bull; Preset: {_esc(result.config.preset)} &bull;
     Generated {_esc(result.generated_at)}

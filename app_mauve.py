@@ -766,6 +766,17 @@ def main():
                             file_name="mauve_dendrogram.tree",
                             mime="text/x-nh", on_click="ignore"
                         )
+                        from common import phylostudio
+                        phylostudio.render_phylostudio_handoff_widget(
+                            phylostudio.build_tree_handoff_payload(
+                                newick_tree, title="Mauve Dendrogram (MitoSuite)",
+                                filename="mauve_dendrogram", source="mitosuite",
+                            ),
+                            key="mauve_ps",
+                            button_label="🎨 Send to PhyloStudio",
+                            open_label="🚀 Open in PhyloStudio",
+                            fallback_filename="mauve_dendrogram.phylocrex.json",
+                        )
                         with st.expander("View Newick String"):
                             st.code(newick_tree, language="text")
 

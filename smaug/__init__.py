@@ -6,16 +6,21 @@ genomes, identifying exact host-gene localization, annotating via remote NCBI
 BLAST, and generating publication-grade SVG/PNG maps and interactive HTML reports.
 """
 
+from .comparative import run_comparative_analysis
 from .models import (
     AnalysisConfig,
     AnalysisResult,
     BlastConfig,
     BlastHit,
+    ComparativeAnalysisResult,
+    ComparativeClusterMember,
+    ConservedORFCluster,
     GeneFeature,
     GenomeRecord,
     HiddenORF,
     HostOverlap,
     PRESETS,
+    SampleComparativeMetrics,
 )
 from .pipeline import run_analysis
 
@@ -27,10 +32,15 @@ __all__ = [
     "AnalysisResult",
     "BlastConfig",
     "BlastHit",
+    "ComparativeAnalysisResult",
+    "ComparativeClusterMember",
+    "ConservedORFCluster",
     "GeneFeature",
     "GenomeRecord",
     "HiddenORF",
     "HostOverlap",
     "PRESETS",
+    "SampleComparativeMetrics",
     "run_analysis",
+    "run_comparative_analysis",
 ]
