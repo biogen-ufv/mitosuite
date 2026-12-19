@@ -99,9 +99,17 @@ def run_nhmmer_dfam(
         cmd = [program, "--cpu", str(cpu_cores), "-E", str(e_value),
                "--tblout", tmp_tblout_path, "-o", tmp_align_path] + targets
 
-        subprocess.run(
-            cmd, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE
-        )
+        proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        if proc.returncode != 0:
+            # What nhmmer itself says about the input ("Parse failed", a bad character, a sequence
+            # of length 0) is the only useful part; reporting the exit status alone sent people
+            # looking for a server problem that was not there.
+            detail = (proc.stderr or b"").decode("utf-8", "replace").strip()
+            detail = detail or (proc.stdout or b"").decode("utf-8", "replace").strip()
+            raise RuntimeError(
+                f"{program} rejected the search (exit status {proc.returncode})."
+                + (f"\n\n{detail}" if detail else " It printed no message.")
+            )
 
         seq_len = {}
         for line in fasta_bytes.decode("utf-8", "replace").splitlines():
@@ -160,6 +168,90 @@ def run_nhmmer_dfam(
                 os.remove(path)
 
 
+def hit_spans(row, length=0):
+    """The stretch(es) of the query a hit covers, as 1-based inclusive ranges. One for an ordinary
+    hit; two for one that crosses the start of a circular sequence, which is written start > end."""
+    lo, hi = int(row["Ali_From"]), int(row["Ali_To"])
+    seq_len = int(length or row.get("Sq_Len") or 0)
+    if row.get("Wraps_Origin") and seq_len and lo > hi:
+        return [(lo, seq_len), (1, hi)]
+    return [tuple(sorted((lo, hi)))]
+
+
+def merge_origin_hits(df: pd.DataFrame, tolerance: int = 10) -> pd.DataFrame:
+    """Joins the two halves of a repeat that crosses position 1 of a circular sequence.
+
+    nhmmer knows nothing of circularity: an element lying across the start of the sequence is
+    reported as two hits, one ending at the last base and one beginning at the first, each a
+    partial match to the same family. They are joined here into a single hit written start > end,
+    as origin-crossing features are written elsewhere in MitoSuite, so that the element is counted
+    once and its length is its real length.
+
+    Two hits are joined when they belong to the same family and strand, one reaches the end of the
+    sequence and the other its beginning (within `tolerance` bases), and the parts of the model
+    they match follow one another instead of repeating the same part."""
+    if df.empty or "Sq_Len" not in df.columns:
+        return df
+
+    out = df.copy()
+    out["Wraps_Origin"] = False
+    drop = []
+    for (_seq, _fam, _strand), g in out.groupby(["User_Sequence", "Dfam_Family", "Strand"], sort=False):
+        seq_len = int(g["Sq_Len"].iloc[0])
+        if seq_len <= 0:
+            continue
+        at_end = [i for i, r in g.iterrows()
+                  if max(r["Ali_From"], r["Ali_To"]) >= seq_len - tolerance]
+        at_start = [i for i, r in g.iterrows()
+                    if min(r["Ali_From"], r["Ali_To"]) <= 1 + tolerance]
+        for i in at_end:
+            for j in at_start:
+                if i == j or i in drop or j in drop:
+                    continue
+                hi_i, hi_j = (int(out.at[i, "HMM_From"]), int(out.at[i, "HMM_To"])), \
+                             (int(out.at[j, "HMM_From"]), int(out.at[j, "HMM_To"]))
+                overlap = min(hi_i[1], hi_j[1]) - max(hi_i[0], hi_j[0]) + 1
+                shorter = min(hi_i[1] - hi_i[0] + 1, hi_j[1] - hi_j[0] + 1)
+                if overlap > max(tolerance, 0.25 * shorter):
+                    continue        # the two match the same part of the model: a real duplicate
+                start = min(out.at[i, "Ali_From"], out.at[i, "Ali_To"])
+                end = max(out.at[j, "Ali_From"], out.at[j, "Ali_To"])
+                out.at[i, "Ali_From"], out.at[i, "Ali_To"] = int(start), int(end)
+                out.at[i, "Wraps_Origin"] = True
+                out.at[i, "HMM_From"] = min(hi_i[0], hi_j[0])
+                out.at[i, "HMM_To"] = max(hi_i[1], hi_j[1])
+                out.at[i, "Score"] = float(out.at[i, "Score"]) + float(out.at[j, "Score"])
+                out.at[i, "E_Value"] = min(float(out.at[i, "E_Value"]), float(out.at[j, "E_Value"]))
+                out.at[i, "Hit_ID"] = (
+                    f"{out.at[i, 'Dfam_Family']} ({out.at[i, 'Dfam_Accession']}) | "
+                    f"Pos: {int(start)}-{int(end)} (crosses origin) [{out.at[i, 'Strand']}]"
+                )
+                drop.append(j)
+                break
+    return out.drop(index=drop) if drop else out
+
+
+# Dfam holds families for the mitochondrial rRNA and tRNA genes themselves. A mitogenome searched
+# against it therefore "hits" its own rRNA and tRNA, which are genes, not interspersed repeats.
+_RNA_GENE_FAMILY = re.compile(
+    r"(^|[^A-Za-z])(LSU|SSU)[-_]?rRNA|rRNA[-_]|(^|[^A-Za-z])tRNA([-_]|$)|^MT-T[A-Z]|"
+    r"(^|[^A-Za-z])(5S|5\.8S|16S|12S|18S|28S)([-_]|$)|U[0-9]+[-_]?snRNA|snRNA|snoRNA|RNase[-_]?[PM]",
+    re.IGNORECASE,
+)
+
+
+# Many SINEs descend from a tRNA and are named after it. Those are interspersed repeats and stay.
+_TRANSPOSON_MARK = re.compile(r"SINE|LINE|LTR|ERV|Alu|MIR[0-9]?|DNA[0-9]?[-_]|Harbinger|hAT|"
+                              r"Tigger|Mariner|Helitron|Charlie|Gypsy|Copia", re.IGNORECASE)
+
+
+def is_rna_gene_family(name: str) -> bool:
+    """True for a Dfam family that is a structural RNA gene (rRNA, tRNA, snRNA...) rather than an
+    interspersed repeat. In a mitogenome these match the genome's own rRNA and tRNA genes."""
+    text = str(name or "")
+    return bool(_RNA_GENE_FAMILY.search(text)) and not _TRANSPOSON_MARK.search(text)
+
+
 def resolve_overlaps(df: pd.DataFrame, max_overlap: float = 0.5) -> pd.DataFrame:
     """Non-redundant hits, as dfamscan.pl does by default: per user sequence, hits sorted by
     score; a hit overlapping an already kept one by more than max_overlap of its own length
@@ -168,25 +260,72 @@ def resolve_overlaps(df: pd.DataFrame, max_overlap: float = 0.5) -> pd.DataFrame
     for _, g in df.sort_values("Score", ascending=False).groupby("User_Sequence", sort=False):
         kept = []
         for idx, r in g.iterrows():
-            a, b = sorted((int(r["Ali_From"]), int(r["Ali_To"])))
-            if all(min(b, y) - max(a, x) + 1 <= max_overlap * (b - a + 1) for x, y in kept):
-                kept.append((a, b))
+            spans = hit_spans(r)          # two ranges when the hit crosses the origin
+            own = sum(b - a + 1 for a, b in spans)
+            shared = sum(max(0, min(b, y) - max(a, x) + 1) for a, b in spans for x, y in kept)
+            if shared <= max_overlap * own:
+                kept.extend(spans)
                 keep.append(idx)
     return df.loc[keep].sort_values(["User_Sequence", "Ali_From"]) if keep else df.iloc[0:0]
 
 
-def prepare_fasta_bytes(raw_input: str) -> bytes:
-    """Formats raw text input into clean FASTA bytes."""
+# What a nucleotide line may hold: IUPAC codes and gaps. Everything else is either a position
+# number (sequences pasted from GenBank or from a viewer come numbered) or a typo.
+_NT_ALLOWED = set("ACGTUNRYKMSWBDHVacgtunrykmswbdhv-.*")
+
+
+def prepare_fasta_bytes(raw_input: str):
+    """FASTA bytes from pasted text, with the position numbers and spacing that a sequence copied
+    from GenBank or from a viewer carries removed. Returns `(bytes, note, error)`: the note says
+    what was cleaned away, the error is a sentence to show instead of running nhmmer. Digits used
+    to reach nhmmer untouched, which failed with 'Parse failed' and no explanation."""
     clean_text = raw_input.strip()
     if not clean_text:
-        return b""
+        return b"", "", ""
 
+    lines = clean_text.splitlines()
     if not clean_text.startswith(">"):
-        seq_lines = clean_text.splitlines()
-        clean_seq = "".join(line.strip() for line in seq_lines)
-        clean_text = f">User_Input_Sequence\n{clean_seq}"
+        lines = [">User_Input_Sequence"] + lines
 
-    return clean_text.encode("utf-8")
+    out, digits, spaces, bad = [], 0, 0, {}
+    for line in lines:
+        if line.startswith(">"):
+            out.append(line.rstrip())
+            continue
+        kept = []
+        for ch in line:
+            if ch in _NT_ALLOWED:
+                kept.append(ch)
+            elif ch.isdigit():
+                digits += 1
+            elif ch.isspace():
+                spaces += 1
+            else:
+                bad[ch] = bad.get(ch, 0) + 1
+        if kept:
+            out.append("".join(kept))
+
+    if bad:
+        shown = ", ".join(f"'{c}' ({n}x)" for c, n in sorted(bad.items(), key=lambda kv: -kv[1])[:5])
+        return b"", "", (
+            "The pasted sequence holds characters that are not nucleotides: " + shown +
+            ". Remove them, or paste the sequence in FASTA format (a '>' header followed by the "
+            "bases). Position numbers and spacing are removed on their own."
+        )
+
+    if len(out) < 2 or not any(len(line) for line in out[1:]):
+        return b"", "", "The pasted text has a header but no sequence."
+
+    note = ""
+    if digits or spaces:
+        parts = []
+        if digits:
+            parts.append(f"{digits} digit(s) of position numbering")
+        if spaces:
+            parts.append(f"{spaces} space(s) or tab(s)")
+        note = "Removed from the pasted sequence: " + " and ".join(parts) + "."
+
+    return ("\n".join(out) + "\n").encode("utf-8"), note, ""
 
 
 @st.cache_data(ttl=3600)
@@ -215,8 +354,11 @@ def plot_sequence_repeat_map(
         return fig
 
     df = df_hits_seq.copy()
-    df["start_pos"] = df.apply(lambda r: min(r["Ali_From"], r["Ali_To"]), axis=1)
-    df["end_pos"] = df.apply(lambda r: max(r["Ali_From"], r["Ali_To"]), axis=1)
+    # A hit that crosses the start of the sequence is drawn as its two pieces, at the end and at
+    # the beginning, and takes a lane of its own because it touches both ends of the line.
+    df["spans"] = df.apply(lambda r: hit_spans(r, query_length), axis=1)
+    df["start_pos"] = df["spans"].apply(lambda s: min(a for a, _ in s))
+    df["end_pos"] = df["spans"].apply(lambda s: max(b for _, b in s))
 
     # Separate Forward (+) and Reverse (-) strands
     fwd_df = df[df["Strand"].isin(["+", "top"])].copy()
@@ -270,57 +412,32 @@ def plot_sequence_repeat_map(
     ]
     family_colors = {}
 
-    # Render Forward Strand (+)
-    for _, row in fwd_df.iterrows():
-        name = row["Dfam_Family"]
-        if name not in family_colors:
-            family_colors[name] = colors[len(family_colors) % len(colors)]
-        color = family_colors[name]
+    def render(sub_df, symbol, lane_y):
+        for _, row in sub_df.iterrows():
+            name = row["Dfam_Family"]
+            if name not in family_colors:
+                family_colors[name] = colors[len(family_colors) % len(colors)]
+            color = family_colors[name]
+            y_pos = lane_y(row["lane"])
+            spans = row["spans"]
+            label_piece = max(spans, key=lambda s: s[1] - s[0])
+            for start, end in spans:
+                width = max(end - start, 1)
+                ax.add_patch(patches.Rectangle(
+                    (start, y_pos), width, track_height,
+                    facecolor=color, edgecolor="black", linewidth=0.5, alpha=0.9, zorder=2
+                ))
+                if (start, end) == label_piece and width > (query_length * 0.035):
+                    text = f"{name} ({symbol})" + (" ↻" if len(spans) > 1 else "")
+                    ax.text(
+                        start + width / 2, y_pos + track_height / 2,
+                        text, ha="center", va="center",
+                        color="white", fontsize=label_fontsize, fontweight="bold",
+                        clip_on=True
+                    )
 
-        start, end = row["start_pos"], row["end_pos"]
-        width = max(end - start, 1)
-        lane = row["lane"]
-        y_pos = 0.05 + lane * (track_height + track_gap)
-
-        rect = patches.Rectangle(
-            (start, y_pos), width, track_height,
-            facecolor=color, edgecolor="black", linewidth=0.5, alpha=0.9, zorder=2
-        )
-        ax.add_patch(rect)
-
-        if width > (query_length * 0.035):
-            ax.text(
-                start + width / 2, y_pos + track_height / 2,
-                f"{name} (+)", ha="center", va="center",
-                color="white", fontsize=label_fontsize, fontweight="bold",
-                clip_on=True
-            )
-
-    # Render Reverse Strand (-)
-    for _, row in rev_df.iterrows():
-        name = row["Dfam_Family"]
-        if name not in family_colors:
-            family_colors[name] = colors[len(family_colors) % len(colors)]
-        color = family_colors[name]
-
-        start, end = row["start_pos"], row["end_pos"]
-        width = max(end - start, 1)
-        lane = row["lane"]
-        y_pos = -0.05 - track_height - lane * (track_height + track_gap)
-
-        rect = patches.Rectangle(
-            (start, y_pos), width, track_height,
-            facecolor=color, edgecolor="black", linewidth=0.5, alpha=0.9, zorder=2
-        )
-        ax.add_patch(rect)
-
-        if width > (query_length * 0.035):
-            ax.text(
-                start + width / 2, y_pos + track_height / 2,
-                f"{name} (-)", ha="center", va="center",
-                color="white", fontsize=label_fontsize, fontweight="bold",
-                clip_on=True
-            )
+    render(fwd_df, "+", lambda lane: 0.05 + lane * (track_height + track_gap))
+    render(rev_df, "-", lambda lane: -0.05 - track_height - lane * (track_height + track_gap))
 
     # Set boundaries and formatting
     top_y = 0.05 + n_fwd_lanes_eff * (track_height + track_gap) + 0.05
@@ -425,7 +542,11 @@ def main():
             placeholder=">my_sequence\nATGCGATCGATCGATCG...",
         )
         if text_sequence:
-            fasta_bytes = prepare_fasta_bytes(text_sequence)
+            fasta_bytes, clean_note, clean_error = prepare_fasta_bytes(text_sequence)
+            if clean_error:
+                st.error(clean_error)
+            elif clean_note:
+                st.caption(f"ℹ️ {clean_note}")
 
     col1, col2, col3 = st.columns(3)
     with col1:
@@ -485,6 +606,8 @@ def main():
                 st.rerun()
         except Exception as e:
             st.error(f"Error executing nhmmer: {e}")
+            st.caption("A sequence pasted with position numbers, or holding characters that are "
+                       "not nucleotides, is the usual cause.")
 
     # --- BACKGROUND EXECUTION ---
     RETENTION_HOURS = 24
@@ -535,13 +658,69 @@ def main():
     if "df_hits" in st.session_state and not st.session_state["df_hits"].empty:
         df_hits = st.session_state["df_hits"]
         n_all = len(df_hits)
-        if st.checkbox("Non-redundant hits (best score per region, as dfamscan)", True, key="dfam_nr",
-                       help="Overlapping hits of related families to the same stretch are reduced to the "
-                            "highest-scoring one."):
+
+        col_f1, col_f2, col_f3 = st.columns(3)
+        with col_f1:
+            circular = st.checkbox(
+                "Circular sequence (mitogenome)", True, key="dfam_circular",
+                help="nhmmer knows nothing of circularity: an element lying across position 1 is "
+                     "reported as two partial hits, one at the end of the sequence and one at its "
+                     "beginning. With this on they are joined into a single element, written "
+                     "start > end."
+            )
+        with col_f2:
+            hide_rna = st.checkbox(
+                "Hide rRNA / tRNA gene families", True, key="dfam_hide_rna",
+                help="Dfam holds families built from the rRNA and tRNA genes themselves. On a "
+                     "mitogenome these match the genome's own rRNA and tRNA: real sequence, but "
+                     "its own genes, not interspersed repeats."
+            )
+        with col_f3:
+            non_redundant = st.checkbox(
+                "Non-redundant hits (best score per region, as dfamscan)", True, key="dfam_nr",
+                help="Overlapping hits of related families to the same stretch are reduced to the "
+                     "highest-scoring one."
+            )
+
+        if circular:
+            df_hits = merge_origin_hits(df_hits)
+            n_wrapped = int(df_hits.get("Wraps_Origin", pd.Series(dtype=bool)).sum())
+            if n_wrapped:
+                st.info(
+                    f"🔄 **{n_wrapped}** element(s) cross position 1 of the sequence and were joined "
+                    "from the two partial hits nhmmer reported. They are written start > end "
+                    "(`Wraps_Origin`)."
+                )
+
+        # Non-redundancy first, RNA families after: the stretch keeps whichever family explains it
+        # best, and is then dropped if that family is one of the genome's own genes. The other way
+        # round, hiding the rRNA left a repeat family sitting on the very same rRNA.
+        if non_redundant and not df_hits.empty:
             df_hits = resolve_overlaps(df_hits)
 
+        rna_hidden = []
+        if hide_rna and not df_hits.empty:
+            is_rna = df_hits["Dfam_Family"].map(is_rna_gene_family)
+            rna_hidden = sorted(set(df_hits.loc[is_rna, "Dfam_Family"]))
+            df_hits = df_hits[~is_rna]
+        if rna_hidden:
+            st.caption(
+                f"🧬 Hidden as the genome's own genes rather than repeats: **{len(rna_hidden)}** "
+                f"RNA gene famil{'ies' if len(rna_hidden) > 1 else 'y'} "
+                f"({', '.join(rna_hidden[:6])}{'…' if len(rna_hidden) > 6 else ''}). "
+                "Uncheck the box above to see them."
+            )
+
         st.success(f"Search completed! Found **{n_all}** hits" +
-                   (f", **{len(df_hits)}** non-redundant." if len(df_hits) != n_all else "."))
+                   (f", **{len(df_hits)}** after the filters above." if len(df_hits) != n_all else "."))
+
+        if df_hits.empty:
+            st.warning(
+                "Every hit was filtered out. On a mitogenome it is common for all Dfam hits to be "
+                "the genome's own rRNA and tRNA genes: uncheck **Hide rRNA / tRNA gene families** "
+                "to see them."
+            )
+            return
 
         # --- Results Table ---
         st.subheader("📊 Results Table")
@@ -663,7 +842,12 @@ def main():
             col_d.metric(
                 "Sequence Region",
                 f"{hit_data['Ali_From']} - {hit_data['Ali_To']}",
+                help="Crosses position 1 of the circular sequence: it runs to the last base and "
+                     "continues from the first." if hit_data.get("Wraps_Origin") else None,
             )
+            if hit_data.get("Wraps_Origin"):
+                st.caption("🔄 This element crosses the start of the sequence; the two partial hits "
+                           "nhmmer reported were joined.")
 
             # Fetch Summary from Dfam API
             with st.spinner("Fetching family details from Dfam API..."):

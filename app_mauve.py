@@ -37,11 +37,14 @@ plt.rcParams['ytick.labelsize'] = 10
 def run_mauve_job(
     files_data: list,
     mauve_executable: str = "",
+    genome_names: list = None,
     user_email: str = "",
     notification_job_id: str = ""
 ) -> dict:
     """Wrapper function for running progressiveMauve alignment in background workers.
-    `mauve_executable` is ignored (kept for jobs already queued): the installed binary is used."""
+    `mauve_executable` is ignored (kept for jobs already queued): the installed binary is used.
+    The genome names travel with the result, so recovering the job by its ID in another browser
+    session labels the figures with the genomes aligned and not with whatever was named last."""
     mauve_executable = get_mauve_executable()
     start_time = datetime.now()
     dataset_name = f"{len(files_data)} genomes alignment" if len(files_data) > 1 else (files_data[0][0] if files_data else "Genome alignment")
@@ -52,7 +55,7 @@ def run_mauve_job(
 
     with tempfile.TemporaryDirectory() as tmp_dir:
         genome_paths = []
-        safe = unique_safe_names([fname for fname, _ in files_data])
+        safe = mauve_input_names(files_data)
         for fname, (_, fbytes) in zip(safe, files_data):
             fpath = os.path.join(tmp_dir, fname)
             with open(fpath, "wb") as f:
@@ -87,6 +90,8 @@ def run_mauve_job(
         return {
             "xmfa_bytes": xmfa_bytes,
             "backbone_bytes": backbone_bytes,
+            "genome_names": list(genome_names) if genome_names
+            else [os.path.splitext(fname)[0] for fname, _ in files_data],
             "elapsed_time": duration_str
         }
 
@@ -99,6 +104,30 @@ def get_mauve_executable():
     """Locates the progressiveMauve binary in the system PATH or fallback local path."""
     return shutil.which("progressiveMauve") or "progressiveMauve"
 
+
+# progressiveMauve chooses its parser from the file extension and aborts with a C++ exception
+# ("failed mapping file") on an extension it does not know, .gbff and .genbank among them.
+# Every input is therefore written under a name that says what the file holds.
+def mauve_input_names(items) -> list:
+    """Safe, unique file names for `(name, bytes)` pairs, extension set from the content."""
+    renamed = []
+    for fname, data in items:
+        stem = os.path.splitext(fname)[0] or "genome"
+        is_gb = data.lstrip()[:5].upper() == b"LOCUS"
+        renamed.append(f"{stem}{'.gb' if is_gb else '.fasta'}")
+    return unique_safe_names(renamed)
+
+
+# Measured with the installed progressiveMauve on a 17 kb mitogenome carrying a single synthetic
+# inversion: 90 bp is absent from the backbone, 100 bp is reported. Short inversions, such as the
+# ~70 bp ones between the control regions of some birds, are below what the aligner reports.
+MIN_INVERSION_NOTE = (
+    "progressiveMauve reports rearrangements down to about **100 bp** with the settings used here "
+    "(measured: a 90 bp inversion is absent from the backbone, a 100 bp one is reported). Shorter "
+    "inversions, such as the ~70 bp ones often found between the control regions of birds, do not "
+    "appear in these figures; use **Repeats** or **The One RingMap** to look for them."
+)
+
 def run_progressive_mauve(output_file, input_files, mauve_executable):
     cmd = [mauve_executable, "--output", output_file] + input_files
     try:
@@ -110,10 +139,15 @@ def run_progressive_mauve(output_file, input_files, mauve_executable):
         st.error(f"Error running Mauve:\n{e.stderr}")
 
 
-def _set_mauve_genome_names(genome_names):
-    prev = st.session_state.get("mauve_genome_names") or []
-    for i in range(max(len(prev), len(genome_names or []))):
+def _clear_mauve_name_widgets():
+    """Forgets the per-genome name boxes. Their widget state outlives the backbone it was typed
+    for, so without this a new alignment keeps the names of the previous one."""
+    for i in range(st.session_state.pop("mauve_name_slots", 0)):
         st.session_state.pop(f"name_{i}", None)
+
+
+def _set_mauve_genome_names(genome_names):
+    _clear_mauve_name_widgets()
     if genome_names:
         st.session_state["mauve_genome_names"] = list(genome_names)
     else:
@@ -125,7 +159,7 @@ def run_mauve_direct_for_files(files, genome_names=None, show_ui_messages=True):
     mauve_exec = get_mauve_executable()
     app_tmp_dir = str(reset_dir(session_dir("mauve")))
     genome_paths = []
-    for uf, fname in zip(files, unique_safe_names([u.name for u in files])):
+    for uf, fname in zip(files, mauve_input_names([(u.name, u.getvalue()) for u in files])):
         path = os.path.join(app_tmp_dir, fname)
         with open(path, "wb") as f:
             f.write(uf.getvalue())
@@ -179,6 +213,27 @@ def _coerce_backbone(df, num_genomes):
     return df
 
 
+def read_backbone(target_file):
+    """Reads a progressiveMauve .backbone table. Returns `(DataFrame, error)`; the error is a
+    sentence for the user and the DataFrame is None when the file cannot be used. An alignment
+    that found nothing writes a header-only or empty file, which is not a crash to report as one."""
+    try:
+        df = pd.read_csv(target_file, sep=r"\s+")
+    except pd.errors.EmptyDataError:
+        return None, ("This .backbone file is empty: progressiveMauve wrote no segment. "
+                      "It happens when the alignment was interrupted or the genomes given share "
+                      "nothing alignable. Run the alignment again and check its messages.")
+    except pd.errors.ParserError as exc:
+        return None, (f"This file is not a Mauve .backbone table ({exc}). The expected file is the "
+                      "one named `*.xmfa.backbone`, with a seq0_leftend / seq0_rightend header.")
+    except (UnicodeDecodeError, ValueError) as exc:
+        return None, f"This .backbone file could not be read: {exc}"
+    if df.empty:
+        return None, ("This .backbone file has a header but no segment: the genomes given share no "
+                      "region that progressiveMauve could align.")
+    return df, ""
+
+
 def _signed_segment_order(df, rows, i):
     """Signed order of the given backbone segments along genome i (negative coordinates =
     segment on the reverse strand)."""
@@ -187,12 +242,39 @@ def _signed_segment_order(df, rows, i):
     return [(str(r), -1 if df.at[r, col] < 0 else 1) for r in ordered]
 
 
+def backbone_pair_support(df, num_genomes):
+    """How much backbone each pair of genomes actually shares: the number of segments present in
+    both, and that shared length over the mean of the two genome lengths. A DCJ distance rests on
+    these: two genomes sharing one segment are 0 rearrangements apart whatever else differs."""
+    df = _coerce_backbone(df, num_genomes)
+    seg_len = {
+        i: (df[f"seq{i}_rightend"].abs() - df[f"seq{i}_leftend"].abs()).abs() + 1
+        for i in range(num_genomes)
+    }
+    genome_len = {
+        i: max(int(df[f"seq{i}_leftend"].abs().max()), int(df[f"seq{i}_rightend"].abs().max()), 1)
+        for i in range(num_genomes)
+    }
+    segments = np.zeros((num_genomes, num_genomes), dtype=int)
+    fraction = np.ones((num_genomes, num_genomes))
+    for i in range(num_genomes):
+        for j in range(i + 1, num_genomes):
+            shared = df.index[(df[f"seq{i}_leftend"] != 0) & (df[f"seq{j}_leftend"] != 0)].tolist()
+            shared_bp = float(np.minimum(seg_len[i][shared], seg_len[j][shared]).sum()) if shared else 0.0
+            f = round(shared_bp / ((genome_len[i] + genome_len[j]) / 2.0), 4)
+            segments[i, j] = segments[j, i] = len(shared)
+            fraction[i, j] = fraction[j, i] = f
+    return segments, fraction
+
+
 def calculate_distance_matrices(df, num_genomes):
     """Pairwise genome distances from a progressiveMauve backbone table.
 
     * DCJ: for each pair, the segments present in both genomes are written as a signed circular
       order in each genome and compared with the exact DCJ distance (number of inversions /
       translocations needed). It does not depend on the strand or start the genomes were given in.
+      A pair with no segment in common shares no order to compare, so the distance is undefined
+      (NaN) rather than 0: nothing in common is not the same as nothing rearranged.
     * Content: 1 - (aligned length shared by the pair) / (mean of the two genome lengths, estimated
       from the largest backbone coordinate)."""
     df = _coerce_backbone(df, num_genomes)
@@ -213,7 +295,7 @@ def calculate_distance_matrices(df, num_genomes):
                 d = go_core.dcj_distance(_signed_segment_order(df, shared, i), _signed_segment_order(df, shared, j))
                 shared_bp = float(np.minimum(seg_len[i][shared], seg_len[j][shared]).sum())
             else:
-                d, shared_bp = 0, 0.0
+                d, shared_bp = np.nan, 0.0
             c = max(0.0, 1.0 - shared_bp / ((genome_len[i] + genome_len[j]) / 2.0))
             dcj[i, j] = dcj[j, i] = d
             content[i, j] = content[j, i] = round(c, 4)
@@ -569,8 +651,8 @@ def main():
                 )
         else:
             raw_uploaded = workspace.uploader(
-                "Upload GenBank / FASTA files (.gbk / .gb / .fasta)",
-                type=["gbk", "gb", "fasta"],
+                "Upload GenBank / FASTA files (.gb / .gbk / .gbff / .genbank / .fasta / .fa / .fna)",
+                type=sorted(workspace.GB_TYPES | workspace.FASTA_TYPES),
                 accept_multiple_files=True
             )
             uploaded_files = raw_uploaded
@@ -618,11 +700,13 @@ def main():
         RETENTION_SECONDS = RETENTION_HOURS * 3600
 
         if run_bg and can_run_mauve and redis_available:
-            _set_mauve_genome_names(shared_names or [os.path.splitext(uf.name)[0] for uf in uploaded_files])
+            names = list(shared_names or [os.path.splitext(uf.name)[0] for uf in uploaded_files])
+            _set_mauve_genome_names(names)
             files_data = [(uf.name, uf.getvalue()) for uf in uploaded_files]
             label = f"{len(files_data)} genomes" if len(files_data) > 1 else files_data[0][0]
             job = jobs.enqueue(q, run_mauve_job, tool="MitoSuite Mauve", what="alignment", label=label,
-                               page="mauve", email=user_email, ttl=RETENTION_SECONDS, files_data=files_data)
+                               page="mauve", email=user_email, ttl=RETENTION_SECONDS,
+                               files_data=files_data, genome_names=names)
 
             st.session_state["mauve_job_id"] = job.id
             st.success(f"🚀 Job queued! **Job ID:** `{job.id}` (Save this ID to recover results within {RETENTION_HOURS}h)")
@@ -656,6 +740,9 @@ def main():
                         with open(out_backbone, "wb") as f:
                             f.write(backbone_bytes)
 
+                    # Name the genomes after the ones this job aligned, dropping any name left
+                    # over from an earlier run in this browser session.
+                    _set_mauve_genome_names(res.get("genome_names") or None)
                     del st.session_state["mauve_job_id"]
                     st.success(f"✅ Background job `{job_id}` completed successfully! Results are loaded below.")
                     st.rerun()
@@ -694,14 +781,27 @@ def main():
             target_file = auto_backbone
 
         if target_file:
-            df = pd.read_csv(target_file, sep=r'\s+')
+            df, read_error = read_backbone(target_file)
 
-            left_cols = [col for col in df.columns if col.endswith("_leftend")]
+            left_cols = [col for col in df.columns if col.endswith("_leftend")] if df is not None else []
             num_genomes = len(left_cols)
 
-            if num_genomes == 0:
+            if read_error:
+                st.error(read_error)
+            elif num_genomes == 0:
                 st.error("No columns matching the 'seqX_leftend' pattern were found.")
             else:
+                # The name boxes keep what was typed for the previous backbone, so they are reset
+                # whenever the table on screen comes from a different source.
+                source_sig = (
+                    (uploaded_file.name, uploaded_file.size) if uploaded_file
+                    else (auto_backbone, os.path.getmtime(auto_backbone))
+                )
+                if st.session_state.get("mauve_backbone_sig") != source_sig:
+                    _clear_mauve_name_widgets()
+                    if uploaded_file:
+                        st.session_state.pop("mauve_genome_names", None)
+                    st.session_state["mauve_backbone_sig"] = source_sig
                 st.sidebar.header("⚙️ Sample Settings")
                 st.sidebar.markdown(f"**Detected Genomes:** {num_genomes}")
                 st.sidebar.markdown(f"**Backbone segments:** {len(df)}")
@@ -713,6 +813,13 @@ def main():
                     if not uploaded_file
                     else []
                 )
+                if len(saved_names) not in (0, num_genomes):
+                    st.sidebar.warning(
+                        f"The {len(saved_names)} name(s) kept from the previous alignment do not "
+                        f"match the {num_genomes} genomes of this backbone and were discarded."
+                    )
+                    saved_names = []
+                st.session_state["mauve_name_slots"] = num_genomes
                 custom_names = []
                 for i in range(num_genomes):
                     default_name = saved_names[i] if i < len(saved_names) else f"Genome_{i}"
@@ -726,7 +833,43 @@ def main():
                 df = _coerce_backbone(df, num_genomes)
                 dist_kind = st.radio("Distance:", [DIST_DCJ, DIST_CONTENT], key="mauve_dist_kind")
                 dist_matrix = calculate_distance_matrices(df, num_genomes)[dist_kind]
-                condensed_vector = squareform(dist_matrix, checks=False)
+                shared_segments, shared_fraction = backbone_pair_support(df, num_genomes)
+
+                # A pair with nothing in common has no distance, not a distance of zero. Such a
+                # pair cannot be clustered, so it enters the tree as the largest distance seen and
+                # the substitution is stated instead of being hidden in the figure.
+                undefined = np.isnan(dist_matrix)
+                pairs_undefined = [
+                    f"{custom_names[i]} / {custom_names[j]}"
+                    for i in range(num_genomes) for j in range(i + 1, num_genomes) if undefined[i, j]
+                ]
+                clustering_matrix = dist_matrix.copy()
+                if pairs_undefined:
+                    finite = dist_matrix[~undefined]
+                    stand_in = float(np.nanmax(finite)) if finite.size else 1.0
+                    clustering_matrix[undefined] = stand_in
+                    st.warning(
+                        "No backbone segment is shared by: " + "; ".join(pairs_undefined) +
+                        f". Their distance is undefined (not 0) and enters the tree as the largest "
+                        f"distance seen here ({stand_in:g}); read those branches as 'no comparison', "
+                        "not as a measured distance."
+                    )
+
+                weak = [
+                    f"{custom_names[i]} / {custom_names[j]} ({shared_fraction[i, j]:.0%}, "
+                    f"{shared_segments[i, j]} segment{'s' if shared_segments[i, j] != 1 else ''})"
+                    for i in range(num_genomes) for j in range(i + 1, num_genomes)
+                    if not undefined[i, j] and shared_fraction[i, j] < 0.5
+                ]
+                if weak and dist_kind == DIST_DCJ:
+                    st.warning(
+                        "These pairs share less than half of their length, so their DCJ distance "
+                        "describes only the part that aligned: " + "; ".join(weak) + ". A low DCJ "
+                        "here means the little that is shared is in the same order, not that the "
+                        "genomes are alike; the content distance is the one to read."
+                    )
+
+                condensed_vector = squareform(clustering_matrix, checks=False)
 
                 if len(condensed_vector) > 0:
                     Z = linkage(condensed_vector, method="average")
@@ -745,12 +888,22 @@ def main():
                     ax_dendro.invert_yaxis()  # Invert axis for clean layout
                     plt.tight_layout()
 
-                    if np.allclose(dist_matrix, 0):
+                    if not pairs_undefined and np.allclose(dist_matrix, 0):
                         st.info("All pairwise distances are 0: no rearrangement (or content difference) "
                                 "among these genomes, so the dendrogram collapses to a single node.")
-                    with st.expander("Distance matrix"):
+                    with st.expander("Distance matrix and how much backbone each pair shares"):
+                        st.caption("Distance (blank where undefined):")
                         st.dataframe(pd.DataFrame(dist_matrix, index=custom_names, columns=custom_names),
                                      use_container_width=True)
+                        st.caption("Backbone segments shared by the pair:")
+                        st.dataframe(pd.DataFrame(shared_segments, index=custom_names, columns=custom_names),
+                                     use_container_width=True)
+                        st.caption("Shared aligned length over the mean length of the two genomes:")
+                        st.dataframe(pd.DataFrame(shared_fraction, index=custom_names, columns=custom_names),
+                                     use_container_width=True)
+                        st.caption("A DCJ distance is only as good as the backbone it rests on: with "
+                                   "one shared segment any pair of genomes is 0 rearrangements apart.")
+                    st.caption(MIN_INVERSION_NOTE)
                     col_dendro1, col_dendro2 = st.columns([3, 1])
                     with col_dendro1:
                         show_matplotlib(fig_dendro, "mauve_dendrogram", key="mauve_dendro")
@@ -787,6 +940,7 @@ def main():
                 # ----------------------------------------------------
                 st.subheader("2. Mauve Layered Alignment View")
                 st.caption("💡 *Classic Mauve GUI band visualization. Red connectors represent strand inversions.*")
+                st.caption(MIN_INVERSION_NOTE)
                 fig_layered = plot_mauve_layered_synteny(df, custom_names, num_genomes)
                 show_plotly(fig_layered, "mauve_layered_synteny", use_container_width=True)
 
@@ -800,9 +954,16 @@ def main():
                 col_dot_cfg, col_null = st.columns([1, 2])
                 with col_dot_cfg:
                     st.markdown("**Select genome pair for Dot Plot:**")
-                    g_x = st.selectbox("Genome X", custom_names, index=0)
-                    g_y = st.selectbox("Genome Y", custom_names, index=min(1, num_genomes-1))
-                    idx_x, idx_y = custom_names.index(g_x), custom_names.index(g_y)
+                    # Chosen by position, not by name: two genomes may carry the same name, and
+                    # looking the name up returned the first of them for both axes.
+                    def _genome_label(i):
+                        return f"{custom_names[i]} (genome {i})" if custom_names.count(custom_names[i]) > 1 \
+                            else custom_names[i]
+                    idx_x = st.selectbox("Genome X", range(num_genomes), index=0,
+                                         format_func=_genome_label, key="mauve_dot_x")
+                    idx_y = st.selectbox("Genome Y", range(num_genomes), index=min(1, num_genomes - 1),
+                                         format_func=_genome_label, key="mauve_dot_y")
+                    g_x, g_y = _genome_label(idx_x), _genome_label(idx_y)
 
                 col_vis1, col_vis2 = st.columns(2)
                 with col_vis1:
