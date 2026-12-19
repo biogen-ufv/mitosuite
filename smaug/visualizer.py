@@ -2,7 +2,7 @@
 
 Produces two complementary vector diagrams (zero external dependencies for SVG):
   1. Circular Mitochondrial Genome Map (`render_circular_svg`):
-     - Canonical H-strand (+) and L-strand (-) gene arcs with directional arrows
+     - Canonical + and - strand gene arcs with directional arrows
      - GC-content sliding-window inner ring
      - Dedicated Hidden ORF tracks (+ / -) color-coded by host-gene localization
      - Radial connector ticks linking hidden ORFs to their host genes
@@ -858,9 +858,9 @@ def render_circular_svg(
     )
     cur_y += 18.0
     track_notes = [
-        "Outer Ring (+): H-strand canonical genes",
-        "Second Ring (-): L-strand canonical genes",
-        *(["Third Ring (+): H-strand hidden ORFs", "Fourth Ring (-): L-strand hidden ORFs"] if show_orfs else []),
+        "Outer Ring: canonical genes on the + strand",
+        "Second Ring: canonical genes on the - strand",
+        *(["Third Ring: hidden ORFs on the + strand", "Fourth Ring: hidden ORFs on the - strand"] if show_orfs else []),
         *(["Inner Trace: Sliding GC% profile"] if show_gc else []),
     ]
     for tn in track_notes:
@@ -1023,34 +1023,60 @@ def _linear_arrow_path(x0: float, x1: float, y: float, h: float, strand: int) ->
     )
 
 
+_INTERGENIC_KEY: Tuple = ("Intergenic",)
+
+
+def _host_key(orf: HiddenORF) -> Tuple:
+    """The annotated gene that hosts the ORF, told apart from others with the same name."""
+    if not orf.host_overlaps:
+        return _INTERGENIC_KEY
+    h = orf.host_overlaps[0]
+    return (h.gene_name, h.gene_type, h.gene_start, h.gene_end, h.gene_strand)
+
+
 def render_host_genes_svg(
     result: AnalysisResult,
     *,
     width: int = 1160,
     max_orfs_per_gene: int = 12,
-    max_host_panels: int = 16,
+    max_host_panels: int = 24,
 ) -> str:
     """Render a zoomed Host-Gene Architecture SVG showing hidden ORFs nested inside each gene."""
     genome = result.genome
     g_len = max(1, genome.length)
     orfs = result.orfs
-    grouped = summarize_by_host_gene(orfs)
-
-    feat_by_name: Dict[str, GeneFeature] = {f.name: f for f in genome.features}
+    # One panel per annotated gene, not per name: a genome can have two D-loops, trnL or trnS
+    grouped: Dict[Tuple, List[HiddenORF]] = {}
+    for orf in orfs:
+        grouped.setdefault(_host_key(orf), []).append(orf)
+    feat_by_key: Dict[Tuple, GeneFeature] = {
+        (f.name, f.feature_type, f.start, f.end, f.strand): f for f in genome.features
+    }
+    same_name: Dict[str, List[Tuple]] = {}
+    for key, f in feat_by_key.items():
+        same_name.setdefault(f.name, []).append(key)
 
     # Sort host panels: rRNA & genes with MDP/BLAST hits first, then genomic order
-    def panel_sort_key(item: Tuple[str, List[HiddenORF]]) -> Tuple[int, int, str]:
-        gname, gorfs = item
-        if gname == "Intergenic":
+    def panel_sort_key(item: Tuple[Tuple, List[HiddenORF]]) -> Tuple[int, int, str]:
+        gkey, gorfs = item
+        gname = gkey[0]
+        if gkey == _INTERGENIC_KEY:
             return (2, 999999, gname)
         has_special = any(o.known_mdp_match or o.blast_hits for o in gorfs)
-        feat = feat_by_name.get(gname)
+        feat = feat_by_key.get(gkey)
         is_rrna = feat is not None and feat.feature_type == "rRNA"
         prio = 0 if (has_special or is_rrna) else 1
         pos = feat.start if feat else 999998
         return (prio, pos, gname)
 
-    ordered_panels = sorted(grouped.items(), key=panel_sort_key)[:max_host_panels]
+    # When there are more hosts than panels, tRNAs without a known peptide or BLAST hit give way first
+    def is_minor(item: Tuple[Tuple, List[HiddenORF]]) -> bool:
+        gkey, gorfs = item
+        return gkey[1:2] == ("tRNA",) and not any(o.known_mdp_match or o.blast_hits for o in gorfs)
+
+    kept = sorted(grouped.items(), key=lambda it: (is_minor(it), panel_sort_key(it)))[:max_host_panels]
+    ordered_panels = sorted(kept, key=panel_sort_key)
+    n_left_out = len(grouped) - len(ordered_panels)
 
     # Pre-calculate layout heights
     margin_x = 34.0
@@ -1062,10 +1088,14 @@ def render_host_genes_svg(
     panel_specs = []
     total_h = header_h + 24.0
 
-    for gname, gorfs in ordered_panels:
+    for gkey, gorfs in ordered_panels:
+        gname = gkey[0]
+        twins = same_name.get(gname, [])
+        if len(twins) > 1 and gkey in twins:
+            gname += f" ({twins.index(gkey) + 1} of {len(twins)} with this name)"
         # Prioritize best ORFs per host gene
         shown_orfs = sorted(gorfs, key=lambda o: (-o.mdp_score, -o.aa_length, o.start))[:max_orfs_per_gene]
-        feat = feat_by_name.get(gname)
+        feat = feat_by_key.get(gkey)
 
         bar_x0 = margin_x + 16.0
         bar_x1 = margin_x + plot_w - 16.0
@@ -1074,8 +1104,8 @@ def render_host_genes_svg(
         if feat is not None:
             feat_len = max(1, feat.length(g_len))
             for orf in shown_orfs:
-                ov = next((h for h in orf.host_overlaps if h.gene_name == gname), None)
-                if ov and ov.relative_start_in_gene and ov.relative_end_in_gene:
+                ov = orf.host_overlaps[0]  # the primary host, which is the gene of this panel
+                if ov.relative_start_in_gene and ov.relative_end_in_gene:
                     rel_s = ov.relative_start_in_gene
                     rel_e = ov.relative_end_in_gene
                 else:
@@ -1106,6 +1136,9 @@ def render_host_genes_svg(
     height = int(math.ceil(total_h + 20.0))
 
     host_header_label = format_genome_header_label(genome)
+    left_out_txt = (
+        f"  •  {len(ordered_panels)} of {len(grouped)} host regions shown" if n_left_out else ""
+    )
     parts: List[str] = [
         f'<svg xmlns="http://www.w3.org/2000/svg" id="smaug-host-svg" '
         f'viewBox="0 0 {width} {height}" width="{width}" height="{height}" '
@@ -1114,7 +1147,7 @@ def render_host_genes_svg(
         f'<text x="{margin_x}" y="34" font-size="20" font-weight="700" fill="#0F172A">SMAUG — Host-Gene Hidden ORF Architecture</text>',
         f'<text x="{margin_x}" y="54" font-size="12" fill="#475569">'
         f'Exact localization of hidden ORFs inside canonical genes of {_esc(host_header_label)} '
-        f'({g_len:,} bp)</text>',
+        f'({g_len:,} bp){left_out_txt}</text>',
         f'<line x1="{margin_x}" y1="64" x2="{width - margin_x}" y2="64" stroke="#E2E8F0" stroke-width="1"/>',
     ]
 
@@ -1174,7 +1207,7 @@ def render_host_genes_svg(
             cls_key = classify_canonical_gene(feat)
             gcol = CANONICAL_COLORS[cls_key][0]
             flen = feat.length(g_len)
-            strand_lbl = "H-strand (+)" if feat.strand == 1 else "L-strand (-)"
+            strand_lbl = "+ strand" if feat.strand == 1 else "- strand"
             header_txt = (
                 f"Host Gene: {gname}  [{feat.feature_type}]  •  "
                 f"{feat.start:,}..{feat.end:,} bp ({strand_lbl}, {flen:,} bp)"

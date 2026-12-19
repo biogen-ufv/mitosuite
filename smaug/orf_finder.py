@@ -158,19 +158,67 @@ def _feature_positions(feat: GeneFeature, genome_len: int) -> Set[int]:
     return _expand_positions(feat.start, feat.end, genome_len)
 
 
-def _feature_reading_frame(feat: GeneFeature, genome_len: int) -> int:
-    """Compute canonical CDS reading frame index (0, 1, or 2) in genome coordinate space."""
-    offset = max(0, feat.codon_start - 1)
-    if feat.strand == 1:
-        return ((feat.start - 1 + offset) % 3)
-    # Reverse strand: coordinate from 3' end of forward strand
-    return ((genome_len - feat.end + offset) % 3)
+def host_relative_coords(
+    start: int,
+    end: int,
+    strand: int,
+    feat: GeneFeature,
+    genome_len: int,
+) -> Tuple[Optional[int], Optional[int], Optional[int]]:
+    """Where an interval sits inside a host feature, counted in the host's own bases.
+
+    Returns (first, last, anchor): 1-based positions from the 5' end of the host of the first and
+    last base of the interval that are inside it, and the genomic coordinate of that first base.
+    Introns are not counted, and a feature or interval that crosses the origin is followed around
+    it. (None, None, None) when they do not overlap.
+    """
+    span = (end - start) % genome_len + 1
+    segments = list(feat.segments) or [(feat.start, feat.end)]
+    if strand != 1:
+        segments.reverse()
+
+    lo: Optional[int] = None
+    hi: Optional[int] = None
+    anchor: Optional[int] = None
+    before = 0  # host bases in the segments already read
+    for s, e in segments:
+        seg_len = (e - s) % genome_len + 1
+        # Offset of the interval's first base (in the host's direction) from the segment's first base
+        offset = (start - s) % genome_len if strand == 1 else (e - end) % genome_len
+        if offset >= seg_len:
+            offset -= genome_len  # the interval begins before this segment
+        first, last = max(0, offset), min(seg_len, offset + span) - 1
+        if first <= last:
+            if lo is None:
+                lo = before + first + 1
+                anchor = ((s - 1 + first) % genome_len + 1) if strand == 1 else ((e - 1 - first) % genome_len + 1)
+            hi = before + last + 1
+        before += seg_len
+    return lo, hi, anchor
 
 
-def _orf_reading_frame_mod3(start: int, end: int, strand: int, genome_len: int) -> int:
-    if strand == 1:
-        return (start - 1) % 3
-    return (genome_len - end) % 3
+def frame_shift_in_host(
+    start: int,
+    end: int,
+    strand: int,
+    feat: GeneFeature,
+    genome_len: int,
+) -> Optional[int]:
+    """Reading-frame shift (0, 1, 2) of an interval against a host CDS read on the same strand.
+
+    Both frames are counted in the host's own bases, so a gene spliced or crossing the origin is
+    read correctly even when the genome length is not a multiple of 3.
+    """
+    if feat.strand != strand:
+        return None
+    first, _last, anchor = host_relative_coords(start, end, strand, feat, genome_len)
+    if first is None or anchor is None:
+        return None
+    # Bases from the interval's own 5' end to the first base it shares with the host
+    into_orf = (anchor - start) % genome_len if strand == 1 else (end - anchor) % genome_len
+    host_phase = (first - 1 - max(0, feat.codon_start - 1)) % 3
+    # Same convention as a +1/+2 alternative frame: how far into the host's codon the ORF begins
+    return (host_phase - into_orf) % 3
 
 
 def _is_canonical_cds_or_suborf(
@@ -178,18 +226,18 @@ def _is_canonical_cds_or_suborf(
     end: int,
     strand: int,
     nt_len: int,
-    cds_features: List[Tuple[GeneFeature, Set[int], int]],
+    cds_features: List[Tuple[GeneFeature, Set[int]]],
     genome_len: int,
     exclude_inframe_suborfs: bool,
     min_overlap_exclude: float,
 ) -> bool:
     """Determine if a candidate ORF is simply a canonical CDS (or in-frame truncated sub-ORF)."""
-    orf_frame_mod = _orf_reading_frame_mod3(start, end, strand, genome_len)
     orf_pos = _expand_positions(start, end, genome_len)
 
-    for cds, cds_pos, cds_frame_mod in cds_features:
+    for cds, cds_pos in cds_features:
         if cds.strand != strand:
             continue
+        in_frame = frame_shift_in_host(start, end, strand, cds, genome_len) == 0
         # Fast bounding check before full intersection if non-wrapping
         overlap = len(orf_pos & cds_pos)
         if overlap == 0:
@@ -201,13 +249,13 @@ def _is_canonical_cds_or_suborf(
             return True
 
         # In-frame internal sub-ORF of canonical CDS (same strand & same reading frame)
-        if exclude_inframe_suborfs and orf_frame_mod == cds_frame_mod and orf_cov >= min_overlap_exclude:
+        if exclude_inframe_suborfs and in_frame and orf_cov >= min_overlap_exclude:
             return True
 
         # Also handle canonical mitochondrial CDS with incomplete T/TA stop codon:
         # candidate ORF shares same start & frame and extends 1-20 bp past annotated 3' end
         if (
-            orf_frame_mod == cds_frame_mod
+            in_frame
             and cds_cov >= min_overlap_exclude
             and abs(len(orf_pos) - len(cds_pos)) <= 30
         ):
@@ -330,12 +378,10 @@ def find_hidden_orfs(genome: GenomeRecord, config: AnalysisConfig) -> List[Hidde
     is_circular = config.circular and genome.topology != "linear"
 
     # Precompute canonical CDS positions for filtering
-    cds_info: List[Tuple[GeneFeature, Set[int], int]] = []
+    cds_info: List[Tuple[GeneFeature, Set[int]]] = []
     for feat in genome.features:
         if feat.feature_type == "CDS":
-            cds_info.append(
-                (feat, _feature_positions(feat, genome_len), _feature_reading_frame(feat, genome_len))
-            )
+            cds_info.append((feat, _feature_positions(feat, genome_len)))
 
     raw_candidates: List[Tuple[int, int, int, int, str, str, str, bool]] = []
     if 1 in config.strands:

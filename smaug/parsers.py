@@ -185,6 +185,33 @@ def _trna_name(text: str) -> str:
     return ""
 
 
+_ROMAN = {"i": "1", "ii": "2", "iii": "3", "iv": "4", "v": "5", "vi": "6"}
+
+def _num(*values: str) -> str:
+    """Regex for a subunit number written as a numeral or in roman digits, read to its end."""
+    alts = []
+    for v in values:
+        alts.append(v)
+        alts += [r for r, n in _ROMAN.items() if n == v]
+    return r"(?:" + "|".join(alts) + r")(?![a-z0-9])"
+
+
+_PRODUCT_PATTERNS: List[Tuple[re.Pattern, str]] = [
+    (re.compile(r"cytochrome\s*c?\s*oxidase\s*(?:subunit|polypeptide)?\s*" + _num("1")), "COX1"),
+    (re.compile(r"cytochrome\s*c?\s*oxidase\s*(?:subunit|polypeptide)?\s*" + _num("2")), "COX2"),
+    (re.compile(r"cytochrome\s*c?\s*oxidase\s*(?:subunit|polypeptide)?\s*" + _num("3")), "COX3"),
+    (re.compile(r"cytochrome\s*[bB]\b"), "CYTB"),
+    (re.compile(r"atp(?:ase)?\s*(?:synthase)?.*?(?:subunit|protein)?\s*" + _num("6")), "ATP6"),
+    (re.compile(r"atp(?:ase)?\s*(?:synthase)?.*?(?:subunit|protein)?\s*" + _num("8")), "ATP8"),
+    (re.compile(r"nadh(?:[- ]ubiquinone oxidoreductase)?.*?(?:subunit|chain)?\s*4\s*l(?![a-z0-9])"), "ND4L"),
+] + [
+    (re.compile(r"nadh(?:[- ]ubiquinone oxidoreductase)?.*?(?:subunit|chain)?\s*" + _num(str(i))), f"ND{i}")
+    for i in range(1, 7)
+] + [
+    (re.compile(r"control region|d[- ]?loop"), "D-loop"),
+]
+
+
 def _normalize_feature_name(feat_type: str, qualifiers: Dict[str, str], idx: int) -> str:
     """Derive a clean, recognizable mitochondrial gene name."""
     gene = qualifiers.get("gene", "").strip()
@@ -233,31 +260,11 @@ def _normalize_feature_name(feat_type: str, qualifiers: Dict[str, str], idx: int
         return product[:16]
 
     if product:
-        # Shorten common mitochondrial CDS products
         low = product.lower()
-        mappings = [
-            ("cytochrome c oxidase subunit i", "COX1"),
-            ("cytochrome c oxidase subunit 1", "COX1"),
-            ("cytochrome c oxidase subunit ii", "COX2"),
-            ("cytochrome c oxidase subunit 2", "COX2"),
-            ("cytochrome c oxidase subunit iii", "COX3"),
-            ("cytochrome c oxidase subunit 3", "COX3"),
-            ("cytochrome b", "CYTB"),
-            ("atp synthase f0 subunit 6", "ATP6"),
-            ("atp synthase subunit 6", "ATP6"),
-            ("atp synthase f0 subunit 8", "ATP8"),
-            ("atp synthase subunit 8", "ATP8"),
-            ("nadh dehydrogenase subunit 4l", "ND4L"),
-            ("nadh dehydrogenase subunit 1", "ND1"),
-            ("nadh dehydrogenase subunit 2", "ND2"),
-            ("nadh dehydrogenase subunit 3", "ND3"),
-            ("nadh dehydrogenase subunit 4", "ND4"),
-            ("nadh dehydrogenase subunit 5", "ND5"),
-            ("nadh dehydrogenase subunit 6", "ND6"),
-            ("control region", "D-loop"),
-        ]
-        for pat, short in mappings:
-            if pat in low:
+        # Shorten common mitochondrial CDS products. The numeral is read whole: "subunit III" is
+        # COX3, not COX1 followed by stray text.
+        for pat, short in _PRODUCT_PATTERNS:
+            if pat.search(low):
                 return short
         return product[:24]
 

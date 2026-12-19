@@ -385,25 +385,39 @@ def poll_and_fetch_qblast(
     return parse_blast_xml(xml_body, max_hits=cfg.max_hits)
 
 
-def _apply_blast_annotation(orf: HiddenORF, hits: List[BlastHit]) -> None:
-    """Update an ORF's BLAST fields and refine its annotation product/note."""
+def _apply_blast_annotation(orf: HiddenORF, hits: List[BlastHit], inferred_from: str = "") -> None:
+    """Update an ORF's BLAST fields and refine its annotation product/note.
+
+    `inferred_from` names the conserved cluster whose representative was searched when these hits
+    were not obtained for this ORF itself; the product and the note then say so.
+    """
     orf.blast_hits = hits
+    orf.blast_inferred_from = inferred_from
+    src = f" by similarity to {inferred_from}" if inferred_from else ""
     if hits:
         orf.blast_status = "hit"
         top = hits[0]
         clean_title = re.sub(r"\s*\[[^\[\]]+\]\s*$", "", top.title).strip()
         short_title = clean_title.split(";")[0][:90].strip()
         if top.evalue <= 1e-2 or top.identity_pct >= 60.0:
-            orf.annotation_product = f"{short_title} (BLASTp {top.identity_pct:.0f}% id)"
+            orf.annotation_product = f"{short_title} (BLASTp {top.identity_pct:.0f}% id{', inferred' if inferred_from else ''})"
         else:
-            orf.annotation_product = f"putative {short_title} homolog ({top.identity_pct:.0f}% id)"
+            orf.annotation_product = (
+                f"putative {short_title} homolog ({top.identity_pct:.0f}% id{', inferred' if inferred_from else ''})"
+            )
         orf.annotation_note = (
-            f"{orf.host_summary}; top NCBI BLAST hit: {top.accession} "
+            f"{orf.host_summary}; top NCBI BLAST hit{src}: {top.accession} "
             f"'{short_title}' [{top.organism or 'unknown organism'}] "
             f"(E={top.evalue:.2e}, id={top.identity_pct:.1f}%, cov={top.query_coverage_pct:.1f}%)."
         )
+        if inferred_from:
+            orf.annotation_note += (
+                " This ORF was not searched: the values are those of the cluster representative."
+            )
     else:
         orf.blast_status = "no_hit"
+        if inferred_from:
+            orf.annotation_note += f" No hit for the representative of {inferred_from}; this ORF was not searched."
     orf.mdp_score = score_orf_priority(orf)
 
 

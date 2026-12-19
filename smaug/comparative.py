@@ -57,22 +57,22 @@ CANONICAL_HOST_ORDER: List[str] = [
 ]
 
 _GENE_PATTERNS: List[Tuple[re.Pattern, str]] = [
-    (re.compile(r"^(?:mt-?)?(?:rnr1|rrns|12s(?:\s*rrna)?|s-?rrna|small\s+subunit.*)$", re.I), "rrnS (12S)"),
-    (re.compile(r"^(?:mt-?)?(?:rnr2|rrnl|16s(?:\s*rrna)?|l-?rrna|large\s+subunit.*)$", re.I), "rrnL (16S)"),
-    (re.compile(r"^(?:mt-?)?(?:cox1|co1|coi)$", re.I), "COX1"),
-    (re.compile(r"^(?:mt-?)?(?:cox2|co2|coii)$", re.I), "COX2"),
-    (re.compile(r"^(?:mt-?)?(?:cox3|co3|coiii)$", re.I), "COX3"),
-    (re.compile(r"^(?:mt-?)?(?:cytb|cob|cyb)$", re.I), "CYTB"),
-    (re.compile(r"^(?:mt-?)?(?:atp6|atpase6)$", re.I), "ATP6"),
-    (re.compile(r"^(?:mt-?)?(?:atp8|atpase8)$", re.I), "ATP8"),
-    (re.compile(r"^(?:mt-?)?(?:nd4l|nad4l)$", re.I), "ND4L"),
-    (re.compile(r"^(?:mt-?)?(?:nd1|nad1)$", re.I), "ND1"),
-    (re.compile(r"^(?:mt-?)?(?:nd2|nad2)$", re.I), "ND2"),
-    (re.compile(r"^(?:mt-?)?(?:nd3|nad3)$", re.I), "ND3"),
-    (re.compile(r"^(?:mt-?)?(?:nd4|nad4)$", re.I), "ND4"),
-    (re.compile(r"^(?:mt-?)?(?:nd5|nad5)$", re.I), "ND5"),
-    (re.compile(r"^(?:mt-?)?(?:nd6|nad6)$", re.I), "ND6"),
-    (re.compile(r"^(?:d[-_ ]?loop|control[-_ ]?region|cr\d*|a\+t[-_ ]?rich(?:\s+region)?)$", re.I), "D-loop"),
+    (re.compile(r"^(?:mt-?)?(?:rnr1|rrns|rns|12s(?:[-_ ]*r?rna)?|s-?rrna|small\s+subunit.*)$", re.I), "rrnS (12S)"),
+    (re.compile(r"^(?:mt-?)?(?:rnr2|rrnl|rnl|16s(?:[-_ ]*r?rna)?|l-?rrna|large\s+subunit.*)$", re.I), "rrnL (16S)"),
+    (re.compile(r"^(?:mt-?)?(?:cox?[-_ ]?(?:1|i)|coi)$", re.I), "COX1"),
+    (re.compile(r"^(?:mt-?)?(?:cox?[-_ ]?(?:2|ii)|coii)$", re.I), "COX2"),
+    (re.compile(r"^(?:mt-?)?(?:cox?[-_ ]?(?:3|iii)|coiii)$", re.I), "COX3"),
+    (re.compile(r"^(?:mt-?)?(?:cyt(?:ochrome)?[-_ ]?b|cob|cyb)$", re.I), "CYTB"),
+    (re.compile(r"^(?:mt-?)?atp(?:ase)?[-_ ]?6$", re.I), "ATP6"),
+    (re.compile(r"^(?:mt-?)?atp(?:ase)?[-_ ]?8$", re.I), "ATP8"),
+    (re.compile(r"^(?:mt-?)?(?:nd|nad|nadh)[-_ ]?4l$", re.I), "ND4L"),
+] + [
+    (re.compile(rf"^(?:mt-?)?(?:nd|nad|nadh)[-_ ]?{i}$", re.I), f"ND{i}")
+    for i in range(1, 7)
+] + [
+    # Control region: the main one and, in birds and other taxa, a second copy (rCR2, CR2, CR3)
+    (re.compile(r"^(?:putative\s+)?(?:d[-_ ]?loop|control[-_ ]?region|cr|a[+\s-]*t[-_ ]?rich(?:\s+region)?)$", re.I), "D-loop"),
+    (re.compile(r"^(?:putative\s+)?r?(?:d[-_ ]?loop|control[-_ ]?region|cr|a[+\s-]*t[-_ ]?rich(?:\s+region)?)\s*(\d+)$", re.I), "D-loop {0}"),
 ]
 
 
@@ -84,8 +84,9 @@ def canonical_host_gene_name(gene_name: Optional[str], gene_type: Optional[str] 
     if not raw or raw.lower() == "intergenic":
         return "Intergenic"
     for pat, target in _GENE_PATTERNS:
-        if pat.match(raw):
-            return target
+        m = pat.match(raw)
+        if m:
+            return target.format(*m.groups()) if m.groups() else target
     low = raw.lower()
     if (gene_type or "").lower() == "rrna":
         if "12s" in low or "small" in low or "s-rrna" in low or "rnr1" in low or "rrns" in low:
@@ -438,6 +439,8 @@ def _order_host_genes(all_genes: Set[str], total_counts: Dict[str, int]) -> List
     def sort_key(gene: str) -> Tuple[int, int, str]:
         if gene in canon_rank:
             return (0, canon_rank[gene], gene)
+        if gene.startswith("D-loop"):  # a second control region sits next to the first
+            return (0, canon_rank["D-loop"], gene)
         if gene == "Intergenic":
             return (3, 0, gene)
         if gene.lower().startswith("trn"):
@@ -460,7 +463,7 @@ def run_comparative_analysis(
     if len(genomes) < 2:
         raise ValueError("Comparative analysis requires at least 2 mitochondrial genome records.")
     identity_threshold = max(40.0, min(100.0, float(identity_threshold)))
-    base_cfg = config or AnalysisConfig.from_preset("mdp")
+    base_cfg = config or AnalysisConfig.from_preset()
 
     sample_ids, sample_labels = _make_sample_ids_and_labels(genomes)
     results_by_sample: Dict[str, AnalysisResult] = {}
@@ -541,16 +544,20 @@ def run_comparative_analysis(
                 for mem_orf in cluster_orfs.get(clust.cluster_id, ()):
                     if mem_orf is rep_orf:
                         continue
+                    rep_label = f"{clust.cluster_id} ({rep_orf.orf_id} of {sample_labels[clust.representative_sample_id]})"
                     if rep_orf.blast_status in ("hit", "no_hit"):
-                        _apply_blast_annotation(mem_orf, list(rep_orf.blast_hits))
+                        _apply_blast_annotation(mem_orf, list(rep_orf.blast_hits), inferred_from=rep_label)
                     else:
                         mem_orf.blast_status = rep_orf.blast_status
+                        if rep_orf.blast_status != "not_run":
+                            mem_orf.blast_inferred_from = rep_label
                 # Refresh member blast summaries and mean score on cluster
                 for sid, mem in clust.members.items():
                     orf_obj = orf_lookup.get((sid, mem.orf_id))
                     if orf_obj and orf_obj.top_blast_hit:
                         bh = orf_obj.top_blast_hit
-                        mem.blast_hit_summary = f"{bh.accession} ({bh.identity_pct:.0f}%, E={bh.evalue:.1e})"
+                        inferred = " inferred" if orf_obj.blast_inferred_from else ""
+                        mem.blast_hit_summary = f"{bh.accession} ({bh.identity_pct:.0f}%, E={bh.evalue:.1e}{inferred})"
                         mem.mdp_score = orf_obj.mdp_score
                 if clust.members:
                     clust.mean_mdp_score = round(
@@ -623,6 +630,7 @@ def run_comparative_analysis(
         host_gene_top_score_matrix[sid] = h_top_score
 
         aa_lens = [o.aa_length for o in orfs]
+        stop_loci = {(o.strand, o.start if o.strand == -1 else o.end) for o in orfs}
         sample_metrics.append(
             SampleComparativeMetrics(
                 sample_id=sid,
@@ -634,6 +642,7 @@ def run_comparative_analysis(
                 genetic_code=res.config.genetic_code,
                 canonical_features=len(genome.features),
                 total_orfs=len(orfs),
+                distinct_orf_loci=len(stop_loci),
                 orf_density_per_kb=round(len(orfs) / g_kb, 2),
                 inside_gene_orfs=sum(1 for o in orfs if o.primary_host_gene is not None),
                 intergenic_orfs=sum(1 for o in orfs if o.primary_host_gene is None),
@@ -653,6 +662,7 @@ def run_comparative_analysis(
                 context_counts=dict(ctx_counts),
                 host_gene_counts=dict(h_counts),
                 host_gene_density=h_density,
+                host_gene_lengths=feat_lens,
                 start_codon_counts=dict(start_counts),
             )
         )
@@ -682,6 +692,7 @@ def run_comparative_analysis(
     summary = {
         "total_samples": n_total,
         "total_orfs_across_samples": total_orfs_all,
+        "total_distinct_orf_loci": sum(m.distinct_orf_loci for m in sample_metrics),
         "mean_orfs_per_sample": mean_orfs,
         "mean_orf_density_per_kb": mean_density,
         "total_clusters": len(clusters),
@@ -729,7 +740,7 @@ def export_comparative_summary_tsv(comp: ComparativeAnalysisResult) -> str:
     headers = [
         "sample_id", "display_label", "accession", "organism", "genome_length_bp",
         "gc_content_pct", "genetic_code", "canonical_features", "total_hidden_orfs",
-        "orf_density_per_kb", "inside_gene_orfs", "intergenic_orfs", "forward_orfs",
+        "distinct_orf_loci", "orf_density_per_kb", "inside_gene_orfs", "intergenic_orfs", "forward_orfs",
         "reverse_orfs", "core_clusters", "shared_clusters", "unique_clusters",
         "mean_aa_length", "median_aa_length", "max_aa_length", "mean_mdp_score",
         "mean_gravy", "mean_pi", "known_mdp_matches", "blast_hits",
@@ -741,7 +752,7 @@ def export_comparative_summary_tsv(comp: ComparativeAnalysisResult) -> str:
         row = [
             m.sample_id, m.display_label, m.accession, m.organism, m.genome_length,
             m.gc_content, m.genetic_code, m.canonical_features, m.total_orfs,
-            m.orf_density_per_kb, m.inside_gene_orfs, m.intergenic_orfs, m.forward_orfs,
+            m.distinct_orf_loci, m.orf_density_per_kb, m.inside_gene_orfs, m.intergenic_orfs, m.forward_orfs,
             m.reverse_orfs, m.core_clusters, m.shared_clusters, m.unique_clusters,
             m.mean_aa_length, m.median_aa_length, m.max_aa_length, m.mean_mdp_score,
             m.mean_gravy, m.mean_pi, m.known_mdp_matches, m.blast_hits,

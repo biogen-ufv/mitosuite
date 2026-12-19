@@ -27,6 +27,8 @@ def build_summary(result: AnalysisResult) -> Dict[str, object]:
         "gc_content_pct": result.genome.gc_content,
         "canonical_features": len(result.genome.features),
         "total_hidden_orfs": len(orfs),
+        # ORFs sharing a stop codon are one locus read from different start codons
+        "distinct_orf_loci": len({(o.strand, o.start if o.strand == -1 else o.end) for o in orfs}),
         "orfs_inside_or_overlapping_genes": sum(1 for o in orfs if o.primary_host_gene is not None),
         "orfs_intergenic": sum(1 for o in orfs if o.primary_host_gene is None),
         "known_mdp_matches": sum(1 for o in orfs if o.known_mdp_match),
@@ -43,7 +45,7 @@ def run_analysis(
     on_blast_progress: Optional[ProgressCallback] = None,
 ) -> AnalysisResult:
     """Execute the full SMAUG analysis pipeline on a GenomeRecord."""
-    cfg = config or AnalysisConfig.from_preset("mdp", genetic_code=genome.genetic_code or 2)
+    cfg = config or AnalysisConfig.from_preset(genetic_code=genome.genetic_code or 2)
     warnings = []
     if not genome.features:
         warnings.append(

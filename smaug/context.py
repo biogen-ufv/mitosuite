@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Dict, List, Optional, Set, Tuple
 
 from .models import GeneFeature, GenomeRecord, HiddenORF, HostOverlap
-from .orf_finder import score_orf_priority
+from .orf_finder import frame_shift_in_host, host_relative_coords, score_orf_priority
 
 
 def _expand_interval(start: int, end: int, genome_len: int) -> Set[int]:
@@ -33,39 +33,16 @@ def _relative_coords_in_host(
     feat: GeneFeature,
     genome_len: int,
 ) -> Tuple[Optional[int], Optional[int]]:
-    """Compute 1-based start/end of ORF relative to the 5' start of host feature."""
-    feat_len = feat.length(genome_len)
-    if feat.strand == 1:
-        # Host runs clockwise from feat.start -> feat.end
-        d1 = _circular_forward_dist(feat.start, orf.start, genome_len) + 1
-        d2 = _circular_forward_dist(feat.start, orf.end, genome_len) + 1
-        lo, hi = min(d1, d2), max(d1, d2)
-    else:
-        # Host runs counter-clockwise from feat.end (5') -> feat.start (3')
-        d1 = _circular_forward_dist(orf.end, feat.end, genome_len) + 1
-        d2 = _circular_forward_dist(orf.start, feat.end, genome_len) + 1
-        lo, hi = min(d1, d2), max(d1, d2)
-
-    # Clamp when partial overlap extends slightly outside host
-    lo_c = max(1, min(lo, feat_len))
-    hi_c = max(1, min(hi, feat_len))
-    if lo_c > hi_c:
-        lo_c, hi_c = hi_c, lo_c
-    return lo_c, hi_c
+    """1-based start/end, counted from the 5' end of the host, of the part of the ORF inside it."""
+    first, last, _anchor = host_relative_coords(orf.start, orf.end, feat.strand, feat, genome_len)
+    return first, last
 
 
 def _compute_frame_shift(orf: HiddenORF, feat: GeneFeature, genome_len: int) -> Optional[int]:
     """Return reading-frame shift (0, +1, +2) relative to a same-strand host CDS."""
     if feat.feature_type != "CDS" or orf.strand != feat.strand:
         return None
-    offset = max(0, feat.codon_start - 1)
-    if feat.strand == 1:
-        host_mod = (feat.start - 1 + offset) % 3
-        orf_mod = (orf.start - 1) % 3
-    else:
-        host_mod = (genome_len - feat.end + offset) % 3
-        orf_mod = (genome_len - orf.end) % 3
-    return (orf_mod - host_mod) % 3
+    return frame_shift_in_host(orf.start, orf.end, orf.strand, feat, genome_len)
 
 
 def _find_nearest_neighbors(

@@ -173,6 +173,7 @@ def export_gff3(result: AnalysisResult) -> str:
             f"host_summary={_gff_escape(orf.host_summary)}",
             f"mdp_score={orf.mdp_score:.1f}",
             f"blast_status={orf.blast_status}",
+            *([f"blast_inferred_from={_gff_escape(orf.blast_inferred_from)}"] if orf.blast_inferred_from else []),
         ]
         if orf.primary_frame_shift is not None:
             attrs.append(f"frame_shift=+{orf.primary_frame_shift}")
@@ -246,6 +247,7 @@ def export_tabular(result: AnalysisResult, delimiter: str = "\t") -> str:
             "gravy",
             "net_charge_ph74",
             "blast_status",
+            "blast_inferred_from",
             "blast_top_accession",
             "blast_top_title",
             "blast_organism",
@@ -291,6 +293,7 @@ def export_tabular(result: AnalysisResult, delimiter: str = "\t") -> str:
                 orf.gravy,
                 orf.net_charge_ph74,
                 orf.blast_status,
+                orf.blast_inferred_from,
                 bh.accession if bh else "",
                 bh.title if bh else "",
                 bh.organism if bh else "",

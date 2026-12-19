@@ -53,6 +53,7 @@ from smaug.models import (
     BlastConfig,
     ComparativeAnalysisResult,
     GenomeRecord,
+    DEFAULT_PRESET,
     MAX_GENOME_BP,
     PRESETS,
 )
@@ -462,7 +463,7 @@ def main() -> None:
 
     preset_key = p1.selectbox(
         "Detection Preset",
-        options=["mdp", "standard", "strict", "custom"],
+        options=[DEFAULT_PRESET] + [k for k in PRESETS if k != DEFAULT_PRESET] + ["custom"],
         format_func=lambda k: PRESETS[k]["label"] if k in PRESETS else "Custom parameters",
         index=0,
         key=f"{K}preset",
@@ -481,7 +482,7 @@ def main() -> None:
     )
 
     base_cfg = AnalysisConfig.from_preset(
-        "mdp" if preset_key == "custom" else preset_key,
+        DEFAULT_PRESET if preset_key == "custom" else preset_key,
         genetic_code=genetic_code,
     )
     min_aa = int(p3.number_input("Min aa", min_value=5, max_value=500, value=base_cfg.min_aa, key=f"{K}min_aa_{preset_key}"))
@@ -489,6 +490,11 @@ def main() -> None:
 
     if preset_key in PRESETS:
         st.caption(PRESETS[preset_key]["description"])
+    if preset_key != DEFAULT_PRESET:
+        st.warning(
+            f"The default preset, {PRESETS[DEFAULT_PRESET]['label']}, is the one that recovers the "
+            "curated peptides (Humanin, MOTS-c, SHLPs, SHMOOSE). The settings chosen here may miss them."
+        )
 
     identity_threshold = 70.0
     use_record_gcode = True
@@ -718,6 +724,15 @@ def main() -> None:
 # COMPARATIVE PLOTLY FIGURE BUILDERS
 # ==============================================================================
 
+def _blast_cell(orf) -> str:
+    """BLAST hit of an ORF, saying when the values come from its cluster representative."""
+    bh = orf.top_blast_hit
+    if not bh:
+        return f"{orf.blast_status} (inferred)" if orf.blast_inferred_from else orf.blast_status
+    tail = " ↳ inferred" if orf.blast_inferred_from else ""
+    return f"{bh.accession} ({bh.identity_pct:.0f}%, E={bh.evalue:.1e}){tail}"
+
+
 def _plotly_tick_axis(comp: ComparativeAnalysisResult, sample_ids: List[str], *, reverse: bool = False) -> dict:
     """Render species display labels in italics on Plotly axes without altering underlying sample strings."""
     vals = [comp.sample_labels[sid] for sid in sample_ids]
@@ -753,7 +768,8 @@ def _build_context_stacked_fig(comp: ComparativeAnalysisResult) -> go.Figure:
             )
         )
     fig.update_layout(
-        title="Hidden ORF Repertoire by Genomic Context Across Samples",
+        title=("Hidden ORF Repertoire by Genomic Context Across Samples"
+               "<br><sub>Nested ORFs sharing a stop codon are counted separately.</sub>"),
         barmode="stack",
         xaxis_title="Number of Hidden ORFs",
         yaxis_title="",
@@ -776,20 +792,20 @@ def _build_density_strand_fig(comp: ComparativeAnalysisResult) -> go.Figure:
     fig = go.Figure()
     fig.add_trace(
         go.Bar(
-            name="H-strand (+) ORFs/kb",
+            name="+ strand ORFs/kb",
             x=labels,
             y=fwd_dens,
             marker_color="#2563EB",
-            hovertemplate="<b>%{x}</b><br>H-strand (+): %{y:.2f} ORFs/kb<extra></extra>",
+            hovertemplate="<b>%{x}</b><br>+ strand: %{y:.2f} ORFs/kb<extra></extra>",
         )
     )
     fig.add_trace(
         go.Bar(
-            name="L-strand (−) ORFs/kb",
+            name="− strand ORFs/kb",
             x=labels,
             y=rev_dens,
             marker_color="#DB2777",
-            hovertemplate="<b>%{x}</b><br>L-strand (−): %{y:.2f} ORFs/kb<extra></extra>",
+            hovertemplate="<b>%{x}</b><br>− strand: %{y:.2f} ORFs/kb<extra></extra>",
         )
     )
     fig.add_trace(
@@ -808,7 +824,8 @@ def _build_density_strand_fig(comp: ComparativeAnalysisResult) -> go.Figure:
     x_ax = _plotly_tick_axis(comp, sample_ids)
     x_ax["tickangle"] = -32 if len(metrics) > 4 else 0
     fig.update_layout(
-        title="Normalized Hidden ORF Density (ORFs / kb) & Strand Distribution",
+        title=("Normalized Hidden ORF Density (ORFs / kb) & Strand Distribution"
+               "<br><sub>Nested ORFs sharing a stop codon are counted separately.</sub>"),
         barmode="stack",
         xaxis_title="Sample",
         yaxis_title="Hidden ORFs per kb",
@@ -818,6 +835,14 @@ def _build_density_strand_fig(comp: ComparativeAnalysisResult) -> go.Figure:
         margin=dict(l=40, r=20, t=90, b=110),
     )
     return fig
+
+
+def _annotated_host_genes(comp: ComparativeAnalysisResult) -> Dict[str, set]:
+    """Canonical host genes annotated in each sample. What is missing has no data, not a zero."""
+    return {
+        m.sample_id: set(m.host_gene_lengths) | {"Intergenic"}
+        for m in comp.sample_metrics
+    }
 
 
 def _build_host_heatmap_fig(
@@ -853,15 +878,22 @@ def _build_host_heatmap_fig(
         title = "Highest Hidden ORF Priority Score per Host Gene Across Samples"
         cscale = "RdPu"
 
+    annotated = _annotated_host_genes(comp)
+    n_missing = 0
     for sid in comp.sample_order:
         row_dict = src.get(sid, {})
-        z_row: List[float] = []
+        z_row: List[Optional[float]] = []
         t_row: List[str] = []
         for g in genes:
+            if g not in annotated[sid]:
+                z_row.append(None)  # not annotated in this sample: left blank
+                t_row.append("n/a")
+                n_missing += 1
+                continue
             val = float(row_dict.get(g, 0.0))
             z_row.append(val)
             if val == 0:
-                t_row.append("")
+                t_row.append("0")
             elif metric_mode == "count":
                 t_row.append(str(int(val)))
             else:
@@ -880,17 +912,23 @@ def _build_host_heatmap_fig(
             textfont=dict(size=10),
             colorscale=cscale,
             colorbar=dict(title=cbar_title),
+            hoverongaps=False,
             hovertemplate="<b>%{y}</b><br>Host Gene: %{x}<br>" + cbar_title + ": %{z}<extra></extra>",
         )
     )
+    if n_missing:
+        title += "<br><sub>Blank (n/a): gene not annotated in that sample. "
+        title += "Nested ORFs sharing a stop codon are counted separately.</sub>"
+    else:
+        title += "<br><sub>Nested ORFs sharing a stop codon are counted separately.</sub>"
     fig.update_layout(
         title=title,
         xaxis_title="Canonical Host Gene",
         yaxis_title="",
         yaxis=_plotly_tick_axis(comp, comp.sample_order, reverse=True),
         xaxis_tickangle=-35,
-        height=max(380, 32 * len(y_labels) + 160),
-        margin=dict(l=20, r=20, t=75, b=95),
+        height=max(380, 32 * len(y_labels) + 180),
+        margin=dict(l=20, r=20, t=95, b=95),
     )
     return fig
 
@@ -900,32 +938,48 @@ def _build_hotspot_bar_fig(comp: ComparativeAnalysisResult, *, include_trna: boo
         g for g in comp.host_gene_order
         if include_trna or not g.lower().startswith("trn")
     ]
+    annotated = _annotated_host_genes(comp)
+    n_tot = len(comp.sample_order)
     rows = []
     for g in genes:
-        vals = [comp.host_gene_matrix[sid].get(g, 0) for sid in comp.sample_order]
-        mean_v = statistics.mean(vals) if vals else 0.0
+        # Only samples where the gene is annotated: elsewhere there is no data, not a zero
+        vals = [comp.host_gene_matrix[sid].get(g, 0) for sid in comp.sample_order if g in annotated[sid]]
+        if not vals:
+            continue
+        mean_v = statistics.mean(vals)
         sd_v = statistics.stdev(vals) if len(vals) >= 2 else 0.0
-        rows.append((g, round(mean_v, 2), round(sd_v, 2)))
+        rows.append((g, round(mean_v, 2), round(sd_v, 2), len(vals)))
     rows.sort(key=lambda x: x[1], reverse=True)
     rows = rows[:18]
+    partial = any(r[3] < n_tot for r in rows)
 
     fig = go.Figure(
         go.Bar(
             x=[r[1] for r in rows],
-            y=[r[0] for r in rows],
+            y=[f"{r[0]} ({r[3]}/{n_tot})" if r[3] < n_tot else r[0] for r in rows],
             error_x=dict(type="data", array=[r[2] for r in rows], visible=True, color="#475569"),
             orientation="h",
             marker_color="#0D9488",
-            hovertemplate="<b>%{y}</b><br>Mean: %{x:.1f} ORFs (±%{error_x.array:.1f} SD)<extra></extra>",
+            customdata=[r[3] for r in rows],
+            hovertemplate=(
+                "<b>%{y}</b><br>Mean: %{x:.1f} ORFs (±%{error_x.array:.1f} SD)"
+                "<br>Samples with the gene annotated: %{customdata}<extra></extra>"
+            ),
         )
     )
+    title = "Mean Hidden ORF Burden per Host Gene (± SD, samples where the gene is annotated)"
+    if partial:
+        title += f"<br><sub>(n/{n_tot}) marks a gene annotated in only some samples. "
+        title += "Nested ORFs sharing a stop codon are counted separately.</sub>"
+    else:
+        title += "<br><sub>Nested ORFs sharing a stop codon are counted separately.</sub>"
     fig.update_layout(
-        title="Mean Hidden ORF Burden per Host Gene Across Samples (± SD)",
+        title=title,
         xaxis_title="Mean Hidden ORFs per Sample",
         yaxis_title="",
         yaxis=dict(autorange="reversed"),
-        height=max(360, 26 * len(rows) + 120),
-        margin=dict(l=20, r=20, t=70, b=45),
+        height=max(360, 26 * len(rows) + 150),
+        margin=dict(l=20, r=20, t=95, b=45),
     )
     return fig
 
@@ -1303,7 +1357,11 @@ def _render_comparative_results() -> None:
 
     # KPI Summary Row
     k1, k2, k3, k4, k5, k6 = st.columns(6)
-    k1.metric("Samples Analyzed", s["total_samples"], f"{s['total_orfs_across_samples']:,} total ORFs")
+    k1.metric(
+        "Samples Analyzed",
+        s["total_samples"],
+        f"{s['total_orfs_across_samples']:,} ORFs from {s.get('total_distinct_orf_loci', 0):,} distinct stop codons",
+    )
     k2.metric("Mean ORFs / Sample", f"{s['mean_orfs_per_sample']:.1f}", f"{s['mean_orf_density_per_kb']:.1f} ORFs/kb")
     k3.metric("Core Clusters", s["core_clusters"], "100% of samples")
     k4.metric("Conserved Clusters", s["conserved_clusters"], f"{s['shared_clusters']} shared (≥2)")
@@ -1346,6 +1404,7 @@ def _render_comparative_results() -> None:
                     "Code": m.genetic_code,
                     "Canonical Genes": m.canonical_features,
                     "Hidden ORFs": m.total_orfs,
+                    "Distinct Loci": m.distinct_orf_loci,
                     "ORFs / kb": m.orf_density_per_kb,
                     "In-Gene": m.inside_gene_orfs,
                     "Intergenic": m.intergenic_orfs,
@@ -1677,11 +1736,7 @@ def _render_comparative_results() -> None:
                         "Start→Stop": f"{o.start_codon}→{o.stop_codon}",
                         "Score": o.mdp_score,
                         "Curated MDP": o.known_mdp_match or "",
-                        "Top BLAST Hit": (
-                            f"{o.top_blast_hit.accession} ({o.top_blast_hit.identity_pct:.0f}%, E={o.top_blast_hit.evalue:.1e})"
-                            if o.top_blast_hit
-                            else o.blast_status
-                        ),
+                        "Top BLAST Hit": _blast_cell(o),
                     }
                     for o in ind_res.orfs
                 ]
@@ -1803,7 +1858,12 @@ def _render_results() -> None:
     k1, k2, k3, k4, k5 = st.columns(5)
     k1.metric("Genome Length", f"{genome.length:,} bp", f"GC {genome.gc_content:.1f}%")
     k2.metric("Canonical Genes", len(genome.features), f"Code Table {result.config.genetic_code}")
-    k3.metric("Hidden ORFs", len(orfs), f"{result.config.min_aa}–{result.config.max_aa} aa")
+    k3.metric(
+        "Hidden ORFs",
+        len(orfs),
+        f"{result.summary.get('distinct_orf_loci', len(orfs))} distinct stop codons · "
+        f"{result.config.min_aa}–{result.config.max_aa} aa",
+    )
     k4.metric(
         "Inside Host Genes",
         summary["orfs_inside_or_overlapping_genes"],
@@ -1886,11 +1946,7 @@ def _render_results() -> None:
                     "Start→Stop": f"{o.start_codon}→{o.stop_codon}",
                     "Score": o.mdp_score,
                     "Curated MDP": o.known_mdp_match or "",
-                    "Top BLAST Hit": (
-                        f"{o.top_blast_hit.accession} ({o.top_blast_hit.identity_pct:.0f}%, E={o.top_blast_hit.evalue:.1e})"
-                        if o.top_blast_hit
-                        else o.blast_status
-                    ),
+                    "Top BLAST Hit": _blast_cell(o),
                 }
                 for o in filtered
             ]

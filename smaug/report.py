@@ -319,8 +319,8 @@ def render_html_report(
         </select>
         <select id="f-strand" onchange="renderTable()">
           <option value="">Both Strands</option>
-          <option value="+">H-strand (+)</option>
-          <option value="-">L-strand (-)</option>
+          <option value="+">+ strand</option>
+          <option value="-">- strand</option>
         </select>
         <label style="font-size:12.5px;display:flex;align-items:center;gap:5px;">
           <input id="f-special" type="checkbox" onchange="renderTable()"/> Hits / MDPs only
@@ -464,6 +464,10 @@ function openOrf(orfId) {{
         ${{b.query_seq ? `<div class="mono">Q: ${{esc(b.query_seq)}}\n   ${{esc(b.midline)}}\nS: ${{esc(b.subject_seq)}}</div>` : ''}}
       </div>
     `).join('');
+  }}
+  if (o.blast_inferred_from) {{
+    blastHtml = '<p class="muted">Not searched for this ORF: values inferred from the representative of '
+      + esc(o.blast_inferred_from) + '.</p>' + blastHtml;
   }}
 
   let overlapsHtml = '<p class="muted">Intergenic (no direct canonical gene overlap).</p>';

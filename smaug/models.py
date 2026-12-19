@@ -10,11 +10,14 @@ from typing import Any, Dict, List, Optional, Tuple
 MAX_GENOME_BP = int(os.environ.get("SMAUG_MAX_GENOME_BP", 3_000_000))
 
 PRESETS: Dict[str, Dict[str, Any]] = {
+    # The default. It is the only preset that recovers every curated peptide of KNOWN_MDPS from
+    # the human reference: the others are longer or take the longest ORF of each stop codon only.
     "mdp": {
-        "label": "MDP / Micropeptides (≥10 aa)",
+        "label": "MDP / Micropeptides (≥10 aa) — default",
         "description": (
-            "Optimized for mitochondrial-derived peptides (Humanin, MOTS-c, SHLPs) "
-            "and cryptic micro-ORFs across rRNAs, CDS alternative frames, tRNAs, and D-loop."
+            "Recovers the curated mitochondrial-derived peptides (Humanin, MOTS-c, SHLPs, SHMOOSE) "
+            "and cryptic micro-ORFs across rRNAs, CDS alternative frames, tRNAs and the D-loop. "
+            "This is the preset to keep unless you are looking for something else."
         ),
         "min_aa": 10,
         "max_aa": 150,
@@ -26,8 +29,8 @@ PRESETS: Dict[str, Dict[str, Any]] = {
     "standard": {
         "label": "Standard Hidden ORFs (≥30 aa)",
         "description": (
-            "Detects larger cryptic/alternative-frame ORFs (≥30 aa) inside or outside "
-            "canonical mitochondrial genes."
+            "Larger cryptic/alternative-frame ORFs (≥30 aa) inside or outside canonical "
+            "mitochondrial genes. Misses most curated peptides, Humanin and MOTS-c included."
         ),
         "min_aa": 30,
         "max_aa": 1000,
@@ -39,8 +42,8 @@ PRESETS: Dict[str, Dict[str, Any]] = {
     "strict": {
         "label": "Strict ATG Hidden ORFs (≥20 aa)",
         "description": (
-            "Requires canonical ATG start codon only, minimum 20 amino acids, "
-            "longest ORF per stop codon."
+            "Canonical ATG start codon only, at least 20 amino acids, longest ORF of each stop "
+            "codon. Misses MOTS-c, which starts at an alternative codon."
         ),
         "min_aa": 20,
         "max_aa": 1000,
@@ -51,6 +54,9 @@ PRESETS: Dict[str, Dict[str, Any]] = {
     },
 }
 
+# The preset a run uses when none is chosen: the one that recovers the curated peptides.
+DEFAULT_PRESET = "mdp"
+
 
 @dataclass
 class GeneFeature:
@@ -60,7 +66,7 @@ class GeneFeature:
     feature_type: str  # "CDS", "rRNA", "tRNA", "D-loop", "misc_feature", etc.
     start: int  # 1-based inclusive start coordinate
     end: int  # 1-based inclusive end coordinate (may be < start if circularly wrapped)
-    strand: int  # +1 (H-strand/forward) or -1 (L-strand/reverse)
+    strand: int  # +1 (forward) or -1 (reverse) strand of the deposited sequence
     product: str = ""
     gene_id: str = ""
     locus_tag: str = ""
@@ -245,6 +251,8 @@ class HiddenORF:
 
     # BLAST annotation
     blast_status: str = "not_run"  # "not_run", "hit", "no_hit", "error", "skipped"
+    # Cluster whose representative was searched, when the hits were not searched for this ORF itself
+    blast_inferred_from: str = ""
     blast_hits: List[BlastHit] = field(default_factory=list)
     annotation_product: str = "hypothetical mitochondrial peptide"
     annotation_note: str = ""
@@ -295,6 +303,7 @@ class HiddenORF:
             "known_mdp_identity": self.known_mdp_identity,
             "mdp_score": self.mdp_score,
             "blast_status": self.blast_status,
+            "blast_inferred_from": self.blast_inferred_from,
             "blast_hits": [b.to_dict() for b in self.blast_hits],
             "annotation_product": self.annotation_product,
             "annotation_note": self.annotation_note,
@@ -334,7 +343,7 @@ class BlastConfig:
 class AnalysisConfig:
     """Configuration for a complete SMAUG analysis run."""
 
-    preset: str = "mdp"  # "mdp", "standard", "strict", "custom"
+    preset: str = DEFAULT_PRESET  # "mdp", "standard", "strict", "custom"
     genetic_code: int = 2  # NCBI Table 2 (Vertebrate Mitochondrial) by default
     min_aa: int = 10
     max_aa: int = 150
@@ -356,13 +365,13 @@ class AnalysisConfig:
     @classmethod
     def from_preset(
         cls,
-        preset: str = "mdp",
+        preset: str = DEFAULT_PRESET,
         genetic_code: int = 2,
         **overrides: Any,
     ) -> "AnalysisConfig":
         if preset not in PRESETS and preset != "custom":
             raise ValueError(f"Unknown preset '{preset}'. Valid: {list(PRESETS.keys()) + ['custom']}")
-        base = dict(PRESETS.get(preset, PRESETS["mdp"]))
+        base = dict(PRESETS.get(preset, PRESETS[DEFAULT_PRESET]))
         kwargs: Dict[str, Any] = {
             "preset": preset,
             "genetic_code": genetic_code,
@@ -498,6 +507,8 @@ class SampleComparativeMetrics:
     genetic_code: int
     canonical_features: int
     total_orfs: int
+    # ORFs that share a stop codon are the same locus read from different starts: counted once here
+    distinct_orf_loci: int
     orf_density_per_kb: float
     inside_gene_orfs: int
     intergenic_orfs: int
@@ -517,6 +528,9 @@ class SampleComparativeMetrics:
     context_counts: Dict[str, int] = field(default_factory=dict)
     host_gene_counts: Dict[str, int] = field(default_factory=dict)
     host_gene_density: Dict[str, float] = field(default_factory=dict)
+    # Canonical host genes annotated in this sample, with their length in bp. A gene missing here
+    # was not annotated: it has no data, which is not the same as having no hidden ORF.
+    host_gene_lengths: Dict[str, int] = field(default_factory=dict)
     start_codon_counts: Dict[str, int] = field(default_factory=dict)
 
     def to_dict(self) -> Dict[str, Any]:
