@@ -59,6 +59,33 @@ def _trunc(text: str, max_len: int) -> str:
     return s if len(s) <= max_len else s[: max_len - 1] + "…"
 
 
+def _legend_layout(
+    labels: List[str],
+    x0: float,
+    y0: float,
+    max_x: float,
+    *,
+    char_w: float = 5.3,
+    swatch: float = 16.0,
+    gap: float = 18.0,
+    row_h: float = 16.0,
+) -> Tuple[List[Tuple[float, float]], int]:
+    """Where to put each legend entry, wrapping to a new row when the row is full.
+
+    Entries used to be laid out at a fixed spacing and cut off at a fixed count, so a label longer
+    than its slot ran into the next entry and any context past the sixth was simply missing while
+    its colour was still in the chart. Returns one `(x, y)` per label and the number of rows."""
+    spots: List[Tuple[float, float]] = []
+    x, y, rows = x0, y0, 1
+    for label in labels:
+        w = swatch + len(str(label)) * char_w + gap
+        if x > x0 and x + w - gap > max_x:
+            x, y, rows = x0, y + row_h, rows + 1
+        spots.append((x, y))
+        x += w
+    return spots, rows
+
+
 def _is_species_sample(comp: ComparativeAnalysisResult, sid: str) -> bool:
     res = comp.samples.get(sid)
     return bool(res and res.genome.organism)
@@ -109,7 +136,19 @@ def render_comparative_overview_svg(
     # Layout heights (dynamic margins so full scientific names never truncate unnecessarily)
     header_h = 74
     row_h_a = max(18, min(26, int(300 / max(1, n_s))))
-    panel_a_h = max(230, 72 + n_s * row_h_a + 44)
+
+    # Which contexts occur at all, and how many legend rows they need: every one of them is shown,
+    # since each has a colour in the bars above it.
+    present_contexts = [
+        ctx for ctx in _CONTEXT_ORDER
+        if any(metrics_by_id[s].context_counts.get(ctx, 0) > 0 for s in samples_shown)
+    ]
+    ctx_legend_labels = [
+        CONTEXT_COLORS.get(c, ("#64748B", c))[1].replace("Hidden ORF ", "").replace("inside ", "")
+        for c in present_contexts
+    ]
+    _, ctx_legend_rows = _legend_layout(ctx_legend_labels, 0.0, 0.0, 670 - 32.0)
+    panel_a_h = max(230, 72 + n_s * row_h_a + 44 + (ctx_legend_rows - 1) * 16)
 
     max_lbl_len = max((len(metrics_by_id[s].display_label) for s in samples_shown), default=14)
     lbl_w = min(275, max(188, int(max_lbl_len * 6.0) + 16))
@@ -136,7 +175,7 @@ def render_comparative_overview_svg(
     parts: List[str] = [
         f'<svg xmlns="http://www.w3.org/2000/svg" id="smaug-comp-overview-svg" '
         f'viewBox="0 0 {W} {H}" width="{W}" height="{H}" '
-        f'style="background:#FFFFFF;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif;">',
+        f'style="background:#FFFFFF;font-family:\'DejaVu Sans\',\'Liberation Sans\',-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif;">',
         "<defs>",
         '<linearGradient id="smaugHdrGrad" x1="0" y1="0" x2="1" y2="0">'
         '<stop offset="0%" stop-color="#0F172A"/><stop offset="100%" stop-color="#1E293B"/>'
@@ -178,11 +217,6 @@ def render_comparative_overview_svg(
     bar_max_w = max(140, pa_w - lbl_w - 118)
     max_orfs = max((metrics_by_id[s].total_orfs for s in samples_shown), default=1) or 1
 
-    present_contexts: List[str] = []
-    for ctx in _CONTEXT_ORDER:
-        if any(metrics_by_id[s].context_counts.get(ctx, 0) > 0 for s in samples_shown):
-            present_contexts.append(ctx)
-
     y_cur = pa_y + 42
     for sid in samples_shown:
         m = metrics_by_id[sid]
@@ -216,16 +250,12 @@ def render_comparative_overview_svg(
         y_cur += row_h_a
 
     # Context Legend at bottom of Panel A
-    leg_y = pa_y + pa_h - 28
-    lx = pa_x + 16
-    for ctx in present_contexts[:6]:
-        color, label = CONTEXT_COLORS.get(ctx, ("#64748B", ctx))
-        short_lbl = label.replace("Hidden ORF ", "").replace("inside ", "")
-        parts.append(f'<rect x="{lx}" y="{leg_y}" width="10" height="10" rx="2" fill="{color}"/>')
-        parts.append(f'<text x="{lx + 14}" y="{leg_y + 9}" font-size="9.5" fill="#475569">{_esc(_trunc(short_lbl, 16))}</text>')
-        lx += 108
-        if lx > pa_x + pa_w - 90:
-            break
+    leg_y = pa_y + pa_h - 12 - ctx_legend_rows * 16
+    spots, _rows = _legend_layout(ctx_legend_labels, pa_x + 16, leg_y, pa_x + pa_w - 16)
+    for ctx, label, (lx, ly) in zip(present_contexts, ctx_legend_labels, spots):
+        color = CONTEXT_COLORS.get(ctx, ("#64748B", ctx))[0]
+        parts.append(f'<rect x="{lx:.1f}" y="{ly:.1f}" width="10" height="10" rx="2" fill="{color}"/>')
+        parts.append(f'<text x="{lx + 14:.1f}" y="{ly + 9:.1f}" font-size="9.5" fill="#475569">{_esc(label)}</text>')
 
     # ------------------------------------------------------------------
     # PANEL B: Pan-ORF Conservation + Pairwise Sample Similarity Matrix
@@ -396,6 +426,45 @@ def render_comparative_overview_svg(
     return "\n".join(parts)
 
 
+# Genes tried, in this order, as the common start of every track. A mitogenome can be deposited
+# starting anywhere on the circle, so without this the same gene sits at a different percentage in
+# each sample and the tracks cannot be read against one another.
+_SYNTENY_ANCHORS = ("COX1", "CYTB", "ND1", "RNR1", "RNR2", "ND5", "ND4")
+
+
+def synteny_anchor(comp: ComparativeAnalysisResult, sample_ids: List[str]) -> Tuple[str, Dict[str, int]]:
+    """The gene used as 0% of every track, and where it starts in each sample.
+
+    The first gene of `_SYNTENY_ANCHORS` annotated exactly once in every sample wins. Returns
+    `("", {})` when no such gene exists; the tracks are then drawn as deposited."""
+    for name in _SYNTENY_ANCHORS:
+        starts: Dict[str, int] = {}
+        for sid in sample_ids:
+            found = [f for f in comp.samples[sid].genome.features if f.name == name]
+            if len(found) != 1:
+                break
+            starts[sid] = found[0].start
+        else:
+            if starts:
+                return name, starts
+    return "", {}
+
+
+def _rotated_pct(pos_bp: float, genome_len: int, offset_bp: int) -> float:
+    """Position as a percentage of the genome, counted from `offset_bp` around the circle."""
+    return ((pos_bp - offset_bp) % max(1, genome_len)) / max(1, genome_len) * 100.0
+
+
+def _rotated_segments(s_bp: int, e_bp: int, genome_len: int, offset_bp: int) -> List[Tuple[float, float]]:
+    """A feature's stretch in rotated percentages: two pieces when it crosses the new start."""
+    span = (e_bp - s_bp) % genome_len + 1
+    a = _rotated_pct(s_bp, genome_len, offset_bp)
+    b = a + span / genome_len * 100.0
+    if b <= 100.0:
+        return [(a, b)]
+    return [(a, 100.0), (0.0, b - 100.0)]
+
+
 def render_comparative_synteny_svg(
     comp: ComparativeAnalysisResult,
     *,
@@ -411,8 +480,6 @@ def render_comparative_synteny_svg(
     header_h = 72
     top_pad = 38
     track_h = 48
-    bottom_h = 66
-    H = header_h + top_pad + max(1, n_s) * track_h + bottom_h
 
     max_syn_lbl = max((len(comp.sample_labels[s]) for s in samples_shown), default=14)
     left_w = min(295, max(215, int(max_syn_lbl * 6.3) + 28))
@@ -428,19 +495,42 @@ def render_comparative_synteny_svg(
         for i, c in enumerate(linked)
     }
 
+    # Every track starts at the same gene, when there is one annotated in all of them
+    anchor_name, anchor_starts = synteny_anchor(comp, samples_shown)
+    offsets = {sid: (anchor_starts.get(sid, 1) - 1) if anchor_name else 0 for sid in samples_shown}
+
+    # The legend takes as many rows as its labels need, and the figure is made tall enough for them
+    _gene_labels_est = [CANONICAL_COLORS[k][1].split(" (")[0]
+                        for k in ("complex_i", "complex_iii", "complex_iv", "complex_v", "rrna", "dloop")]
+    _marker_labels_est = ["Top linked conserved ORF (above = + strand, below = - strand)",
+                          "Curated MDP match"]
+    _, _row1 = _legend_layout(_gene_labels_est + _marker_labels_est, 24.0, 0.0, W - 24.0)
+    _tags_est = [f"{c.cluster_id} ({c.canonical_host_gene}, {c.sample_count}/{c.total_samples})"
+                 for c in linked]
+    _row2 = _legend_layout(_tags_est, 118.0, 0.0, W - 24.0, char_w=4.9, swatch=12.0)[1] if _tags_est else 0
+    bottom_h = 42 + _row1 * 16 + (_row2 * 16 + 8 if _tags_est else 0)
+    H = header_h + top_pad + max(1, n_s) * track_h + bottom_h
+
     parts: List[str] = [
         f'<svg xmlns="http://www.w3.org/2000/svg" id="smaug-comp-synteny-svg" '
         f'viewBox="0 0 {W} {H}" width="{W}" height="{H}" '
-        f'style="background:#FFFFFF;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif;">',
+        f'style="background:#FFFFFF;font-family:\'DejaVu Sans\',\'Liberation Sans\',-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif;">',
         f'<rect x="0" y="0" width="{W}" height="{H}" fill="#FFFFFF"/>',
         f'<rect x="0" y="0" width="{W}" height="{header_h}" fill="#0F172A"/>',
         f'<rect x="0" y="{header_h - 3}" width="{W}" height="3" fill="#2563EB"/>',
         f'<text x="24" y="32" font-size="19" font-weight="700" fill="#FFFFFF">'
         f'Comparative Mitogenome Synteny &amp; Conserved Hidden ORFs</text>',
         f'<text x="24" y="53" font-size="11.5" fill="#CBD5E1">'
-        f'Normalized genomic position (0%–100%) across {n_s} samples · '
-        f'Ribbons link top {len(linked)} conserved hidden ORF clusters across genomes</text>',
+        f'Normalized genomic position (0%–100%) across {n_s} samples'
+        + (f', every track starting at {_esc(anchor_name)}'
+           if anchor_name else ', each track as deposited (no gene annotated in every sample)')
+        + f' · Ribbons link top {len(linked)} conserved hidden ORF clusters across genomes</text>',
     ]
+    if len(comp.sample_order) > n_s:
+        parts.append(
+            f'<text x="{W - 24}" y="53" font-size="10.5" fill="#FCA5A5" text-anchor="end">'
+            f'Showing {n_s} of {len(comp.sample_order)} samples</text>'
+        )
 
     # Normalized percentage axis ticks (0%, 10%, ..., 100%)
     axis_y = header_h + 22
@@ -467,7 +557,9 @@ def render_comparative_synteny_svg(
         for sid in samples_shown:
             mem = clust.members.get(sid)
             if mem is not None:
-                px = track_x0 + (mem.rel_pos_pct / 100.0) * track_w
+                glen_s = max(1, comp.samples[sid].genome.length)
+                pct = _rotated_pct(mem.rel_pos_pct / 100.0 * glen_s, glen_s, offsets[sid])
+                px = track_x0 + (pct / 100.0) * track_w
                 pts.append((px, sample_y[sid]))
         if len(pts) >= 2:
             for (x1, y1), (x2, y2) in zip(pts, pts[1:]):
@@ -509,13 +601,9 @@ def render_comparative_synteny_svg(
                 continue
             fcls = classify_canonical_gene(feat)
             fcol = CANONICAL_COLORS.get(fcls, ("#64748B", ""))[0]
-            if feat.start <= feat.end:
-                segs = [(feat.start, feat.end)]
-            else:
-                segs = [(feat.start, glen), (1, feat.end)]
-            for s_bp, e_bp in segs:
-                fx0 = track_x0 + ((s_bp - 1) / glen) * track_w
-                fw = max(1.5, ((e_bp - s_bp + 1) / glen) * track_w)
+            for pct0, pct1 in _rotated_segments(feat.start, feat.end, glen, offsets[sid]):
+                fx0 = track_x0 + (pct0 / 100.0) * track_w
+                fw = max(1.5, ((pct1 - pct0) / 100.0) * track_w)
                 parts.append(
                     f'<rect x="{fx0:.1f}" y="{yc - 6:.1f}" width="{fw:.1f}" height="12" rx="2" '
                     f'fill="{fcol}" fill-opacity="0.28" stroke="{fcol}" stroke-opacity="0.45" stroke-width="0.5">'
@@ -535,7 +623,8 @@ def render_comparative_synteny_svg(
             mem = clust.members.get(sid)
             if mem is None:
                 continue
-            mx = track_x0 + (mem.rel_pos_pct / 100.0) * track_w
+            mx = track_x0 + (_rotated_pct(mem.rel_pos_pct / 100.0 * glen, glen, offsets[sid])
+                             / 100.0) * track_w
             my = yc - 10.5 if mem.strand == 1 else yc + 10.5
             dot_col = "#DB2777" if clust.conservation_tier == "core" else "#6366F1"
             parts.append(
@@ -550,7 +639,8 @@ def render_comparative_synteny_svg(
             if mem is None:
                 continue
             col = cluster_color_map[clust.cluster_id]
-            mx = track_x0 + (mem.rel_pos_pct / 100.0) * track_w
+            mx = track_x0 + (_rotated_pct(mem.rel_pos_pct / 100.0 * glen, glen, offsets[sid])
+                             / 100.0) * track_w
             my = yc - 10.5 if mem.strand == 1 else yc + 10.5
             if clust.known_mdp_match:
                 parts.append(
@@ -571,36 +661,41 @@ def render_comparative_synteny_svg(
     # Bottom Legend
     leg_y = H - bottom_h + 18
     parts.append(f'<line x1="24" y1="{leg_y - 10}" x2="{W - 24}" y2="{leg_y - 10}" stroke="#E2E8F0" stroke-width="1"/>')
-    lx = 24
-    for key in ("complex_i", "complex_iii", "complex_iv", "complex_v", "rrna", "dloop"):
-        col, lbl = CANONICAL_COLORS[key]
-        short = lbl.split(" (")[0]
-        parts.append(f'<rect x="{lx}" y="{leg_y}" width="12" height="10" rx="2" fill="{col}" fill-opacity="0.4" stroke="{col}"/>')
-        parts.append(f'<text x="{lx + 17}" y="{leg_y + 9}" font-size="9.5" fill="#334155">{_esc(short)}</text>')
-        lx += 112
-    parts.append(f'<circle cx="{lx + 6}" cy="{leg_y + 5}" r="4.5" fill="#DB2777" stroke="#FFFFFF" stroke-width="1"/>')
-    parts.append(f'<text x="{lx + 16}" y="{leg_y + 9}" font-size="9.5" fill="#334155">Top linked conserved ORF (above=+, below=−)</text>')
-    lx += 265
+    gene_keys = ("complex_i", "complex_iii", "complex_iv", "complex_v", "rrna", "dloop")
+    gene_labels = [CANONICAL_COLORS[k][1].split(" (")[0] for k in gene_keys]
+    marker_labels = ["Top linked conserved ORF (above = + strand, below = - strand)",
+                     "Curated MDP match"]
+    spots, _rows = _legend_layout(gene_labels + marker_labels, 24.0, float(leg_y), W - 24.0)
+    for key, label, (lx, ly) in zip(gene_keys, gene_labels, spots):
+        col = CANONICAL_COLORS[key][0]
+        parts.append(f'<rect x="{lx:.1f}" y="{ly:.1f}" width="12" height="10" rx="2" fill="{col}" '
+                     f'fill-opacity="0.4" stroke="{col}"/>')
+        parts.append(f'<text x="{lx + 17:.1f}" y="{ly + 9:.1f}" font-size="9.5" fill="#334155">{_esc(label)}</text>')
+    lx, ly = spots[len(gene_keys)]
+    parts.append(f'<circle cx="{lx + 6:.1f}" cy="{ly + 5:.1f}" r="4.5" fill="#DB2777" stroke="#FFFFFF" stroke-width="1"/>')
+    parts.append(f'<text x="{lx + 16:.1f}" y="{ly + 9:.1f}" font-size="9.5" fill="#334155">'
+                 f'{_esc(marker_labels[0])}</text>')
+    lx, ly = spots[len(gene_keys) + 1]
     parts.append(
-        f'<polygon points="{lx + 5},{leg_y} {lx + 10},{leg_y + 5} {lx + 5},{leg_y + 10} {lx},{leg_y + 5}" '
-        f'fill="#F59E0B" stroke="#FFFFFF" stroke-width="1"/>'
+        f'<polygon points="{lx + 5:.1f},{ly:.1f} {lx + 10:.1f},{ly + 5:.1f} {lx + 5:.1f},{ly + 10:.1f} '
+        f'{lx:.1f},{ly + 5:.1f}" fill="#F59E0B" stroke="#FFFFFF" stroke-width="1"/>'
     )
-    parts.append(f'<text x="{lx + 16}" y="{leg_y + 9}" font-size="9.5" fill="#334155">Curated MDP match</text>')
+    parts.append(f'<text x="{lx + 16:.1f}" y="{ly + 9:.1f}" font-size="9.5" fill="#334155">'
+                 f'{_esc(marker_labels[1])}</text>')
 
-    # Second legend row: top linked cluster IDs
+    # Second legend row: top linked cluster IDs, each with the room its own name needs
     if linked:
-        lx2 = 24
-        ly2 = leg_y + 24
-        parts.append(f'<text x="{lx2}" y="{ly2 + 8}" font-size="9.2" font-weight="700" fill="#475569">Linked clusters:</text>')
-        lx2 += 94
-        for clust in linked[:8]:
+        ly2 = max(y for _x, y in spots) + 24.0
+        parts.append(f'<text x="24" y="{ly2 + 8:.1f}" font-size="9.2" font-weight="700" fill="#475569">'
+                     f'Linked clusters:</text>')
+        tags = [f"{c.cluster_id} ({c.canonical_host_gene}, {c.sample_count}/{c.total_samples})"
+                for c in linked]
+        spots2, _rows2 = _legend_layout(tags, 118.0, ly2, W - 24.0, char_w=4.9, swatch=12.0)
+        for clust, tag, (lx2, ly_t) in zip(linked, tags, spots2):
             col = cluster_color_map[clust.cluster_id]
-            tag = f"{clust.cluster_id} ({clust.canonical_host_gene}, {clust.sample_count}/{clust.total_samples})"
-            parts.append(f'<circle cx="{lx2 + 4}" cy="{ly2 + 5}" r="4" fill="{col}"/>')
-            parts.append(f'<text x="{lx2 + 12}" y="{ly2 + 8}" font-size="8.8" fill="#334155">{_esc(_trunc(tag, 22))}</text>')
-            lx2 += 140
-            if lx2 > W - 120:
-                break
+            parts.append(f'<circle cx="{lx2 + 4:.1f}" cy="{ly_t + 5:.1f}" r="4" fill="{col}"/>')
+            parts.append(f'<text x="{lx2 + 12:.1f}" y="{ly_t + 8:.1f}" font-size="8.8" fill="#334155">'
+                         f'{_esc(tag)}</text>')
 
     parts.append("</svg>")
     return "\n".join(parts)

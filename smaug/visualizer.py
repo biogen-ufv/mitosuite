@@ -1026,6 +1026,22 @@ def _linear_arrow_path(x0: float, x1: float, y: float, h: float, strand: int) ->
 _INTERGENIC_KEY: Tuple = ("Intergenic",)
 
 
+def _linear_segments(feat: GeneFeature, genome_len: int) -> List[Tuple[int, int]]:
+    """A feature's stretches on a line drawn from base 1 to the last base: one per exon, and two
+    for any stretch that crosses the origin, so nothing is cut off at the right-hand edge."""
+    raw = list(feat.segments) or [(feat.start, feat.end)]
+    out: List[Tuple[int, int]] = []
+    for s, e in raw:
+        s = ((s - 1) % genome_len) + 1
+        e = ((e - 1) % genome_len) + 1
+        if s <= e:
+            out.append((s, e))
+        else:
+            out.append((s, genome_len))
+            out.append((1, e))
+    return out
+
+
 def _host_key(orf: HiddenORF) -> Tuple:
     """The annotated gene that hosts the ORF, told apart from others with the same name."""
     if not orf.host_overlaps:
@@ -1167,17 +1183,22 @@ def render_host_genes_svg(
     for feat in genome.features:
         cls_key = classify_canonical_gene(feat)
         col = CANONICAL_COLORS[cls_key][0]
-        fx0 = margin_x + 12.0 + ((feat.start - 1) / g_len) * inner_w
-        flen = feat.length(g_len)
-        fw = max(2.0, min(inner_w - (fx0 - (margin_x + 12.0)), (flen / g_len) * inner_w))
         fy = ov_y + (8.0 if feat.strand == 1 else 25.0)
-        parts.append(
-            f'<rect x="{fx0:.1f}" y="{fy:.1f}" width="{fw:.1f}" height="12" rx="2" fill="{col}" fill-opacity="0.82">'
-            f'<title>{_esc(feat.name)} ({feat.start}..{feat.end})</title></rect>'
-        )
-        if fw >= 34 and cls_key != "trna":
+        # One box per exon, and a gene that crosses the origin continues at the left edge instead
+        # of being cut off at the right one, which is where it used to end.
+        widest = (0.0, 0.0)
+        for s_bp, e_bp in _linear_segments(feat, g_len):
+            fx0 = margin_x + 12.0 + ((s_bp - 1) / g_len) * inner_w
+            fw = max(2.0, ((e_bp - s_bp + 1) / g_len) * inner_w)
             parts.append(
-                f'<text x="{fx0 + fw / 2:.1f}" y="{fy + 9.2:.1f}" font-size="8.2" font-weight="600" '
+                f'<rect x="{fx0:.1f}" y="{fy:.1f}" width="{fw:.1f}" height="12" rx="2" fill="{col}" fill-opacity="0.82">'
+                f'<title>{_esc(feat.name)} ({feat.start}..{feat.end})</title></rect>'
+            )
+            if fw > widest[1]:
+                widest = (fx0, fw)
+        if widest[1] >= 34 and cls_key != "trna":
+            parts.append(
+                f'<text x="{widest[0] + widest[1] / 2:.1f}" y="{fy + 9.2:.1f}" font-size="8.2" font-weight="600" '
                 f'fill="#FFFFFF" text-anchor="middle">{_esc(feat.name[:10])}</text>'
             )
 

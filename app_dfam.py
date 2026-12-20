@@ -178,6 +178,85 @@ def hit_spans(row, length=0):
     return [tuple(sorted((lo, hi)))]
 
 
+def _models_follow_one_another(a_hmm, b_hmm, tolerance: int) -> bool:
+    """True when two hits match different, consecutive parts of the same model rather than the
+    same part twice over: the test that tells one broken element from two copies of it."""
+    overlap = min(a_hmm[1], b_hmm[1]) - max(a_hmm[0], b_hmm[0]) + 1
+    shorter = min(a_hmm[1] - a_hmm[0] + 1, b_hmm[1] - b_hmm[0] + 1)
+    return overlap <= max(tolerance, 0.25 * shorter)
+
+
+def merge_fragment_hits(df: pd.DataFrame, max_gap: int = 50, tolerance: int = 10) -> pd.DataFrame:
+    """Joins neighbouring hits that are pieces of one element.
+
+    nhmmer breaks a diverged element into several partial hits, and the non-redundant filter keeps
+    each piece that does not sit on top of another, so one element was listed as two or three short
+    repeats. Pieces of the same family and strand, within `max_gap` bases of one another and
+    matching consecutive parts of the model, become one hit covering the whole stretch."""
+    if df.empty or not {"Dfam_Family", "Strand", "Ali_From", "Ali_To"} <= set(df.columns):
+        return df
+
+    out = df.copy()
+    if "Wraps_Origin" not in out.columns:
+        out["Wraps_Origin"] = False
+    out["Merged_Fragments"] = 1
+
+    merged_any = True
+    while merged_any:
+        merged_any = False
+        for _key, g in out.groupby(["User_Sequence", "Dfam_Family", "Strand"], sort=False):
+            rows = [i for i in g.index if not out.at[i, "Wraps_Origin"]]
+            rows.sort(key=lambda i: min(out.at[i, "Ali_From"], out.at[i, "Ali_To"]))
+            for i, j in zip(rows, rows[1:]):
+                a0, a1 = sorted((int(out.at[i, "Ali_From"]), int(out.at[i, "Ali_To"])))
+                b0, b1 = sorted((int(out.at[j, "Ali_From"]), int(out.at[j, "Ali_To"])))
+                if b0 - a1 - 1 > max_gap:
+                    continue
+                a_hmm = (int(out.at[i, "HMM_From"]), int(out.at[i, "HMM_To"]))
+                b_hmm = (int(out.at[j, "HMM_From"]), int(out.at[j, "HMM_To"]))
+                if not _models_follow_one_another(a_hmm, b_hmm, tolerance):
+                    continue
+                reverse = int(out.at[i, "Ali_From"]) > int(out.at[i, "Ali_To"])
+                lo, hi = min(a0, b0), max(a1, b1)
+                out.at[i, "Ali_From"], out.at[i, "Ali_To"] = (hi, lo) if reverse else (lo, hi)
+                out.at[i, "HMM_From"] = min(a_hmm[0], b_hmm[0])
+                out.at[i, "HMM_To"] = max(a_hmm[1], b_hmm[1])
+                out.at[i, "Score"] = float(out.at[i, "Score"]) + float(out.at[j, "Score"])
+                out.at[i, "E_Value"] = min(float(out.at[i, "E_Value"]), float(out.at[j, "E_Value"]))
+                out.at[i, "Merged_Fragments"] = int(out.at[i, "Merged_Fragments"]) + \
+                    int(out.at[j, "Merged_Fragments"])
+                out.at[i, "Hit_ID"] = (
+                    f"{out.at[i, 'Dfam_Family']} ({out.at[i, 'Dfam_Accession']}) | "
+                    f"Pos: {int(out.at[i, 'Ali_From'])}-{int(out.at[i, 'Ali_To'])} "
+                    f"({int(out.at[i, 'Merged_Fragments'])} fragments) [{out.at[i, 'Strand']}]"
+                )
+                out = out.drop(index=j)
+                merged_any = True
+                break
+            if merged_any:
+                break
+    return out
+
+
+def extract_alignment_section(preview: str, family: str, accession: str = "") -> str:
+    """The part of nhmmer's own output that belongs to one family.
+
+    The viewer used to show the first 100 kB of the whole run whatever hit was selected, so the
+    alignment on screen was almost never the one asked for. Returns "" when the section is not in
+    the text (the preview is truncated), and the caller then says so."""
+    if not preview or not family:
+        return ""
+    lines = preview.splitlines()
+    starts = [i for i, ln in enumerate(lines) if ln.startswith(">> ")]
+    for n, i in enumerate(starts):
+        head = lines[i][3:].strip()
+        name = head.split()[0] if head.split() else ""
+        if name == str(family) or (accession and accession in head):
+            end = starts[n + 1] if n + 1 < len(starts) else len(lines)
+            return "\n".join(lines[i:end]).rstrip()
+    return ""
+
+
 def merge_origin_hits(df: pd.DataFrame, tolerance: int = 10) -> pd.DataFrame:
     """Joins the two halves of a repeat that crosses position 1 of a circular sequence.
 
@@ -210,9 +289,7 @@ def merge_origin_hits(df: pd.DataFrame, tolerance: int = 10) -> pd.DataFrame:
                     continue
                 hi_i, hi_j = (int(out.at[i, "HMM_From"]), int(out.at[i, "HMM_To"])), \
                              (int(out.at[j, "HMM_From"]), int(out.at[j, "HMM_To"]))
-                overlap = min(hi_i[1], hi_j[1]) - max(hi_i[0], hi_j[0]) + 1
-                shorter = min(hi_i[1] - hi_i[0] + 1, hi_j[1] - hi_j[0] + 1)
-                if overlap > max(tolerance, 0.25 * shorter):
+                if not _models_follow_one_another(hi_i, hi_j, tolerance):
                     continue        # the two match the same part of the model: a real duplicate
                 start = min(out.at[i, "Ali_From"], out.at[i, "Ali_To"])
                 end = max(out.at[j, "Ali_From"], out.at[j, "Ali_To"])
@@ -489,6 +566,12 @@ def generate_all_plots_zip(df_hits: pd.DataFrame) -> bytes:
     return zip_buffer.getvalue()
 
 
+@st.cache_data(show_spinner="Drawing the map of every sequence...")
+def _plots_zip_cached(df_hits: pd.DataFrame) -> bytes:
+    """generate_all_plots_zip, drawn once per set of hits instead of once per click."""
+    return generate_all_plots_zip(df_hits)
+
+
 def to_excel_bytes(df: pd.DataFrame) -> bytes:
     """Exports the DataFrame to an in-memory Excel file."""
     output = io.BytesIO()
@@ -676,6 +759,12 @@ def main():
                      "its own genes, not interspersed repeats."
             )
         with col_f3:
+            join_fragments = st.checkbox(
+                "Join fragments of one element", True, key="dfam_join",
+                help="nhmmer breaks a diverged element into several partial hits. Neighbouring "
+                     "hits of the same family that match consecutive parts of the model are "
+                     "counted as the single element they came from."
+            )
             non_redundant = st.checkbox(
                 "Non-redundant hits (best score per region, as dfamscan)", True, key="dfam_nr",
                 help="Overlapping hits of related families to the same stretch are reduced to the "
@@ -690,6 +779,15 @@ def main():
                     f"🔄 **{n_wrapped}** element(s) cross position 1 of the sequence and were joined "
                     "from the two partial hits nhmmer reported. They are written start > end "
                     "(`Wraps_Origin`)."
+                )
+
+        if join_fragments and not df_hits.empty:
+            before = len(df_hits)
+            df_hits = merge_fragment_hits(df_hits)
+            if len(df_hits) < before:
+                st.info(
+                    f"🧩 **{before - len(df_hits)}** partial hit(s) were joined to the element they "
+                    "came from (`Merged_Fragments` says how many pieces each row holds)."
                 )
 
         # Non-redundancy first, RNA families after: the stretch keeps whichever family explains it
@@ -757,13 +855,18 @@ def main():
         with c_plot2:
             st.write("")
             st.write("")
-            zip_bytes = generate_all_plots_zip(df_hits)
-            st.download_button(
-                label="📦 Download All Plots (ZIP)",
-                data=zip_bytes,
-                file_name="dfam_plots.zip",
-                mime="application/zip", on_click="ignore"
-            )
+            # Drawing every sequence took as long as the search on a large run and used to happen
+            # again on every click, even on one that does not change the hits.
+            if st.button("📦 Prepare all plots (ZIP)", use_container_width=True, key="dfam_zip_btn"):
+                st.session_state["dfam_zip"] = _plots_zip_cached(df_hits)
+            if st.session_state.get("dfam_zip"):
+                st.download_button(
+                    label="📥 Download All Plots (ZIP)",
+                    data=st.session_state["dfam_zip"],
+                    file_name="dfam_plots.zip",
+                    mime="application/zip", on_click="ignore",
+                    use_container_width=True,
+                )
 
         if selected_seq_map:
             df_seq_hits = df_hits[df_hits["User_Sequence"] == selected_seq_map]
@@ -884,14 +987,20 @@ def main():
             )
 
             with st.expander(
-                "📄 View Raw Alignment Preview", expanded=False
+                f"📄 Raw alignment of {dfam_family}", expanded=False
             ):
-                st.text_area(
-                    "Alignment",
-                    value=st.session_state.get("align_preview", ""),
-                    height=250,
-                    disabled=True,
-                )
+                preview = st.session_state.get("align_preview", "")
+                section = extract_alignment_section(preview, dfam_family, dfam_acc)
+                if section:
+                    st.caption(f"The part of nhmmer's output for **{dfam_family}** ({dfam_acc}).")
+                    st.text_area("Alignment", value=section, height=250, disabled=True)
+                else:
+                    st.caption(
+                        f"nhmmer's output holds no section for **{dfam_family}**: the saved preview "
+                        "is cut at 100 kB, or the hit came from a run whose output is no longer "
+                        "here. The whole preview is shown below."
+                    )
+                    st.text_area("Alignment", value=preview, height=250, disabled=True)
 
     elif "df_hits" in st.session_state and st.session_state["df_hits"].empty:
         st.warning(

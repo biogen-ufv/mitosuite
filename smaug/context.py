@@ -59,16 +59,19 @@ def _find_nearest_neighbors(
     best_dn_name: Optional[str] = None
     best_dn_dist: Optional[int] = None
 
+    # The gap is the number of bases lying between the two, so a feature ending at 100 and an ORF
+    # starting at 101 are 0 bp apart, not 1: the distance counted from one coordinate to the next
+    # includes the first base of the ORF itself.
     for feat in features:
-        # Distance from feat.end clockwise to orf.start => feat is upstream of ORF
-        up_d = _circular_forward_dist(feat.end, orf.start, genome_len)
-        if up_d > 0 and (best_up_dist is None or up_d < best_up_dist):
+        # Bases between the end of feat and the start of the ORF => feat is upstream of ORF
+        up_d = _circular_forward_dist(feat.end, orf.start, genome_len) - 1
+        if up_d >= 0 and (best_up_dist is None or up_d < best_up_dist):
             best_up_dist = up_d
             best_up_name = feat.name
 
-        # Distance from orf.end clockwise to feat.start => feat is downstream of ORF
-        dn_d = _circular_forward_dist(orf.end, feat.start, genome_len)
-        if dn_d > 0 and (best_dn_dist is None or dn_d < best_dn_dist):
+        # Bases between the end of the ORF and the start of feat => feat is downstream of ORF
+        dn_d = _circular_forward_dist(orf.end, feat.start, genome_len) - 1
+        if dn_d >= 0 and (best_dn_dist is None or dn_d < best_dn_dist):
             best_dn_dist = dn_d
             best_dn_name = feat.name
 
