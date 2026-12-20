@@ -29,6 +29,7 @@ from .models import (
     ComparativeAnalysisResult,
     ComparativeClusterMember,
     ConservedORFCluster,
+    GeneFeature,
     GenomeRecord,
     HiddenORF,
     SampleComparativeMetrics,
@@ -177,12 +178,49 @@ def _relative_genome_pos_pct(orf: HiddenORF, genome_len: int) -> float:
     return round((mid / genome_len) * 100.0, 2)
 
 
+# The " [2]" a second copy of a gene name carries, for reading the base name back out of it
+_COPY_SUFFIX = re.compile(r"\s\[\d+\]$")
+
+
+def host_gene_copy_names(genome: GenomeRecord) -> Dict[Tuple[str, int, int], str]:
+    """A name per annotated feature, telling apart the copies that share one.
+
+    Birds carry two control regions and every vertebrate two trnL and two trnS, all of them
+    deposited under the same name. Counting them together put the ORFs of both into one column,
+    so a gene present twice looked twice as dense as it is. Copies are numbered in the order they
+    appear in the deposited genome, which is the same assumption the rest of the comparison makes
+    of gene names. The key is `(canonical name, start, end)`."""
+    by_name: Dict[str, List[GeneFeature]] = defaultdict(list)
+    for feat in genome.features:
+        by_name[canonical_host_gene_name(feat.name, feat.feature_type)].append(feat)
+    out: Dict[Tuple[str, int, int], str] = {}
+    for cname, feats in by_name.items():
+        feats = sorted(feats, key=lambda f: (f.start, f.end))
+        for i, feat in enumerate(feats, start=1):
+            # The first copy keeps the plain name, so a genome carrying the gene once still
+            # lines up with it; the further copies are numbered.
+            label = cname if i == 1 else f"{cname} [{i}]"
+            out[(cname, feat.start, feat.end)] = label
+    return out
+
+
+def host_gene_name_for_orf(orf: HiddenORF, copy_names: Dict[Tuple[str, int, int], str]) -> str:
+    """The host-gene name of an ORF, pointing at the copy it actually sits in."""
+    cname = canonical_host_gene_name(orf.primary_host_gene, orf.primary_host_type)
+    if orf.host_overlaps:
+        ov = orf.host_overlaps[0]
+        return copy_names.get((cname, ov.gene_start, ov.gene_end), cname)
+    return cname
+
+
 def _host_gene_lengths(genome: GenomeRecord) -> Dict[str, int]:
-    """Sum bp lengths of canonical features grouped by normalized host-gene name."""
+    """Length in bp of each annotated feature, by name, copies counted apart."""
+    copy_names = host_gene_copy_names(genome)
     lengths: Dict[str, int] = defaultdict(int)
     for feat in genome.features:
         cname = canonical_host_gene_name(feat.name, feat.feature_type)
-        lengths[cname] += feat.length(genome.length)
+        label = copy_names.get((cname, feat.start, feat.end), cname)
+        lengths[label] += feat.length(genome.length)
     return dict(lengths)
 
 
@@ -209,8 +247,11 @@ def cluster_conserved_orfs(
     buckets: Dict[Tuple[str, str], Dict[str, List[Tuple[str, HiddenORF]]]] = defaultdict(lambda: defaultdict(list))
     for sid in sample_order:
         res = results_by_sample[sid]
+        copy_names = host_gene_copy_names(res.genome)
         for orf in res.orfs:
-            chost = canonical_host_gene_name(orf.primary_host_gene, orf.primary_host_type)
+            # The copy of the gene the ORF sits in, not merely its name: ORFs inside the first
+            # control region of a bird are not the same locus as those inside the second.
+            chost = host_gene_name_for_orf(orf, copy_names)
             srel = orf.primary_host_strand_relation or ("intergenic" if chost == "Intergenic" else "sense")
             buckets[(chost, srel)][orf.aa_sequence.upper()].append((sid, orf))
 
@@ -437,13 +478,15 @@ def _order_host_genes(all_genes: Set[str], total_counts: Dict[str, int]) -> List
     canon_rank = {g: i for i, g in enumerate(CANONICAL_HOST_ORDER)}
 
     def sort_key(gene: str) -> Tuple[int, int, str]:
-        if gene in canon_rank:
-            return (0, canon_rank[gene], gene)
-        if gene.startswith("D-loop"):  # a second control region sits next to the first
+        # Copies of one gene are named "NAME [i/n]" and belong beside the gene they copy
+        base = _COPY_SUFFIX.sub("", gene)
+        if base in canon_rank:
+            return (0, canon_rank[base], gene)
+        if base.startswith("D-loop"):  # a second control region sits next to the first
             return (0, canon_rank["D-loop"], gene)
         if gene == "Intergenic":
             return (3, 0, gene)
-        if gene.lower().startswith("trn"):
+        if base.lower().startswith("trn"):
             return (1, -total_counts.get(gene, 0), gene)
         return (2, -total_counts.get(gene, 0), gene)
 
@@ -607,8 +650,9 @@ def run_comparative_analysis(
         start_counts = Counter(o.start_codon for o in orfs)
         h_counts: Counter = Counter()
         h_top_score: Dict[str, float] = {}
+        copy_names = host_gene_copy_names(genome)
         for o in orfs:
-            ch = canonical_host_gene_name(o.primary_host_gene, o.primary_host_type)
+            ch = host_gene_name_for_orf(o, copy_names)
             h_counts[ch] += 1
             total_host_counts[ch] += 1
             all_host_genes.add(ch)

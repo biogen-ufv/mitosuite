@@ -104,6 +104,12 @@ def _params_form(key: str) -> Params | None:
                                            "built with build-db); tRNAscan-SE is optional (~5 s, no gain)")
         p.min_trna_votes = b2.number_input("Minimum votes per tRNA", 1, 3, 2, key=f"rm_{key}mv")
         p.control_min = b3.number_input("Minimum control region size (bp)", 50, 5000, 300, key=f"rm_{key}cr")
+        c1, _c2, _c3 = st.columns(3)
+        p.spacer_min = c1.number_input(
+            "Minimum intergenic spacer annotated (bp)", 1, 5000, 50, key=f"rm_{key}sp",
+            help="Non-coding stretches at least this long are annotated as a non-coding region. "
+                 "This used to be the control region size above, so raising that size also hid "
+                 "every short spacer, the ~70 bp ones between mitochondrial genes included.")
     return p
 
 

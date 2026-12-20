@@ -61,6 +61,15 @@ def main():
              "complement is reverse-complemented in the output.",
     )
 
+    circular_ref = st.checkbox(
+        "Reference is a circular genome (compare across its origin)", value=True,
+        help="A mitogenome is circular, and two assemblies of the same genome rarely begin at the same base. "
+             "A single local alignment then matches only the longer of the two blocks the shifted origin "
+             "creates, scoring a complete, correct genome as little as 50%. With this on the reference is "
+             "compared end to end with itself joined, so a sequence is scored whole whatever base it starts "
+             "at. It doubles the time of each alignment and is used only for references of 1 kb or more.",
+    )
+
     # Space validation
     has_space_header = " " in header_name
     has_space_file = " " in file_name_input
@@ -115,6 +124,11 @@ def main():
                 aligner.open_gap_score = -2
                 aligner.extend_gap_score = -0.5
 
+                # Joining the reference to itself makes any rotation of a circular genome one
+                # contiguous local alignment; short references (single genes) do not need it.
+                wrapped = circular_ref and len(ref_seq) >= 1000
+                ref_for_align = (ref_seq + ref_seq) if wrapped else ref_seq
+
                 query_string = io.StringIO(query_file.getvalue().decode("utf-8"))
                 records = list(SeqIO.parse(query_string, "fasta"))
 
@@ -125,12 +139,13 @@ def main():
                     seq_str = str(record.seq).upper().replace("-", "").replace("U", "T")
                     if not seq_str:
                         continue
-                    forward = aligner.score(ref_seq, seq_str)
-                    reverse = aligner.score(ref_seq, str(Seq(seq_str).reverse_complement()))
+                    forward = aligner.score(ref_for_align, seq_str)
+                    reverse = aligner.score(ref_for_align, str(Seq(seq_str).reverse_complement()))
                     score = max(forward, reverse)
                     min_len = min(len(seq_str), len(ref_seq))
+                    # a tandem repeat can align twice over the joined reference: 100% is the ceiling
                     identity_approx = (
-                        (score / min_len) * 100 if min_len > 0 else 0
+                        min(100.0, (score / min_len) * 100) if min_len > 0 else 0
                     )
 
                     if identity_approx >= min_identity:

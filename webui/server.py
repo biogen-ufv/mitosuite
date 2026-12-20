@@ -37,6 +37,9 @@ MAX_UPLOAD = int(float(os.environ.get("WEBUI_MAX_UPLOAD_MB", 200)) * 1024 * 1024
 MAX_SESSION_UPLOAD = int(float(os.environ.get("WEBUI_MAX_SESSION_UPLOAD_MB", 4096)) * 1024 * 1024)
 MAX_EVENT = 16 * 1024 * 1024
 MAX_SESSIONS = int(os.environ.get("WEBUI_MAX_SESSIONS", 500))
+# Uploads are held in memory, so without this a few hundred sessions of large files could ask
+# for more than the machine has: every session was capped, their sum was not.
+MAX_TOTAL_UPLOAD = int(float(os.environ.get("WEBUI_MAX_TOTAL_UPLOAD_MB", 32768)) * 1024 * 1024)
 IDLE = float(os.environ.get("WEBUI_SESSION_IDLE_MIN", 60)) * 60    # without a ping (an open page pings)
 
 SESSIONS: dict[str, runtime.Session] = {}
@@ -51,13 +54,24 @@ def _close(s: runtime.Session) -> None:
         s.run.cancelled = True
 
 
+def _total_upload_bytes() -> int:
+    return sum(x.upload_bytes() for x in SESSIONS.values())
+
+
+def _reap_idle() -> None:
+    """Close the sessions nobody has pinged for IDLE. The reaper does this once a minute; an
+    upload that would not fit calls it first, so the memory of pages long gone is not what
+    turns it away."""
+    now = time.time()
+    for s in list(SESSIONS.values()):
+        if now - s.seen > IDLE and not s.lock.locked():
+            _close(s)
+
+
 async def _reaper():
     while True:
         await asyncio.sleep(60)
-        now = time.time()
-        for s in list(SESSIONS.values()):
-            if now - s.seen > IDLE and not s.lock.locked():
-                _close(s)
+        _reap_idle()
 
 
 @asynccontextmanager
@@ -240,6 +254,12 @@ async def upload(request: Request, name: str = "file"):
             raise too_big
     if s.upload_bytes() + len(data) > MAX_SESSION_UPLOAD:
         raise HTTPException(413, "This session holds too many files. Remove some and try again.")
+    if _total_upload_bytes() + len(data) > MAX_TOTAL_UPLOAD:
+        _reap_idle()                                  # the pages already gone free their files first
+        if _total_upload_bytes() + len(data) > MAX_TOTAL_UPLOAD:
+            raise HTTPException(
+                503, "The server is holding as many uploaded files as it can right now. "
+                     "Please try again in a few minutes.")
     fid = secrets.token_hex(12)
     s.uploads[fid] = Upload(fid, name[:255], request.headers.get("content-type") or "application/octet-stream",
                             bytes(data))

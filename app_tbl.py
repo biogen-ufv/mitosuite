@@ -74,6 +74,25 @@ def tbl_intervals(loc) -> List[str]:
     return out
 
 
+def feature_span(feat, genome_len: int):
+    """`(start, end, wraps_origin)`, 1-based inclusive, in the coordinates of the deposited genome.
+
+    A feature written across the origin is a join of two pieces, one ending at the last base and
+    one starting at the first. Biopython's `location.start` and `location.end` then give the outer
+    bounds of that join, 1 and the genome length, so such a gene was exported as covering the whole
+    genome. It is written here as start > end, the convention used elsewhere in MitoSuite."""
+    parts = list(feat.location.parts)
+    starts = [int(p.start) + 1 for p in parts]
+    ends = [int(p.end) for p in parts]
+    wraps = len(parts) > 1 and min(starts) == 1 and max(ends) == genome_len and genome_len > 0
+    if not wraps:
+        return min(starts), max(ends), False
+    # the piece reaching the end of the genome runs into the piece starting at base 1
+    tail_start = min(s for s, e in zip(starts, ends) if e == genome_len)
+    head_end = max(e for s, e in zip(starts, ends) if s == 1)
+    return tail_start, head_end, True
+
+
 def format_trna_product(qualifiers: dict) -> str:
     """Extracts and formats tRNA amino acid into the standard tRNA-Xaa format."""
     candidates: List[str] = []
@@ -261,8 +280,7 @@ def generate_wp_csv(gbk_str: str) -> str:
             if feat.type.lower() in ["source"]:
                 continue
 
-            f_start = int(feat.location.start) + 1
-            f_end = int(feat.location.end)
+            f_start, f_end, f_wraps = feature_span(feat, len(record.seq))
             f_size = len(feat.location)
             strand_str = "+" if feat.location.strand == 1 else ("-" if feat.location.strand == -1 else "+")
 
@@ -298,6 +316,7 @@ def generate_wp_csv(gbk_str: str) -> str:
                 "name": f_name,
                 "start": f_start,
                 "end": f_end,
+                "wraps_origin": f_wraps,
                 "strand": strand_str,
                 "size": f_size,
                 "gc": f_gc,

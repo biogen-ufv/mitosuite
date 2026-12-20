@@ -35,6 +35,7 @@ class Params:
     trna_tools: list = field(default_factory=lambda: ["cmsearch", "arwen", "homolog"])
     min_trna_votes: int = 2
     control_min: int = 300
+    spacer_min: int = 50      # shortest intergenic spacer annotated as a non-coding region
     splice: bool = False            # True for fungi/plants (introns)
     exclude_accs: list = field(default_factory=list)   # leave-one-out (benchmark)
 
@@ -166,19 +167,26 @@ def duplicated_cr_slots(gaps: list[tuple[int, int]], feats: list[Feature], L: in
 
 def control_region(seq: str, feats: list[Feature], circular: bool, min_len: int, gcode: int,
                    wd: Path | None = None, secondary: bool = True,
-                   orders: list[list[str]] | None = None) -> list[Feature]:
+                   orders: list[list[str]] | None = None, spacer_min: int | None = None) -> list[Feature]:
     """Non-coding regions. The control region is the non-coding stretch in the slot where the
     closest references have their CR (orders: their gene orders with "CR"), else the longest one
     >= min_len. Each other stretch is a control region ("control region 2", e.g. CR2 of birds) when
     >= 30% of it aligns to the first or the references have a CR in that slot (then >= 100 bp is
-    enough), otherwise a "non-coding region" (intergenic spacer >= min_len), as misc_feature.
+    enough), otherwise a "non-coding region" (intergenic spacer >= spacer_min), as misc_feature.
     Vertebrate genomes with the duplicated-CR order of birds (duplicated_cr_slots) get both regions
-    whatever the references say; a second one that no longer resembles the first is the remnant, rCR2."""
+    whatever the references say; a second one that no longer resembles the first is the remnant, rCR2.
+
+    `spacer_min` is how short an intergenic spacer may be and still be annotated; it defaults to
+    `min_len`, which is the size asked of a control region. The two used to be the same number, so
+    raising the control-region size to a sensible 300 bp also threw away every spacer below it,
+    including the ~70 bp ones that matter between the genes of a mitogenome."""
     L = len(seq)
-    allg = [g for g in _gaps(feats, L, circular) if g[1] >= min(min_len, CR_SLOT_MIN)]
+    spacer_min = min_len if spacer_min is None else max(1, spacer_min)
+    allg = [g for g in _gaps(feats, L, circular) if g[1] >= min(min_len, CR_SLOT_MIN, spacer_min)]
     sup = {g: (synteny.cr_support(*_flanks(g[0], g[1], feats, L), orders) if orders else 0.0) for g in allg}
     dup = duplicated_cr_slots(allg, feats, L, min_len) if gcode == 2 else None
-    gaps = [g for g in allg if g[1] >= min_len or sup[g] >= CR_SLOT_SUPPORT or (dup and g in dup)]
+    gaps = [g for g in allg if g[1] >= min(min_len, spacer_min) or sup[g] >= CR_SLOT_SUPPORT
+            or (dup and g in dup)]
     if not gaps:
         return []
     slotted = [g for g in gaps if sup[g] >= CR_SLOT_SUPPORT]
@@ -207,12 +215,17 @@ def control_region(seq: str, feats: list[Feature], circular: bool, min_len: int,
         at = sum(c in "AT" for c in s_) / max(1, n)
         frac, ident = _similar_fraction(main_seq, s_, wd)
         is_dup = bool(dup) and (st, n) == dup[1]
+        # The references' votes can promote one further stretch, the one in their CR slot. A third
+        # region that resembles nothing of the first is a non-coding region: "control region 3"
+        # used to be handed out on slot support alone, to stretches with 0% alignment to CR1.
+        by_slot = (k == 2 and sup.get((st, n), 0) >= CR_SLOT_SUPPORT
+                   and (not dup or (st, n) == dup[1]))
         if is_dup and frac < CR_SIMILAR_COV:
             f.name, f.source = f"control region {k} (rCR2)", "gene order (trnE-rCR2-trnF)"
             f.notes.append(f"remnant of the duplicated control region (rCR2), between trnE and trnF; "
                            f"{frac:.0%} of it aligns to the control region; A+T = {at:.1%}")
             k += 1
-        elif frac >= CR_SIMILAR_COV or sup.get((st, n), 0) >= CR_SLOT_SUPPORT:
+        elif frac >= CR_SIMILAR_COV or by_slot:
             f.name = f"control region {k}"
             if frac >= CR_SIMILAR_COV:
                 f.source = "similarity to the control region"
@@ -223,7 +236,7 @@ def control_region(seq: str, feats: list[Feature], circular: bool, min_len: int,
                 f.notes.append(f"second control region: the closest references have one in this position "
                                f"({sup[(st, n)]:.0%} of them); {frac:.0%} aligns to the first; A+T = {at:.1%}")
             k += 1
-        elif n < min_len:
+        elif n < spacer_min:
             continue
         else:
             f.kind, f.name, f.source = "misc_feature", "non-coding region", "non-coding region"
@@ -365,7 +378,7 @@ def annotate(seq_id: str, seq: str, params: Params, workdir: Path | None = None)
         feats = pcgs + rrnas + trnas
         orders = synteny._orders(db, refs_ready.result(), keep_cr=True) if db.gene_order else None
         feats += control_region(seq, feats, params.circular, params.control_min, params.gcode, wd,
-                                orders=orders)
+                                orders=orders, spacer_min=params.spacer_min)
 
         if not params.circular:
             for f in feats:
