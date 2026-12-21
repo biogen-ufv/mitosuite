@@ -10,7 +10,9 @@
   nt), one per outer boundary.
 - dispersed_repeats(): REPuter-like maximal exact repeats >= min_len between two places of the
   sequence, forward (direct, F) and reverse-complement (inverted, P), with their distance.
-All coordinates are 1-based and inclusive on the sequence given.
+All coordinates are 1-based and inclusive on the sequence given. With circular=True (whole
+mitogenomes) a repeat may cross the origin: it is then reported once, from its start near the end
+of the sequence, with End < Start and "Wraps origin" = True.
 """
 from __future__ import annotations
 
@@ -38,7 +40,7 @@ def motif_class(unit: str) -> str:
     return f"{min(a, b)}/{max(a, b)}" if a != b else a
 
 
-def ssrs(seq: str, min_copies: dict | None = None) -> list[dict]:
+def _ssrs_linear(seq: str, min_copies: dict | None = None) -> list[dict]:
     mc = {**MISA_DEFAULT, **(min_copies or {})}
     s, L, out, i = seq.upper(), len(seq), [], 0
     while i < L:
@@ -64,7 +66,7 @@ def ssrs(seq: str, min_copies: dict | None = None) -> list[dict]:
     return out
 
 
-def palindromes(seq: str, min_len: int = 10) -> list[dict]:
+def _palindromes_linear(seq: str, min_len: int = 10) -> list[dict]:
     s, L, out = seq.upper(), len(seq), []
     comp = {"A": "T", "T": "A", "C": "G", "G": "C"}
     for c in range(1, L):                       # centre between c-1 and c
@@ -77,7 +79,7 @@ def palindromes(seq: str, min_len: int = 10) -> list[dict]:
     return out
 
 
-def hairpins(seq: str, min_stem: int = 8, max_loop: int = 20, min_loop: int = 3) -> list[dict]:
+def _hairpins_linear(seq: str, min_stem: int = 8, max_loop: int = 20, min_loop: int = 3) -> list[dict]:
     s, L = seq.upper(), len(seq)
     comp = {"A": "T", "T": "A", "C": "G", "G": "C"}
     best = {}
@@ -100,7 +102,7 @@ def hairpins(seq: str, min_stem: int = 8, max_loop: int = 20, min_loop: int = 3)
     return out
 
 
-def dispersed_repeats(seq: str, min_len: int = 20, kinds=("F", "P"), max_hits: int = 5000) -> list[dict]:
+def _dispersed_repeats_linear(seq: str, min_len: int = 20, kinds=("F", "P"), max_hits: int = 5000) -> list[dict]:
     """Maximal exact repeats of >= min_len bp: F = direct copy, P = inverted (reverse-complement)
     copy. Tandem copies (overlapping or adjacent F) are left to TRF/SSR."""
     s, L = seq.upper(), len(seq)
@@ -159,4 +161,93 @@ def dispersed_repeats(seq: str, min_len: int = 20, kinds=("F", "P"), max_hits: i
                     return out
     for r in out:
         r.pop("_a", None)
+    return sorted(out, key=lambda r: -r["Length (bp)"])
+
+
+# ------------------------------------------------------------------ circular genomes
+CIRCULAR_OVERLAP = 2000          # bases of the start appended to the end to see across the origin
+
+
+def _wrap_single(hits: list[dict], L: int) -> list[dict]:
+    """Hits of a one-locus finder run on seq + seq[:overlap] -> circular hits on seq."""
+    kept = [h for h in hits if h["Start"] <= L]
+    wrapped = [h for h in kept if h["End"] > L]
+    out = []
+    for h in kept:
+        if h["End"] <= L and any(h["Start"] + L >= w["Start"] and h["End"] + L <= w["End"] for w in wrapped):
+            continue                     # the part after the origin of a repeat that crosses it
+        h = dict(h)
+        h["Wraps origin"] = h["End"] > L
+        if h["End"] > L:
+            h["End"] -= L
+        out.append(h)
+    return out
+
+
+def _circular(seq: str, circular: bool):
+    s = seq.upper()
+    if not circular or len(s) < 2:
+        return s, len(s), False
+    return s + s[:min(len(s), CIRCULAR_OVERLAP)], len(s), True
+
+
+def ssrs(seq: str, min_copies: dict | None = None, circular: bool = False) -> list[dict]:
+    t, L, circ = _circular(seq, circular)
+    hits = _ssrs_linear(t, min_copies)
+    return _wrap_single(hits, L) if circ else hits
+
+
+def palindromes(seq: str, min_len: int = 10, circular: bool = False) -> list[dict]:
+    t, L, circ = _circular(seq, circular)
+    hits = _palindromes_linear(t, min_len)
+    return _wrap_single(hits, L) if circ else hits
+
+
+def hairpins(seq: str, min_stem: int = 8, max_loop: int = 20, min_loop: int = 3, circular: bool = False) -> list[dict]:
+    t, L, circ = _circular(seq, circular)
+    hits = _hairpins_linear(t, min_stem, max_loop, min_loop)
+    return _wrap_single(hits, L) if circ else hits
+
+
+def _span(text: str) -> tuple[int, int]:
+    a, b = text.split("-")
+    return int(a), int(b)
+
+
+def dispersed_repeats(seq: str, min_len: int = 20, kinds=("F", "P"), max_hits: int = 5000,
+                      circular: bool = False) -> list[dict]:
+    t, L, circ = _circular(seq, circular)
+    hits = _dispersed_repeats_linear(t, min_len, kinds, max_hits)
+    if not circ:
+        return hits
+    out, seen = [], set()
+    for h in hits:
+        (a1, b1), (a2, b2) = _span(h["Copy 1"]), _span(h["Copy 2"])
+        if a1 > L or a2 > L:
+            continue                     # a copy that starts in the appended part: seen from the start
+        if (a2 - a1) % L == 0:
+            continue                     # the sequence matched with its own appended start
+        h = dict(h)
+        wraps = b1 > L or b2 > L
+        h["Wraps origin"] = wraps
+        if wraps:
+            h["Copy 1"] = f"{a1}-{b1 - L if b1 > L else b1}"
+            h["Copy 2"] = f"{a2}-{b2 - L if b2 > L else b2}"
+        key = (h["Type"], h["Copy 1"], h["Copy 2"])
+        if key not in seen:
+            seen.add(key)
+            out.append(h)
+    # drop the pieces of an origin-crossing repeat that the linear scan also reported
+    wrapped = [h for h in out if h["Wraps origin"]]
+
+    def inside(h, w):
+        (a1, b1), (a2, b2) = _span(h["Copy 1"]), _span(h["Copy 2"])
+        (c1, d1), (c2, d2) = _span(w["Copy 1"]), _span(w["Copy 2"])
+        d1, d2 = (d1 + L if d1 < c1 else d1), (d2 + L if d2 < c2 else d2)
+
+        def within(a, b, c, d):
+            return (c <= a and b <= d) or (c <= a + L and b + L <= d)
+        return h["Type"] == w["Type"] and h["Length (bp)"] < w["Length (bp)"] and (
+            (within(a1, b1, c1, d1) and within(a2, b2, c2, d2)) or (within(a1, b1, c2, d2) and within(a2, b2, c1, d1)))
+    out = [h for h in out if h["Wraps origin"] or not any(inside(h, w) for w in wrapped)]
     return sorted(out, key=lambda r: -r["Length (bp)"])

@@ -103,6 +103,8 @@ class AnalysisResult:
     mismatch_counts: Counter
     alignment_method_used: str
     warnings: List[str] = field(default_factory=list)
+    # permutation p-values of the pairwise Fst (individuals permuted between the two populations)
+    pairwise_fst_pvalues: pd.DataFrame = field(default_factory=pd.DataFrame)
 
 
 def detect_mafft() -> Optional[str]:
@@ -1122,6 +1124,45 @@ def _compute_pairwise_fst(
     return mat
 
 
+FST_PERMUTATIONS = 999
+
+
+def _hudson_fst_raw(D: np.ndarray, in_a: np.ndarray) -> float:
+    """Untruncated Hudson Fst of a two-population distance matrix; in_a marks population A."""
+    a, b = np.where(in_a)[0], np.where(~in_a)[0]
+    if len(a) < 2 or len(b) < 2:
+        return float("nan")
+    wa = D[np.ix_(a, a)][np.triu_indices(len(a), 1)].mean()
+    wb = D[np.ix_(b, b)][np.triu_indices(len(b), 1)].mean()
+    dxy = D[np.ix_(a, b)].mean()
+    return 1.0 - 0.5 * (wa + wb) / dxy if dxy > 0 else float("nan")
+
+
+def _pairwise_fst_pvalues(sample_ids: List[str], sample_to_pop: Dict[str, str], dist_mat: np.ndarray,
+                          permutations: int = FST_PERMUTATIONS, seed: int = 12345) -> pd.DataFrame:
+    """P(Fst >= observed) when the individuals of the two populations are permuted (Hudson, Boos &
+    Kaplan 1992): (count + 1) / (permutations + 1). NaN when a population has fewer than 2 sequences."""
+    pops = sorted({sample_to_pop[sid] for sid in sample_ids})
+    idx = {p: [i for i, sid in enumerate(sample_ids) if sample_to_pop[sid] == p] for p in pops}
+    out = pd.DataFrame(np.nan, index=pops, columns=pops)
+    rng = np.random.default_rng(seed)
+    for i, p1 in enumerate(pops):
+        for p2 in pops[i + 1:]:
+            members = idx[p1] + idx[p2]
+            D = dist_mat[np.ix_(members, members)]
+            lab = np.array([True] * len(idx[p1]) + [False] * len(idx[p2]))
+            obs = _hudson_fst_raw(D, lab)
+            if math.isnan(obs):
+                continue
+            hits = 0
+            for _ in range(permutations):
+                perm = rng.permutation(lab)
+                v = _hudson_fst_raw(D, perm)
+                hits += (not math.isnan(v)) and v >= obs - 1e-12
+            out.loc[p1, p2] = out.loc[p2, p1] = (hits + 1) / (permutations + 1)
+    return out
+
+
 def analyze_mitochondrial_sequences(
     aligned_sequences: Dict[str, str],
     sample_to_population: Dict[str, str],
@@ -1314,6 +1355,9 @@ def analyze_mitochondrial_sequences(
         dist_per_site,
         len(kept_indices),
     )
+    fst_p = _pairwise_fst_pvalues(
+        sample_ids, {sid: sample_to_population.get(sid, "Pop1") for sid in sample_ids}, dist_per_site,
+    ) if len(set(sample_to_population.get(sid, "Pop1") for sid in sample_ids)) >= 2 else pd.DataFrame()
 
     return AnalysisResult(
         aligned_sequences={sid: windowed[sid] for sid in sample_ids},
@@ -1335,6 +1379,7 @@ def analyze_mitochondrial_sequences(
         mismatch_counts=mismatch_counts,
         alignment_method_used=alignment_method_used,
         warnings=warnings,
+        pairwise_fst_pvalues=fst_p,
     )
 
 

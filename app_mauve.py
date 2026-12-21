@@ -23,6 +23,9 @@ from common.files import reset_dir, session_dir, unique_safe_names
 from common import notify
 from common.queue import get_queue
 from common import jobs
+
+# progressiveMauve has no time limit of its own; the background job's limit is 12 h
+MAUVE_TIMEOUT = int(os.environ.get("MAUVE_TIMEOUT", 6 * 3600))
 from common.plots import PREVIEW_DPI, show_matplotlib, show_plotly
 
 # Global style for static Matplotlib plots
@@ -65,7 +68,7 @@ def run_mauve_job(
         output_xmfa = os.path.join(tmp_dir, "mauve_alignment.xmfa")
         cmd = [mauve_executable, "--output", output_xmfa] + genome_paths
 
-        subprocess.run(cmd, capture_output=True, text=True, check=True)
+        subprocess.run(cmd, capture_output=True, text=True, check=True, timeout=MAUVE_TIMEOUT)
 
         xmfa_bytes = b""
         backbone_bytes = b""
@@ -131,12 +134,14 @@ MIN_INVERSION_NOTE = (
 def run_progressive_mauve(output_file, input_files, mauve_executable):
     cmd = [mauve_executable, "--output", output_file] + input_files
     try:
-        subprocess.run(cmd, capture_output=True, text=True, check=True)
+        subprocess.run(cmd, capture_output=True, text=True, check=True, timeout=MAUVE_TIMEOUT)
         st.success("Progressive Mauve completed successfully!")
     except FileNotFoundError:
         st.error(f"Mauve executable not found at: `{mauve_executable}`.")
     except subprocess.CalledProcessError as e:
         st.error(f"Error running Mauve:\n{e.stderr}")
+    except subprocess.TimeoutExpired:
+        st.error(f"Mauve did not finish within {MAUVE_TIMEOUT // 3600} h.")
 
 
 def _clear_mauve_name_widgets():
@@ -168,7 +173,7 @@ def run_mauve_direct_for_files(files, genome_names=None, show_ui_messages=True):
     output_xmfa = os.path.join(app_tmp_dir, "mauve_alignment.xmfa")
     cmd = [mauve_exec, "--output", output_xmfa] + genome_paths
     try:
-        subprocess.run(cmd, capture_output=True, text=True, check=True)
+        subprocess.run(cmd, capture_output=True, text=True, check=True, timeout=MAUVE_TIMEOUT)
         _set_mauve_genome_names(genome_names or [os.path.splitext(u.name)[0] for u in files])
         if show_ui_messages:
             st.success("Progressive Mauve completed successfully!")
@@ -180,6 +185,11 @@ def run_mauve_direct_for_files(files, genome_names=None, show_ui_messages=True):
         return False, msg
     except subprocess.CalledProcessError as e:
         msg = f"Error running Mauve:\n{e.stderr}"
+        if show_ui_messages:
+            st.error(msg)
+        return False, msg
+    except subprocess.TimeoutExpired:
+        msg = f"Mauve did not finish within {MAUVE_TIMEOUT // 3600} h."
         if show_ui_messages:
             st.error(msg)
         return False, msg

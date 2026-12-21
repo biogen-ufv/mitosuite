@@ -118,6 +118,8 @@ def _results():
         show_plotly(_bars(tab, "pi", "Nucleotide diversity per gene"), "pi_per_gene", key="div_pi_fig")
     with b:
         if "mean dN/dS" in tab:
+            st.caption("Mean dN / mean dS over all pairs (Nei–Gojobori with Jukes–Cantor; pairs with saturated dS "
+                       "left out): a descriptive summary of constraint per gene, not a test of selection.")
             show_plotly(_bars(tab[tab.type == "PCG"], "mean dN/dS", "Mean dN / mean dS per PCG"), "dnds_per_gene",
                         key="div_dnds_fig")
         else:

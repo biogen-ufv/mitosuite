@@ -1735,6 +1735,7 @@ def _render_comparative_results() -> None:
                         "aa": o.aa_length,
                         "Start→Stop": f"{o.start_codon}→{o.stop_codon}",
                         "Score": o.mdp_score,
+                    "Chance E": o.chance_evalue,
                         "Curated MDP": o.known_mdp_match or "",
                         "Top BLAST Hit": _blast_cell(o),
                     }
@@ -1945,6 +1946,7 @@ def _render_results() -> None:
                     "aa": o.aa_length,
                     "Start→Stop": f"{o.start_codon}→{o.stop_codon}",
                     "Score": o.mdp_score,
+                    "Chance E": o.chance_evalue,
                     "Curated MDP": o.known_mdp_match or "",
                     "Top BLAST Hit": _blast_cell(o),
                 }

@@ -88,7 +88,7 @@ def run_cross_blast(
         "-out",
         db_prefix,
     ]
-    res_db = subprocess.run(make_db_cmd, capture_output=True, text=True)
+    res_db = subprocess.run(make_db_cmd, capture_output=True, text=True, timeout=600)
     if res_db.returncode != 0:
         raise RuntimeError(f"makeblastdb failed: {res_db.stderr}")
 
@@ -112,7 +112,7 @@ def run_cross_blast(
         "-out",
         out_file,
     ]
-    res_blast = subprocess.run(blast_cmd, capture_output=True, text=True)
+    res_blast = subprocess.run(blast_cmd, capture_output=True, text=True, timeout=3600)
     if res_blast.returncode != 0:
         raise RuntimeError(f"blastn failed: {res_blast.stderr}")
 

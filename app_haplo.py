@@ -407,11 +407,17 @@ def _render(analysis, network, loaded, layout, mut_style, palette, node_scale, s
         st.dataframe(analysis.population_stats, use_container_width=True, hide_index=True)
         if len(analysis.populations) >= 2:
             st.subheader("Pairwise Fst (Hudson, Slatkin & Maddison 1992)")
-            st.caption("Fst = 1 − Hw/Hb from mean pairwise differences; negative values shown as 0; empty when "
-                       "a population has a single sequence (no within-population diversity). Not tested for "
-                       "significance.")
+            st.caption("Fst = 1 − Hw/Hb from mean pairwise differences; negative values (less differentiation "
+                       "than within the populations) shown as 0; empty when a population has a single sequence "
+                       "(no within-population diversity).")
             st.dataframe(analysis.pairwise_fst.style.format("{:.4f}", na_rep="—")
                          .background_gradient(cmap="YlOrRd", vmin=0, vmax=1), use_container_width=True)
+            pv = getattr(analysis, "pairwise_fst_pvalues", None)
+            if pv is not None and not pv.empty:
+                st.markdown("**P-values** (999 permutations of the individuals between each pair of populations; "
+                            "P = probability of an Fst at least as large by chance; with many pairs, correct for "
+                            "multiple tests):")
+                st.dataframe(pv.style.format("{:.3f}", na_rep="—"), use_container_width=True)
         a, b = st.columns(2)
         with a:
             show_plotly(plot_mismatch_distribution(analysis), "mismatch_distribution", key=f"{K}mm")

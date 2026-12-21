@@ -22,6 +22,9 @@ from common.plots import PREVIEW_DPI, PUBLICATION_DPI, fig_to_bytes, show_matplo
 from common.queue import get_queue
 from common import jobs
 
+# nhmmscan/nhmmer have no time limit of their own; the background job's limit is 12 h
+DFAM_TIMEOUT = int(os.environ.get("DFAM_TIMEOUT", 6 * 3600))
+
 
 def run_dfam_job(
     fasta_bytes: bytes,
@@ -99,7 +102,7 @@ def run_nhmmer_dfam(
         cmd = [program, "--cpu", str(cpu_cores), "-E", str(e_value),
                "--tblout", tmp_tblout_path, "-o", tmp_align_path] + targets
 
-        proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=DFAM_TIMEOUT)
         if proc.returncode != 0:
             # What nhmmer itself says about the input ("Parse failed", a bad character, a sequence
             # of length 0) is the only useful part; reporting the exit status alone sent people

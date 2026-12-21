@@ -16,7 +16,19 @@ def compute_rscu(cds_df: pd.DataFrame, genetic_code_table: dict) -> pd.DataFrame
 
     data_records = []
 
+    try:
+        from genetic_codes import GENETIC_CODES
+    except ImportError:            # standalone use
+        GENETIC_CODES = {}
+    default_table = genetic_code_table
+
     for _, row in cds_df.iterrows():
+        # each CDS with its own genetic code (column "Code", from /transl_table), else the default
+        try:
+            genetic_code_table = GENETIC_CODES[int(row.get('Code'))]['table']
+        except (TypeError, ValueError, KeyError):
+            genetic_code_table = default_table
+        valid_codons = [c.upper() for c, aa in genetic_code_table.items() if aa != '*']
         seq = row['Sequence']
         codon_start = row.get('Codon_start', 1)
         codon_start = int(codon_start) if pd.notna(codon_start) else 1

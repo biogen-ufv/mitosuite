@@ -468,6 +468,7 @@ def run_muscle_alignment(fasta_bytes):
 # thresholds of the finders (set from the page before a run)
 SSR_MIN = {1: 10, 2: 5, 3: 4, 4: 3, 5: 3, 6: 3}       # organelle setting common in MISA studies
 PAL_MIN, STEM_MIN, LOOP_MAX = 10, 8, 20
+CIRCULAR = True          # whole mitogenomes: repeats may cross the origin
 
 
 def find_microsatellites(seq_str, seq_id):
@@ -475,7 +476,7 @@ def find_microsatellites(seq_str, seq_id):
     return [{"Species/Sequence": seq_id, "Element Type": f"Microsatellite (SSR, {h['SSR type']})",
              "Length (bp)": h["End"] - h["Start"] + 1, "Start": h["Start"], "End": h["End"],
              "Sequence": h["Sequence"], "Unit": h["Unit"], "Copies": h["Copies"], "Motif class": h["Motif class"]}
-            for h in rp.ssrs(seq_str, SSR_MIN)]
+            for h in rp.ssrs(seq_str, SSR_MIN, circular=CIRCULAR)]
 
 
 def find_sirs_and_palindromes(seq_str, seq_id):
@@ -483,11 +484,11 @@ def find_sirs_and_palindromes(seq_str, seq_id):
     each reported once (the old scan listed every nested sub-palindrome and took ~80 s per genome)."""
     out = [{"Species/Sequence": seq_id, "Element Type": "Palindrome", "Length (bp)": h["Length (bp)"],
             "Start": h["Start"], "End": h["End"], "Sequence": h["Sequence"]}
-           for h in rp.palindromes(seq_str, PAL_MIN)]
+           for h in rp.palindromes(seq_str, PAL_MIN, circular=CIRCULAR)]
     out += [{"Species/Sequence": seq_id, "Element Type": "SIR (Inverted Repeat)", "Length (bp)": h["Length (bp)"],
              "Start": h["Start"], "End": h["End"], "Sequence": h["Sequence"],
              "Stem (bp)": h["Stem (bp)"], "Loop (nt)": h["Loop (nt)"]}
-            for h in rp.hairpins(seq_str, STEM_MIN, LOOP_MAX)]
+            for h in rp.hairpins(seq_str, STEM_MIN, LOOP_MAX, circular=CIRCULAR)]
     return out
 
 
@@ -788,6 +789,10 @@ def main():
             else:
                 st.warning("⚠️ RNAplot executable not found in PATH.")
 
+    circ_in = st.checkbox(
+        "Circular genomes (repeats may cross the origin)", value=True, key="rep_circular",
+        help="Untick for partial or linear sequences (e.g. control-region fragments).")
+
     # --- EXECUTION BUTTON ---
     run_btn = st.button("🚀 Run Analysis", type="primary")
 
@@ -818,7 +823,9 @@ def main():
                     rec.id: str(rec.seq).upper().replace("-", "") for rec in records
                 }
 
-                global SSR_MIN, PAL_MIN, STEM_MIN, LOOP_MAX
+                global SSR_MIN, PAL_MIN, STEM_MIN, LOOP_MAX, CIRCULAR
+                # aligned input (gaps removed) and extracted regions are not whole circles
+                CIRCULAR = bool(circ_in)
                 try:
                     SSR_MIN = {k + 1: int(v) for k, v in enumerate(ss.replace(",", "/").split("/")[:6])}
                 except ValueError:
@@ -827,7 +834,7 @@ def main():
                 st.session_state["rep_dispersed"] = pd.DataFrame(
                     [{"Species/Sequence": rid, **h} for rid, sq in
                      {r.id: str(r.seq).upper().replace("-", "") for r in records}.items()
-                     for h in rp.dispersed_repeats(sq, int(disp_min))])
+                     for h in rp.dispersed_repeats(sq, int(disp_min), circular=CIRCULAR)])
                 cr_map = crmotifs.cr_ranges_from_gb(workspace.as_text([r.id for r in records]))
                 if gb_extra is not None:
                     cr_map.update(crmotifs.cr_ranges_from_gb(gb_extra.getvalue().decode("utf-8", "replace")))

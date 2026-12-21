@@ -523,7 +523,7 @@ def run_comparative_analysis(
             circular=(base_cfg.circular and genome.topology != "linear"),
             blast=per_blast_off,
         )
-        res = run_analysis(genome, per_cfg, on_blast_progress=None)
+        res = run_analysis(genome, per_cfg, on_blast_progress=None, baseline_replicates=1)
         results_by_sample[sid] = res
         if not genome.features:
             warnings.append(f"{sample_labels[sid]}: no canonical gene annotations; ORFs classified as Intergenic.")
@@ -531,6 +531,11 @@ def run_comparative_analysis(
             if "no canonical gene annotations" not in w:
                 warnings.append(f"{sample_labels[sid]}: {w}")
 
+    warnings.insert(0, (
+        "Conservation is not independent evidence for ORFs inside protein-coding or rRNA genes: an "
+        "alternative-frame or antisense ORF is kept across species largely because its host gene is "
+        "conserved. Core/Shared clusters inside genes need evidence of their own (translation, "
+        "selection on the peptide itself)."))
     if on_progress:
         on_progress(n_total, n_total + 1, "Clustering conserved ORFs & computing similarity matrices...")
 

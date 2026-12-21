@@ -339,6 +339,7 @@ def render_html_report(
               <th onclick="sortBy('primary_host_gene')">Host Gene</th>
               <th onclick="sortBy('genomic_context')">Localization</th>
               <th onclick="sortBy('mdp_score')">Score</th>
+              <th onclick="sortBy('chance_evalue')" title="ORFs at least this long expected by chance in a random genome of the same length and composition">Chance E</th>
               <th>MDP / BLAST Annotation</th>
             </tr>
           </thead>
@@ -445,6 +446,7 @@ function renderTable() {{
       <td><span class="badge badge-host">${{esc(h)}}</span></td>
       <td><span class="badge badge-ctx" style="background:${{ccol}}">${{esc(o.genomic_context.replaceAll('_',' '))}}</span></td>
       <td><strong>${{o.mdp_score}}</strong></td>
+      <td>${{o.chance_evalue == null ? '' : o.chance_evalue}}</td>
       <td>${{badges}}</td>
     </tr>`;
   }}).join('');

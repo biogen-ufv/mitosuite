@@ -57,14 +57,35 @@ def write_fasta(path, seqs: dict):
 
 
 # ------------------------------------------------------------- distances ---- #
-def k2p_matrix(aln: dict, model: str = "K2P") -> pd.DataFrame:
-    """Pairwise K2P (or p) distances with pairwise deletion of gaps/ambiguities."""
+def _tn93(P1: float, P2: float, Q: float, f: np.ndarray) -> float:
+    """Tamura & Nei (1993) distance; P1 = A<->G, P2 = C<->T transitions, Q = transversions, f = A, C, G, T
+    frequencies. NaN when a log argument is not positive (saturation)."""
+    gA, gC, gG, gT = f
+    gR, gY = gA + gG, gC + gT
+    if min(gA, gC, gG, gT) <= 0:
+        return np.nan
+    w1 = 1 - gR * P1 / (2 * gA * gG) - Q / (2 * gR)
+    w2 = 1 - gY * P2 / (2 * gC * gT) - Q / (2 * gY)
+    w3 = 1 - Q / (2 * gR * gY)
+    if min(w1, w2, w3) <= 0:
+        return np.nan
+    return float(-2 * gA * gG / gR * np.log(w1) - 2 * gC * gT / gY * np.log(w2)
+                 - 2 * (gR * gY - gA * gG * gY / gR - gC * gT * gR / gY) * np.log(w3))
+
+
+def distance_matrix(aln: dict, model: int | str = 0) -> pd.DataFrame:
+    """Pairwise distances with pairwise deletion of gaps/ambiguities, with the model also given to
+    ASAP/ABGD (DIST codes: 0 K2P, 1 Jukes-Cantor, 2 Tamura-Nei, 3 p-distance; "K2P"/"p" accepted).
+    Saturated pairs (log of a non-positive number) are NaN."""
     from common.diversity import k2p
+    model = {"K2P": 0, "p": 3, "JC": 1, "TN": 2}.get(model, model)
     names = list(aln)
     L = max(len(v) for v in aln.values())
     m = np.full((len(names), L), -1, dtype=np.int8)
     for i, n in enumerate(names):
         m[i, :len(aln[n])] = [CODE.get(c, -1) for c in aln[n].upper()]
+    freqs = np.array([(m == b).sum() for b in range(4)], dtype=float)
+    freqs = freqs / freqs.sum() if freqs.sum() else np.full(4, 0.25)
     d = np.zeros((len(names), len(names)))
     for i, j in combinations(range(len(names)), 2):
         a, b = m[i], m[j]
@@ -74,10 +95,25 @@ def k2p_matrix(aln: dict, model: str = "K2P") -> pd.DataFrame:
             d[i, j] = d[j, i] = np.nan
             continue
         diff = ok & (a != b)
-        P = (diff & ((a % 2) == (b % 2))).sum() / c
+        ts = diff & ((a % 2) == (b % 2))
+        P = ts.sum() / c
         p = diff.sum() / c
-        d[i, j] = d[j, i] = p if model == "p" else k2p(P, p - P)
+        if model == 3:
+            v = p
+        elif model == 1:
+            v = float(-0.75 * np.log(1 - 4 * p / 3)) if p < 0.75 else np.nan
+        elif model == 2:
+            P1 = (ts & ((a == 0) | (a == 2))).sum() / c          # A<->G
+            v = _tn93(P1, P - P1, p - P, freqs)
+        else:
+            v = k2p(P, p - P)
+        d[i, j] = d[j, i] = v
     return pd.DataFrame(d, index=names, columns=names)
+
+
+def k2p_matrix(aln: dict, model: str = "K2P") -> pd.DataFrame:
+    """Pairwise K2P (or p) distances with pairwise deletion of gaps/ambiguities."""
+    return distance_matrix(aln, model)
 
 
 # ---------------------------------------------------------------- SPART ---- #
@@ -442,7 +478,9 @@ def run_all(seqs: dict, methods=("ASAP", "ABGD", "mPTP"), dist_model: int = 0, a
     aln_path = os.path.join(work, "alignment.fasta")
     write_fasta(aln_path, {s: aln[n] for s, n in idmap.items()})
     res = {"alignment": aln, "parts": {}, "errors": {}, "work": work, "idmap": idmap}
-    res["dist"] = k2p_matrix(aln, "p" if dist_model == 3 else "K2P")
+    # the same distance as ASAP/ABGD, for the barcode gap and the threshold OTUs
+    res["dist"] = distance_matrix(aln, dist_model)
+    res["dist_model"] = next((k for k, v in DIST.items() if v == dist_model), "K2P (Kimura 2-parameter)")
     tree = None
     steps = list(methods)
     for i, m in enumerate(steps):

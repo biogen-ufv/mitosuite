@@ -32,7 +32,7 @@ MitoSuite brings mitochondrial genome workflows together into a single web appli
   - *Spacers and Overlaps*: intergenic spacer and gene-overlap profiling with cross-BLAST comparisons.
 - **Gene Order & Rearrangements**
   - *Gene Order Analysis*: comparative mitochondrial gene order visualization and rearrangement summaries.
-  - *CREx Analysis*: common-interval rearrangement inference (reversals, transpositions, inverse transpositions, TDRL).
+  - *CREx Analysis*: exact DCJ rearrangement distances and a CREx-inspired heuristic scenario per pair (inversions, transpositions, inverse transpositions; what no single event explains is reported as unresolved, not as a TDRL). Not the CREx common-interval algorithm.
   - *qGO Analysis*: quantitative gene order scoring and distance matrices.
   - *qMGR Analysis*: quantitative mitochondrial genome rearrangement modeling and breakpoint analysis.
   - *Mauve Alignment*: multiple genome alignment and locally collinear blocks (LCBs) via `progressiveMauve`.

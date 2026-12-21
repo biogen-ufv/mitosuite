@@ -1,7 +1,7 @@
 """Species delimitation: are these mitochondrial sequences the same species?
 
 ASAP, ABGD and mPTP (the authors' programs) on one alignment of a marker (COX1 by default), their
-partitions side by side, the agreement for any two sequences, K2P distances and the barcode gap.
+partitions side by side, the agreement for any two sequences, pairwise distances (the model given to ASAP/ABGD) and the barcode gap.
 """
 import html
 import io
@@ -42,6 +42,11 @@ ALL_METHODS = ["ASAP", "ABGD", "mPTP", "PTP", "Threshold"]
 _GENE_WORDS = re.compile(r"\s+(?:cytochrome|COI|COX1|CO1|CYTB|cytb|gene|partial|complete|mitochondri\w*|"
                          r"voucher\s*$)\b|\s*[;,]", re.I)
 
+
+
+def _dist_name(res) -> str:
+    """Short name of the distance used (the one given to ASAP/ABGD)."""
+    return str(res.get("dist_model", "K2P")).split(" (")[0]
 
 def _seq_name(rec) -> str:
     """The name of a FASTA sequence. An identifier first (accession, BOLD ID, Genus_species_1) is kept as it is;
@@ -163,11 +168,11 @@ def _pair_section(res, labels):
         st.warning("No method produced a partition.")
         return
     if all(votes):
-        st.success(f"**Same species** according to all {len(votes)} method(s). K2P distance: {d:.2%}.")
+        st.success(f"**Same species** according to all {len(votes)} method(s). {_dist_name(res)} distance: {d:.2%}.")
     elif not any(votes):
-        st.error(f"**Different species** according to all {len(votes)} method(s). K2P distance: {d:.2%}.")
+        st.error(f"**Different species** according to all {len(votes)} method(s). {_dist_name(res)} distance: {d:.2%}.")
     else:
-        st.warning(f"**Methods disagree** ({sum(votes)} of {len(votes)} say same species). K2P distance: {d:.2%}. "
+        st.warning(f"**Methods disagree** ({sum(votes)} of {len(votes)} say same species). {_dist_name(res)} distance: {d:.2%}. "
                    "Add more sequences of both lineages and of close species: delimitation needs sampling "
                    "within and between species.")
     rows = pd.DataFrame(rows)
@@ -221,7 +226,7 @@ def _itol_export_section(res, labels, parts, default_methods, show_names: bool, 
         st.caption(
             "Generates a ready-to-upload bundle for [iTOL](https://itol.embl.de/upload.cgi): "
             "`tree.nwk` plus drag-and-drop datasets for clean species labels (no underscores), italic styling, "
-            "per-method species delimitation strips, K2P barcode-gap bars, mPTP clade support, and interactive "
+            "per-method species delimitation strips, barcode-gap bars (the distance chosen), mPTP clade support, and interactive "
             "per-tip detail popups."
         )
         m_opts = list(parts)
@@ -232,7 +237,7 @@ def _itol_export_section(res, labels, parts, default_methods, show_names: bool, 
         inc_input = ic2.checkbox("Input organism strip", value=has_input_names, disabled=not has_input_names,
                                  key=f"{K}itol_inp")
         o1, o2, o3 = st.columns(3)
-        inc_gap = o1.checkbox("Barcode gap bars (K2P %)", value=True, key=f"{K}itol_gap")
+        inc_gap = o1.checkbox("Barcode gap bars (distance %)", value=True, key=f"{K}itol_gap")
         inc_pop = o2.checkbox("Interactive tip popups", value=True, key=f"{K}itol_pop")
         has_sup = any("support" in res.get(m, {}) for m in ("mPTP", "PTP"))
         inc_sup = o3.checkbox("mPTP/PTP clade support", value=has_sup, disabled=not has_sup, key=f"{K}itol_sup")
@@ -259,7 +264,7 @@ def _itol_export_section(res, labels, parts, default_methods, show_names: bool, 
                            "species_delimitation_tree.nwk", "text/plain", key=f"{K}itol_nwk", on_click="ignore")
         st.caption(
             "Includes `tree.nwk`, `01_labels.txt`, `02_label_style_italic.txt`, one `DATASET_COLORSTRIP` per "
-            "selected method, K2P barcode-gap bars, mPTP clade support (when MCMC ran), interactive tip popups, "
+            "selected method, barcode-gap bars (the distance chosen), mPTP clade support (when MCMC ran), interactive tip popups, "
             "`summary_table.tsv`, and `README_iTOL.txt`."
         )
 
@@ -391,7 +396,7 @@ def _zip(res, labels=None) -> bytes:
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("alignment.fasta", "".join(f">{k}\n{v}\n" for k, v in res["alignment"].items()))
         z.writestr("partitions.csv", res["table"].to_csv(index=False))
-        z.writestr("distances_K2P.csv", res["dist"].to_csv())
+        z.writestr(f"distances_{_dist_name(res).replace(' ', '_')}.csv", res["dist"].to_csv())
         z.writestr("partitions.spart", delimit.to_spart(res["parts"]))
         for m in ALL_METHODS:
             for f in res.get(m, {}).get("files", []):

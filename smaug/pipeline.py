@@ -9,6 +9,7 @@ from typing import Dict, List, Optional
 
 from .annotator import write_all_annotations
 from .blast import ProgressCallback, run_remote_blast
+from .chance import BASELINE_REPLICATES, annotate_evalues, chance_baseline, chance_note
 from .context import annotate_host_context, summarize_by_host_gene
 from .models import AnalysisConfig, AnalysisResult, GenomeRecord
 from .orf_finder import find_hidden_orfs
@@ -43,8 +44,11 @@ def run_analysis(
     config: Optional[AnalysisConfig] = None,
     *,
     on_blast_progress: Optional[ProgressCallback] = None,
+    baseline_replicates: int = BASELINE_REPLICATES,
 ) -> AnalysisResult:
-    """Execute the full SMAUG analysis pipeline on a GenomeRecord."""
+    """Execute the full SMAUG analysis pipeline on a GenomeRecord.
+
+    baseline_replicates: shuffled copies scanned for the chance baseline (0 = skip)."""
     cfg = config or AnalysisConfig.from_preset(genetic_code=genome.genetic_code or 2)
     warnings = []
     if not genome.features:
@@ -56,6 +60,12 @@ def run_analysis(
 
     orfs = find_hidden_orfs(genome, cfg)
     annotate_host_context(genome, orfs)
+    # how many of these chance alone gives (see smaug/chance.py)
+    annotate_evalues(genome, orfs, cfg)
+    baseline = None
+    if baseline_replicates and genome.sequence:
+        baseline = chance_baseline(genome, cfg, replicates=baseline_replicates)
+        warnings.insert(0, chance_note(len(orfs), sum(1 for o in orfs if o.aa_length >= 30), baseline))
 
     if cfg.blast.enabled and orfs:
         blast_warnings = run_remote_blast(orfs, cfg.blast, on_progress=on_blast_progress)
@@ -70,6 +80,9 @@ def run_analysis(
         generated_at=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
     )
     result.summary = build_summary(result)
+    if baseline:
+        result.summary["chance_baseline"] = baseline
+    result.summary["orfs_evalue_below_1"] = sum(1 for o in orfs if (o.chance_evalue or 0) < 1)
     return result
 
 

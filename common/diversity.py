@@ -241,6 +241,18 @@ def analyse(records, window=300, step=25, with_dnds=False, progress=None) -> dic
             "window": win}
 
 
+def codon_partitions(parts) -> list[tuple[str, str]]:
+    """Partition ranges for phylogenetics: protein-coding genes (codon alignments, which start at a first
+    codon position and keep whole codons) split into the three codon positions, rRNAs whole."""
+    out = []
+    for g, a, b in parts:
+        if g in PCGS and (b - a + 1) % 3 == 0:
+            out += [(f"{g}_pos{k + 1}", f"{a + k}-{b}\\3") for k in range(3)]
+        else:
+            out.append((g, f"{a}-{b}"))
+    return out
+
+
 def bundle(res: dict) -> bytes:
     """ZIP: per-gene alignments, concatenated alignment, partitions (RAxML/IQ-TREE and NEXUS), tables."""
     buf = io.BytesIO()
@@ -248,9 +260,10 @@ def bundle(res: dict) -> bytes:
         for g, a in res["alignments"].items():
             z.writestr(f"alignments/{g}.fasta", "".join(f">{k}\n{v}\n" for k, v in a.items()))
         z.writestr("concatenated.fasta", "".join(f">{k}\n{v}\n" for k, v in res["concat"].items()))
-        z.writestr("partitions.txt", "".join(f"DNA, {g} = {a}-{b}\n" for g, a, b in res["partitions"]))
+        parts = codon_partitions(res["partitions"])
+        z.writestr("partitions.txt", "".join(f"DNA, {g} = {r}\n" for g, r in parts))
         z.writestr("partitions.nex", "#nexus\nbegin sets;\n" + "".join(
-            f"  charset {g} = {a}-{b};\n" for g, a, b in res["partitions"]) + "end;\n")
+            f"  charset {g} = {r};\n" for g, r in parts) + "end;\n")
         z.writestr("diversity_per_gene.tsv", res["table"].to_csv(sep="\t", index=False))
         z.writestr("sliding_window_pi.tsv", res["window"].to_csv(sep="\t", index=False))
     return buf.getvalue()

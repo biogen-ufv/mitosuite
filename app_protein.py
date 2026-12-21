@@ -616,14 +616,18 @@ def compute_batch_dnds(df: pd.DataFrame, codon_table: int = 5) -> pd.DataFrame:
                     status = "⛔ dS saturated (pS ≥ 0.75)"
                 elif math.isnan(ratio):
                     status = "— dS = 0 (ratio undefined)"
+                elif math.isnan(res["dN"]):
+                    status = "⛔ dN saturated (pN ≥ 0.75)"
                 elif ratio < 0.25:
-                    status = "🔒 Strong Purifying"
+                    status = "dN/dS < 0.25 (strong constraint)"
                 elif ratio < 0.9:
-                    status = "🛡️ Moderate Purifying"
+                    status = "dN/dS 0.25–0.9 (constraint)"
                 elif ratio <= 1.1:
-                    status = "⚠️ Neutral / Relaxation"
+                    status = "dN/dS ≈ 1"
                 else:
-                    status = "🚀 dN/dS > 1.1 (possible positive selection)"
+                    # a whole-gene pairwise ratio is not a test of positive selection (no p-value; a few
+                    # selected sites are swamped by the constrained rest, and a small dS inflates it)
+                    status = "dN/dS > 1.1 (descriptive; not a test)"
 
                 results.append({
                     "Gene": gene,
@@ -912,6 +916,13 @@ def main():
                     m3.metric("Mean dS (Synonymous)", f"{df_view['dS'].mean():.4f}" if not df_view.empty else "0")
                     m4.metric("Mean dN (Nonsynonymous)", f"{df_view['dN'].mean():.4f}" if not df_view.empty else "0")
 
+                    st.caption(
+                        "Nei–Gojobori (1986) counts with the Jukes–Cantor correction, one ratio per pair of whole "
+                        "genes. It is descriptive: it ignores the transition/transversion bias (strong in mtDNA), "
+                        "which biases the synonymous-site count, and it is not a test of selection. For selection "
+                        "use a likelihood method on a tree (codeml / HyPhy: branch-site, site models) or at least "
+                        "a Ts/Tv-aware estimator (Yang & Nielsen 2000). Pairs with dS > ~1 are near saturation."
+                    )
                     st.markdown("---")
                     st.markdown("### 📈 dN/dS Graphical Visualizations")
 

@@ -248,6 +248,8 @@ class HiddenORF:
     known_mdp_match: Optional[str] = None
     known_mdp_identity: float = 0.0
     mdp_score: float = 0.0
+    # ORFs at least this long expected by chance in a random genome of the same length and composition
+    chance_evalue: Optional[float] = None
 
     # BLAST annotation
     blast_status: str = "not_run"  # "not_run", "hit", "no_hit", "error", "skipped"
@@ -281,6 +283,7 @@ class HiddenORF:
             "aa_sequence": self.aa_sequence,
             "wraps_origin": self.wraps_origin,
             "genetic_code": self.genetic_code,
+            "chance_evalue": self.chance_evalue,
             "gc_content": self.gc_content,
             "molecular_weight_da": self.molecular_weight_da,
             "isoelectric_point": self.isoelectric_point,

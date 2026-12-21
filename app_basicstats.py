@@ -269,6 +269,25 @@ def check_gene_completeness(df):
 
     return pd.DataFrame(results)
 
+def record_genetic_code(rec, default: int = 2) -> int:
+    """Genetic code of a record: the most frequent valid /transl_table of its CDS, else `default`."""
+    seen = Counter()
+    for f in rec.features:
+        if f.type == "CDS":
+            v = str(f.qualifiers.get("transl_table", [""])[0]).strip()
+            if v.isdigit() and int(v) in GENETIC_CODES:
+                seen[int(v)] += 1
+    return seen.most_common(1)[0][0] if seen else default
+
+
+def _code_table(row, fallback: dict) -> dict:
+    """Codon table of a CDS row (its "Code" column), or `fallback`."""
+    try:
+        return GENETIC_CODES[int(row.get("Code"))]["table"]
+    except (TypeError, ValueError, KeyError):
+        return fallback
+
+
 def _gc_pct(seq: str) -> float:
     """GC% over unambiguous bases (N and IUPAC codes do not count in the denominator)."""
     s = str(seq).upper()
@@ -393,14 +412,16 @@ def parse_uploaded_files(uploaded_files):
     return records
 
 def extract_features_from_records(seq_records, selected_code_name: str):
-    code_id = int(selected_code_name) if str(selected_code_name).isdigit() else 2
-    code_table = cu.table(code_id)
+    default_code = int(selected_code_name) if str(selected_code_name).isdigit() else 2
     records = []
     species_order_data = []
     lengths = []
 
     for rec in seq_records:
         infer_leu_ser_anticodons(rec)   # trnL1/L2, trnS1/S2 when the file does not say
+        # the genetic code stated in the file (/transl_table) wins; the page's choice is the fallback
+        code_id = record_genetic_code(rec, default_code)
+        code_table = cu.table(code_id)
         organism = rec.annotations.get("organism")
         accession_list = rec.annotations.get("accessions")
         accession = accession_list[0] if accession_list else rec.id
@@ -649,14 +670,15 @@ def compute_aa_usage_per_gene(cds_df, selected_code_name):
         if not seq or gene in ["NONE", "NAN", "UNKNOWN", ""]:
             continue
 
-        codons = cu.codons(seq, row.get("Codon_start", 1) or 1)
+        row_table = _code_table(row, table)
+        codons = cu.codons(seq, row.get("Codon_start", 1) or 1, cu.table(int(row.get("Code", 2) or 2)))
         if not codons:
             continue
 
         aa_counts = Counter()
         total_aa = 0
         for c in codons:
-            aa = table.get(c)
+            aa = row_table.get(c)
             if aa and aa != "*":
                 aa_counts[aa] += 1
                 total_aa += 1
@@ -1687,7 +1709,7 @@ def main():
         st.subheader("⚙️ Main Settings")
 
         selected_code_name = st.selectbox(
-            "Select Genetic Code",
+            "Genetic code (for records without /transl_table)",
             options=list(GENETIC_CODES.keys()),
             index=1 if len(GENETIC_CODES) > 1 else 0,
             format_func=get_clean_code_name,
@@ -1697,7 +1719,8 @@ def main():
         if st.session_state.get("computed_code_name") != selected_code_name:
             st.session_state["rscu_df"] = None
 
-        st.info(f"**Selected Genetic Code:** {get_clean_code_name(selected_code_name)}")
+        st.info(f"**Genetic code:** each GenBank record uses the code stated in its CDS (/transl_table); "
+                f"{get_clean_code_name(selected_code_name)} is used only for records that do not state one.")
         st.divider()
 
         uploaded_files = workspace.uploader(
@@ -1978,6 +2001,11 @@ def main():
                         st.info("No codons with sufficient data for statistical tests.")
                     else:
                         st.dataframe(results, use_container_width=True, height=300)
+                        st.caption(
+                            "Exploratory: the replicates are the genes of each group (RSCU per gene), which share "
+                            "a genome, a mutational bias and a phylogeny, so they are not independent samples, and "
+                            "species are not independent of each other either. Low q-values point to codons worth "
+                            "a look, not to tested differences; for a formal comparison account for phylogeny.")
                 except Exception as e:
                     st.warning(f"Error executing statistical tests: {e}")
 

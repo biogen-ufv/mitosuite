@@ -172,7 +172,7 @@ def _is_valid_num(val) -> bool:
 def itol_barcode_gap_dataset(gap_rows: list[dict], name_to_itol_id: dict[str, str],
                              ref_name: str = "Majority") -> str:
     """iTOL DATASET_MULTIBAR plotting max intraspecific and nearest-neighbour K2P distances (%)."""
-    label = f"Barcode gap K2P % ({ref_name})"
+    label = f"Barcode gap distance % ({ref_name})"
     lines = [
         "DATASET_MULTIBAR",
         "SEPARATOR TAB",
@@ -292,7 +292,7 @@ def itol_popup_dataset(order: list[str], parts: dict[str, dict], name_to_itol_id
         gr = gap_map.get(name)
         if gr:
             if _is_valid_num(gr.get("max intraspecific")):
-                rows_html.append(f"<b>Max intraspecific K2P:</b> {float(gr['max intraspecific']) * 100:.2f}%")
+                rows_html.append(f"<b>Max intraspecific distance:</b> {float(gr['max intraspecific']) * 100:.2f}%")
             if gr.get("nearest neighbour") and _is_valid_num(gr.get("nearest-neighbour distance")):
                 nn_disp = clean_species_label(str(gr["nearest neighbour"]))
                 rows_html.append(
